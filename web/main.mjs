@@ -384,12 +384,13 @@ ui.rename.onclick = () => operation(async () => {
 });
 ui.closeFile.onclick = () => operation(async () => {
   const sourceId = ui.files.value;
+  const editsBeforeClose = edits;
   const next = edits.filter(page => page.sourceId !== sourceId);
   const nextSources = new Map(sources);
   nextSources.delete(sourceId);
   if (next.length) {
     await commit(next, nextSources, next[Math.min(pageIndex, next.length - 1)].id);
-    for (const id of exportSelection) if (!next.some(page => page.id === id)) exportSelection.delete(id);
+    for (const page of editsBeforeClose) if (page.sourceId === sourceId) exportSelection.delete(page.id);
     return;
   }
   await loadingTask.destroy();
@@ -543,10 +544,16 @@ async function pageImage(index, format) {
 ui.export.onclick = () => operation(async () => {
   const format = ui.imageFormat.value;
   const all = ui.imageScope.value === 'all';
-  const items = edits.flatMap((page, index) => {
-    if (!all && !(exportSelection.size ? exportSelection.has(page.id) : index === pageIndex)) return [];
-    const number = String(index + 1).padStart(Math.max(3, String(edits.length).length), '0');
-    return [{ index, name: `page-${number}.${format}` }];
+  let indices = [pageIndex];
+  if (all) indices = edits.map((_, index) => index);
+  else if (exportSelection.size) {
+    const indexById = new Map(edits.map((page, index) => [page.id, index]));
+    indices = [...exportSelection].map(id => indexById.get(id));
+  }
+  const digits = Math.max(3, String(edits.length).length);
+  const items = indices.map(index => {
+    const number = String(index + 1).padStart(digits, '0');
+    return { index, name: `page-${number}.${format}` };
   });
   if (!await askHost('image-folder', { names: items.map(item => item.name) })) return;
   let written = 0;
