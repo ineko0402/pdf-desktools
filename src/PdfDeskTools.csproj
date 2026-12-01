@@ -12,6 +12,12 @@
     <Content Include="../dist/**/*" Link="Web/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The WebView2 package adds its WPF control even in a WinForms project. -->
+  <Target Name="RemoveUnusedWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
   <Target Name="CheckWebBuild" BeforeTargets="PrepareForBuild" Condition="!Exists('../dist/main.mjs')">
     <Error Text="Run npm ci and npm run build in the repository root first." />
   </Target>
