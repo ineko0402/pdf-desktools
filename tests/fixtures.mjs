@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 
 export const fixtureName = 'スタンプ検証.pdf';
@@ -36,7 +37,23 @@ export async function createFixture() {
   return document.save();
 }
 
+export function sampleImage(width, height, type) {
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#24516e';
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = '#ffc25e';
+  context.fillRect(0, 0, width / 2, height / 2);
+  return type === 'png' ? canvas.toBuffer('image/png') : canvas.toBuffer('image/jpeg');
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   await mkdir('artifacts', { recursive: true });
-  await writeFile(`artifacts/${fixtureName}`, await createFixture());
+  const pdf = await createFixture();
+  await Promise.all([
+    writeFile(`artifacts/${fixtureName}`, pdf),
+    writeFile('artifacts/並び替え検証.pdf', pdf),
+    writeFile('artifacts/横長サンプル.png', sampleImage(480, 240, 'png')),
+    writeFile('artifacts/縦長サンプル.jpg', sampleImage(240, 480, 'jpeg')),
+  ]);
 }

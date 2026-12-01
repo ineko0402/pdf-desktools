@@ -16,3 +16,20 @@ canvas { display: block; background: white; }
 .marker { position: absolute; width: 13px; height: 13px; transform: translate(-50%, -50%); background: #1977d2; border: 2px solid white; border-radius: 50%; padding: 0; pointer-events: auto; }
 .marker.selected { outline: 2px solid #1455a0; }
 #sheet.placing { cursor: crosshair; }
+main { grid-template-columns: 235px minmax(0, 1fr) 245px; }
+aside:last-child { border-left: 1px solid #d4dee8; border-right: 0; }
+aside input, aside select, aside textarea { width: 100%; min-width: 0; }
+input[type=text] { border: 1px solid #a7b6c8; border-radius: 4px; padding: 5px 8px; }
+fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; border: 1px solid #d4dee8; border-radius: 4px; padding: 8px; }
+.row { display: flex; gap: 6px; }
+.row button { flex-shrink: 0; }
+.file-button input { width: 210px; }
+#pages { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+#pages li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px; }
+#pages input { width: auto; }
+.page-button { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; gap: 4px; cursor: grab; }
+.page-button[aria-current=true] { background: #e2efff; border-color: #1977d2; }
+.page-button canvas { max-width: 100%; }
+.page-button span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#empty { color: #43576d; }
+#preview.drop { outline: 2px solid #1977d2; outline-offset: -3px; }

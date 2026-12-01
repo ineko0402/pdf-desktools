@@ -13,9 +13,14 @@ function offset(stamp, x, y) {
 
 export async function editedPdf(source, edits, fontBytes) {
   const document = await PDFDocument.load(source, { updateMetadata: false });
+  await applyEdits(document, edits, () => fontBytes);
+  return document.save();
+}
+
+export async function applyEdits(document, edits, fontData) {
+  const fonts = new Map();
+  document.registerFontkit(fontkit);
   const color = rgb(0.75, 0.07, 0.11);
-  let font;
-  let characters;
   for (const [index, edit] of edits.entries()) {
     const page = document.getPage(index);
     if (edit.rotation) {
@@ -29,13 +34,13 @@ export async function editedPdf(source, edits, fontBytes) {
         page.drawLine({ start: points[1], end: points[2], thickness: stamp.size * 0.09, color });
         continue;
       }
-      if (!font) {
-        document.registerFontkit(fontkit);
-        // The subset produced by fontkit loses visible glyphs in some PDF viewers.
-        // Keep the complete font and use the default Unicode glyphs for localized forms.
-        font = await document.embedFont(fontBytes, { features: { locl: false } });
-        characters = new Set(font.getCharacterSet());
+      const family = stamp.font ?? 'sans';
+      if (!fonts.has(family)) {
+        // The fontkit subset loses visible glyphs in some PDF viewers.
+        const font = await document.embedFont(await fontData(family), { features: { locl: false } });
+        fonts.set(family, { font, characters: new Set(font.getCharacterSet()) });
       }
+      const { font, characters } = fonts.get(family);
       const lines = stamp.text.split(/\r?\n/);
       for (const [lineIndex, line] of lines.entries()) {
         if (!line) continue;
@@ -52,5 +57,4 @@ export async function editedPdf(source, edits, fontBytes) {
       }
     }
   }
-  return document.save();
 }
