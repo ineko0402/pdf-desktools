@@ -1,0 +1,56 @@
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+
+export const normalizeAngle = angle => ((angle % 360) + 360) % 360;
+
+function offset(stamp, x, y) {
+  const radians = stamp.angle * Math.PI / 180;
+  return {
+    x: stamp.x + x * Math.cos(radians) - y * Math.sin(radians),
+    y: stamp.y + x * Math.sin(radians) + y * Math.cos(radians),
+  };
+}
+
+export async function editedPdf(source, edits, fontBytes) {
+  const document = await PDFDocument.load(source, { updateMetadata: false });
+  const color = rgb(0.75, 0.07, 0.11);
+  let font;
+  let characters;
+  for (const [index, edit] of edits.entries()) {
+    const page = document.getPage(index);
+    if (edit.rotation) {
+      page.setRotation(degrees(normalizeAngle(page.getRotation().angle + edit.rotation)));
+    }
+    for (const stamp of edit.stamps) {
+      if (stamp.kind === 'check') {
+        const points = [offset(stamp, 0, 0), offset(stamp, stamp.size * 0.28, -stamp.size * 0.28),
+          offset(stamp, stamp.size * 0.83, stamp.size * 0.37)];
+        page.drawLine({ start: points[0], end: points[1], thickness: stamp.size * 0.09, color });
+        page.drawLine({ start: points[1], end: points[2], thickness: stamp.size * 0.09, color });
+        continue;
+      }
+      if (!font) {
+        document.registerFontkit(fontkit);
+        // The subset produced by fontkit loses visible glyphs in some PDF viewers.
+        // Keep the complete font and use the default Unicode glyphs for localized forms.
+        font = await document.embedFont(fontBytes, { features: { locl: false } });
+        characters = new Set(font.getCharacterSet());
+      }
+      const lines = stamp.text.split(/\r?\n/);
+      for (const [lineIndex, line] of lines.entries()) {
+        if (!line) continue;
+        if ([...line].some(character => !characters.has(character.codePointAt(0)))) {
+          throw new Error('同梱フォントで表示できない文字があります。');
+        }
+        page.drawText(line, {
+          ...offset(stamp, 0, -stamp.size * 1.35 * lineIndex),
+          size: stamp.size,
+          font,
+          rotate: degrees(stamp.angle),
+          color,
+        });
+      }
+    }
+  }
+  return document.save();
+}
