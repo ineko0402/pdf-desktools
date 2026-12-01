@@ -28,7 +28,7 @@ const status = message => { ui.status.textContent = message; };
 
 function refreshControls() {
   for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps', 'files',
-    'rotateFile', 'filename', 'export', 'imageFormat', 'imageScope']) {
+    'rotateFile', 'closeFile', 'filename', 'export', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !pdf;
   }
   ui.open.disabled = busy;
@@ -381,6 +381,31 @@ ui.rename.onclick = () => operation(async () => {
   refreshFiles();
   refreshPages();
   status(`名前を変更しました。 ${filename}`);
+});
+ui.closeFile.onclick = () => operation(async () => {
+  const sourceId = ui.files.value;
+  const next = edits.filter(page => page.sourceId !== sourceId);
+  const nextSources = new Map(sources);
+  nextSources.delete(sourceId);
+  if (next.length) {
+    await commit(next, nextSources, next[Math.min(pageIndex, next.length - 1)].id);
+    for (const id of exportSelection) if (!next.some(page => page.id === id)) exportSelection.delete(id);
+    return;
+  }
+  await loadingTask.destroy();
+  thumbnailObserver?.disconnect();
+  edits = [];
+  pageIndex = 0;
+  sources = nextSources;
+  bytes = pdf = loadingTask = viewport = undefined;
+  exportSelection.clear();
+  ui.pages.replaceChildren();
+  ui.files.replaceChildren();
+  ui.filename.value = '';
+  ui.sheet.hidden = true;
+  ui.empty.hidden = false;
+  chooseStamp();
+  status('PDF・PNG・JPEGを追加してください。');
 });
 ui.rotateFile.onclick = () => operation(() => {
   const next = structuredClone(edits);
