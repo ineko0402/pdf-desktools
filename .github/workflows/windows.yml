@@ -32,3 +32,14 @@ jobs:
           name: pdf-desktools-win-x64
           path: artifacts/
           if-no-files-found: error
+  pdf-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: node --test tests/pdf-render.mjs

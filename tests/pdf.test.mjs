@@ -7,7 +7,7 @@ import { editedPdf } from '../web/pdf.mjs';
 import { cases, createFixture } from './fixtures.mjs';
 
 const fax = 'FAX 000-0000-0000';
-const lines = ['営業所の皆さまへ', '月次資料をご確認ください。', '確認後、ご返信をお願いします。'];
+const lines = ['ご担当者様', 'お疲れ様です。11月分の資料です。', 'ご確認よろしくお願いいたします。'];
 const font = await readFile('node_modules/@expo-google-fonts/noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf');
 const load = bytes => getDocument({ data: bytes.slice(),
   standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/',
@@ -30,7 +30,7 @@ test('vector check and embedded Japanese text stay at the chosen positions on al
     edits.push({ rotation, stamps: [
       stamp('check', '', 18, 95, 75),
       stamp('fax', fax, 14, 120, 110),
-      stamp('note', lines.join('\n'), 16, 75, 160),
+      stamp('note', lines.join('\n'), 16, 32, 160),
     ] });
   }
   const result = await editedPdf(input, edits, font);
@@ -52,7 +52,7 @@ test('vector check and embedded Japanese text stay at the chosen positions on al
         const item = items.find(candidate => candidate.str === text);
         assert.ok(item, JSON.stringify(items.map(i => i.str)));
         const [x, y] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
-        near(x, lineIndex === 0 ? 120 : 75);
+        near(x, lineIndex === 0 ? 120 : 32);
         near(y, lineIndex === 0 ? 110 : 160 + (lineIndex - 1) * 16 * 1.35);
         near(item.height, lineIndex === 0 ? 14 : 16);
       }

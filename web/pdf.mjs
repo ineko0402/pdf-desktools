@@ -31,7 +31,9 @@ export async function editedPdf(source, edits, fontBytes) {
       }
       if (!font) {
         document.registerFontkit(fontkit);
-        font = await document.embedFont(fontBytes, { subset: true });
+        // The subset produced by fontkit loses visible glyphs in some PDF viewers.
+        // Keep the complete font and use the default Unicode glyphs for localized forms.
+        font = await document.embedFont(fontBytes, { features: { locl: false } });
         characters = new Set(font.getCharacterSet());
       }
       const lines = stamp.text.split(/\r?\n/);
