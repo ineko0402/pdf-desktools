@@ -27,7 +27,8 @@ header>button{white-space:nowrap}
 .timecard table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}
 .timecard :is(td,th){border:1px solid #b8c3ce;padding:5px;text-align:left}
 .change-note{margin:0;padding:7px;background:#eaf2fe;border-radius:4px;overflow-wrap:anywhere}
-.thumb-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px}
+.thumb-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px}
+.deleting .thumb-row{grid-template-columns:auto minmax(0,1fr)}
 .thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
 .thumb-source{font-size:11px;color:#465b72}
 .replacement-badge{color:#235d9c;font-size:11px}
@@ -188,7 +189,7 @@ let replacementTarget;
 let undoEdit;
 const cleanupByFile = new Map();
 const plannedRedactions = new Set();
-let checkedPages = new Set();
+const checkedPages = new Set();
 function jumpFile(index) {
   const first = pages.findIndex(item => item.file === index);
   if (first >= 0) displayPage(first + 1);
@@ -270,6 +271,13 @@ function deletionTargets() {
   return checkedPages.size ? pages.filter(item => checkedPages.has(item)) : [activePage()];
 }
 function refreshPageEdit() {
+  const deleting = pageEdit === 'delete';
+  if (!deleting) checkedPages.clear();
+  byId('thumbs').classList.toggle('deleting', deleting);
+  byId('thumbs').querySelectorAll('input').forEach((input, index) => {
+    input.hidden = !deleting;
+    input.checked = checkedPages.has(pages[index]);
+  });
   const incoming = incomingPage();
   const targets = deletionTargets();
   const replacing = pageEdit === 'replace';
@@ -337,7 +345,7 @@ byId('return-to-replacement').onclick = () => {
 byId('apply-page-edit').onclick = () => {
   if (byId('apply-page-edit').disabled) return;
   const incoming = incomingPage();
-  undoEdit = { pages: pages.slice(), page, checked: new Set(checkedPages) };
+  undoEdit = { pages: pages.slice(), page };
   let target = page - 1;
   if (pageEdit === 'add') {
     const position = byId('insert-position').value;
@@ -363,7 +371,6 @@ byId('apply-page-edit').onclick = () => {
 byId('undo-page-edit').onclick = () => {
   cancelPageEdit();
   pages = undoEdit.pages;
-  checkedPages = undoEdit.checked;
   const target = undoEdit.page;
   undoEdit = undefined;
   renderThumbs();
