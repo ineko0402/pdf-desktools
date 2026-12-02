@@ -407,12 +407,12 @@ function askHost(action, payload = {}, files) {
   });
 }
 
-async function addFiles(files) {
+async function addFiles(files, nativeIds) {
   if (!files.length) return;
   await resetPageEdit();
-  const ids = files.map(() => crypto.randomUUID());
-  const registered = host?.postMessageWithAdditionalObjects
-    ? await askHost('register', { ids }, files).catch(() => []) : [];
+  const ids = nativeIds ?? files.map(() => crypto.randomUUID());
+  const registered = nativeIds ?? (host?.postMessageWithAdditionalObjects
+    ? await askHost('register', { ids }, files).catch(() => []) : []);
   const next = [...edits];
   const nextSources = new Map(sources);
   const failures = [];
@@ -1390,6 +1390,17 @@ function openSettings(focusZoom = false) {
 ui.defaultZoom.replaceChildren(...[...ui.zoom.options].map(option => new Option(option.text, option.value)));
 ui.settingsOpen.onclick = () => openSettings();
 ui.viewDefaults.onclick = () => openSettings(true);
+ui.registerOpenWith.disabled = !host;
+ui.registerOpenWith.onclick = async () => {
+  ui.registerOpenWith.disabled = true;
+  try {
+    ui.settingsStatus.textContent = await askHost('register-open-with');
+  } catch (error) {
+    ui.settingsStatus.textContent = error.message;
+  } finally {
+    ui.registerOpenWith.disabled = false;
+  }
+};
 ui.clearPositions.onclick = () => {
   clearTimeout(positionTimer);
   positionGeneration++;
@@ -1524,6 +1535,24 @@ new ResizeObserver(() => {
 
 refreshPresets();
 if (host) operation(async () => {
-  presets = JSON.parse(await askHost('load-presets'));
-  refreshPresets();
+  const errors = [];
+  try {
+    presets = JSON.parse(await askHost('load-presets'));
+    refreshPresets();
+  } catch (error) {
+    errors.push(error.message);
+  }
+  const files = [];
+  const ids = [];
+  for (let entry = await askHost('startup-next'); entry; entry = await askHost('startup-next')) {
+    if (entry.error) {
+      errors.push(`${entry.name}（${entry.error}）`);
+    } else {
+      const bytes = Uint8Array.fromBase64(entry.data);
+      files.push(new File([bytes], entry.name, { type: 'application/pdf' }));
+      ids.push(entry.id);
+    }
+  }
+  await addFiles(files, ids);
+  if (errors.length) showError([ui.errorMessage.textContent, ...errors].filter(Boolean).join('\n'));
 });

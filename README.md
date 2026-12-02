@@ -6,6 +6,14 @@ Windows 11向けのPDF編集ツールです。複数のPDFや画像を追加し�
 
 試用だけなら、[GitHub Actionsの Windows prototype](https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml) で対象コミットの実行を開き、成果物 `pdf-desktools-win-x64` を展開します。Windows 11 x64、[.NET 10 Desktop Runtime（x64）](https://dotnet.microsoft.com/download/dotnet/10.0)、[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) が必要です。WebView2はWindows 11に標準搭載されています。展開した `windows\PdfDeskTools.exe` を起動します。
 
+### Windowsの「プログラムから開く」
+
+1. 展開したアプリをいつも置くフォルダーに移し、PDF DeskToolsを起動します。
+2. 「設定 → PDFの『プログラムから開く』に登録」を押します。
+3. エクスプローラーでPDFを右クリックし、「プログラムから開く」からPDF DeskToolsを選びます。候補に出ない場合は「別のアプリを選択」で `PdfDeskTools.exe` を指定できます。
+
+登録は現在のWindowsユーザーに適用され、既定のPDFアプリはそのままです。エクスプローラーから開くたびに新しいウィンドウが起動します。実行ファイルの場所を変えた場合は、移動先で登録し直してください。
+
 ### ソースからビルドする
 
 .NET 10 **SDK** と Node.js 24 をインストールし、リポジトリのルートから PowerShell で実行します。
