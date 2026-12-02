@@ -16,7 +16,9 @@ const sourceTasks = new Map();
 const previewFonts = new Map();
 const thumbnailRows = new Map();
 let readerObserver;
-let activeTab = 'page';
+let activeTab = 'view';
+let panelStateBeforeReading;
+let filesWidth = 235;
 let sources = new Map();
 let presets = [];
 const exportSelection = new Set();
@@ -58,7 +60,7 @@ ui.presetName.oninput = () => fieldError('presetName');
 
 function refreshControls() {
   for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps', 'files',
-    'rotateFile', 'closeFile', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'imageFormat', 'imageScope']) {
+    'rotateFile', 'rotation', 'closeFile', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current();
   }
   ui.open.disabled = busy;
@@ -74,6 +76,7 @@ function refreshControls() {
   ui.pages.inert = busy;
   ui.copy.disabled = busy || !current() || ui.kind.value === 'check';
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
+  refreshScopeSummary();
   ui.sheet.classList.toggle('placing', placing);
 }
 
@@ -150,7 +153,11 @@ async function sourcePage(edit, sourceMap = sources) {
 function pageView(page, edit, zoom = ui.zoom.value) {
   const rotation = normalizeAngle(page.rotate + edit.rotation);
   const natural = page.getViewport({ scale: 1, rotation });
-  const scale = zoom === 'fit' ? Math.max(0.1, (ui.preview.clientWidth - 42) / natural.width) : Number(zoom);
+  let scale = Number(zoom);
+  if (zoom === 'fit' || zoom === 'whole') {
+    scale = Math.max(0.01, (ui.preview.clientWidth - 42) / natural.width);
+    if (zoom === 'whole') scale = Math.min(scale, Math.max(0.01, (ui.preview.clientHeight - 42) / natural.height));
+  }
   return page.getViewport({ scale, rotation });
 }
 
@@ -392,7 +399,11 @@ function createThumbnailRow(page) {
   included.type = 'checkbox';
   included.title = '出力するページ';
   included.checked = exportSelection.has(page.id);
-  included.onchange = () => included.checked ? exportSelection.add(page.id) : exportSelection.delete(page.id);
+  included.onchange = () => {
+    if (included.checked) exportSelection.add(page.id);
+    else exportSelection.delete(page.id);
+    refreshScopeSummary();
+  };
   const button = document.createElement('button');
   button.className = 'page-button';
   button.dataset.id = page.id;
@@ -524,10 +535,9 @@ ui.closeFile.onclick = () => operation(async () => {
   status('PDF・PNG・JPEGを追加してください。');
 });
 ui.rotateFile.onclick = () => operation(() => {
-  const next = structuredClone(edits);
-  for (const page of next) {
-    if (page.sourceId === ui.files.value) page.rotation = normalizeAngle(page.rotation + 90);
-  }
+  const angle = Number(ui.rotation.value);
+  const next = edits.map(page => page.sourceId === current().sourceId
+    ? { ...page, rotation: normalizeAngle(page.rotation + angle) } : page);
   return commit(next, sources, current().id, selected?.id);
 });
 
@@ -536,7 +546,7 @@ ui.zoom.onchange = () => operation(async () => {
   else { await render(current()); drawMarkers(); }
 });
 ui.rotate.onclick = () => operation(() =>
-  update(edit => { edit.rotation = normalizeAngle(edit.rotation + 90); }, selected?.id, true));
+  update(edit => { edit.rotation = normalizeAngle(edit.rotation + Number(ui.rotation.value)); }, selected?.id, true));
 ui.kind.onchange = () => {
   ui.copy.value = examples[ui.kind.value];
   refreshControls();
@@ -660,10 +670,25 @@ async function pageImage(pdf, index, format) {
 
 function selectedIndices() {
   if (ui.imageScope.value === 'all') return edits.map((_, index) => index);
-  if (!exportSelection.size) return [pageIndex];
+  if (ui.imageScope.value === 'current' || !exportSelection.size) return [pageIndex];
   const indexById = new Map(edits.map((page, index) => [page.id, index]));
   return [...exportSelection].map(id => indexById.get(id));
 }
+
+function refreshScopeSummary() {
+  if (!current()) {
+    ui.scopeSummary.textContent = 'ファイルを追加してください。';
+  } else if (ui.imageScope.value === 'all') {
+    ui.scopeSummary.textContent = `全${edits.length}ページを一覧順に出力します。`;
+  } else if (ui.imageScope.value === 'selected' && exportSelection.size) {
+    ui.scopeSummary.textContent = `${exportSelection.size}ページをチェックした順に出力します。`;
+  } else {
+    const prefix = ui.imageScope.value === 'selected' ? 'チェックがないため、' : '';
+    ui.scopeSummary.textContent = `${prefix}表示中の${pageIndex + 1}ページ目を出力します。`;
+  }
+}
+
+ui.imageScope.onchange = refreshScopeSummary;
 
 async function exportFiles(format, produce) {
   const indices = selectedIndices();
@@ -800,14 +825,10 @@ ui.findForm.onsubmit = event => {
 };
 ui.matches.onchange = () => operation(() => choosePage(ui.matches.value));
 
-function selectTab(name, collapsed = false) {
+function selectTab(name) {
   activeTab = name;
-  ui.tools.classList.toggle('collapsed', collapsed);
-  ui.collapse.setAttribute('aria-expanded', String(!collapsed));
-  ui.collapse.setAttribute('aria-label', collapsed ? '右パネルを開く' : '右パネルを折りたたむ');
-  ui.collapse.textContent = collapsed ? '«' : '»';
   for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
-    const active = tab.dataset.panel === name && !collapsed;
+    const active = tab.dataset.panel === name;
     tab.setAttribute('aria-selected', String(active));
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
@@ -816,7 +837,7 @@ function selectTab(name, collapsed = false) {
 for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
   tab.onclick = () => {
     selectTab(tab.dataset.panel);
-    if (current() && ui.reading.checked && ['stamp', 'preset'].includes(activeTab)) {
+    if (current() && ui.reading.checked && activeTab === 'stamp') {
       operation(async () => {
         ui.reading.checked = false;
         await changeReading(false);
@@ -824,15 +845,81 @@ for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
     }
   };
 }
-ui.collapse.onclick = () => selectTab(activeTab, !ui.tools.classList.contains('collapsed'));
-selectTab('page');
+selectTab('view');
 
-let lastPreviewWidth = ui.preview.clientWidth;
+function setPanels(files, tools) {
+  ui.workspace.classList.toggle('files-hidden', !files);
+  ui.workspace.classList.toggle('tools-hidden', !tools);
+  ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
+  ui.tools.hidden = !tools;
+  ui.toggleFiles.textContent = files ? 'ファイル・ページ一覧を隠す' : 'ファイル・ページ一覧を表示';
+  ui.toggleTools.textContent = tools ? 'ツールパネルを隠す' : 'ツールパネルを表示';
+  ui.toggleFiles.setAttribute('aria-expanded', String(files));
+  ui.toggleTools.setAttribute('aria-expanded', String(tools));
+  ui.viewMode.setAttribute('aria-pressed', String(Boolean(panelStateBeforeReading)));
+  ui.viewMode.textContent = panelStateBeforeReading ? '閲覧モードを終了' : '閲覧モード';
+}
+
+ui.toggleFiles.onclick = () => {
+  panelStateBeforeReading = undefined;
+  setPanels(ui.filesPanel.hidden, !ui.tools.hidden);
+};
+ui.toggleTools.onclick = () => {
+  panelStateBeforeReading = undefined;
+  setPanels(!ui.filesPanel.hidden, ui.tools.hidden);
+};
+ui.collapse.onclick = () => {
+  setPanels(!ui.filesPanel.hidden, false);
+  ui.toggleTools.focus();
+};
+ui.viewMode.onclick = () => {
+  if (panelStateBeforeReading) {
+    const { files, tools } = panelStateBeforeReading;
+    panelStateBeforeReading = undefined;
+    setPanels(files, tools);
+  } else {
+    panelStateBeforeReading = { files: !ui.filesPanel.hidden, tools: !ui.tools.hidden };
+    setPanels(false, false);
+  }
+};
+
+function resizeFiles(width) {
+  filesWidth = Math.min(460, Math.max(180, Math.round(width)));
+  ui.workspace.style.setProperty('--files-width', `${filesWidth}px`);
+  ui.filesDivider.setAttribute('aria-valuenow', filesWidth);
+}
+
+ui.filesDivider.onpointerdown = event => {
+  if (event.button === 0) ui.filesDivider.setPointerCapture(event.pointerId);
+};
+ui.filesDivider.onpointermove = event => {
+  if (ui.filesDivider.hasPointerCapture(event.pointerId)) {
+    resizeFiles(event.clientX - ui.workspace.getBoundingClientRect().left);
+  }
+};
+ui.filesDivider.onkeydown = event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const widths = { ArrowLeft: filesWidth - 16, ArrowRight: filesWidth + 16, Home: 180, End: 460 };
+  resizeFiles(widths[event.key]);
+};
+
+let resizeTimer;
+let lastPreviewSize;
+function renderResizedPreview() {
+  if (!current() || !['fit', 'whole'].includes(ui.zoom.value)) return;
+  if (busy) {
+    resizeTimer = setTimeout(renderResizedPreview, 100);
+    return;
+  }
+  ui.zoom.onchange();
+}
 new ResizeObserver(() => {
-  const width = ui.preview.clientWidth;
-  if (width === lastPreviewWidth) return;
-  lastPreviewWidth = width;
-  if (current() && !busy && ui.zoom.value === 'fit') ui.zoom.onchange();
+  const size = `${ui.preview.clientWidth}x${ui.preview.clientHeight}`;
+  if (size === lastPreviewSize) return;
+  lastPreviewSize = size;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(renderResizedPreview, 120);
 }).observe(ui.preview);
 
 refreshPresets();
