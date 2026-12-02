@@ -119,7 +119,7 @@ internal sealed class DeskForm : Form
                 return null;
             case "image-folder":
                 imageFolder = null;
-                using (var dialog = new FolderBrowserDialog { Description = "画像の保存先を選択" })
+                using (var dialog = new FolderBrowserDialog { Description = "出力先のフォルダーを選択" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         imageFolder = dialog.SelectedPath;
                 if (imageFolder is null)
@@ -171,8 +171,8 @@ internal sealed class DeskForm : Form
     private string ImagePath(string name)
     {
         if (imageFolder is null || name != Path.GetFileName(name) ||
-            Path.GetExtension(name) is not (".png" or ".jpg"))
-            throw new IOException("画像の保存先またはファイル名が無効です。");
+            Path.GetExtension(name) is not (".png" or ".jpg" or ".pdf"))
+            throw new IOException("出力先またはファイル名が無効です。");
         return Path.Combine(imageFolder, name);
     }
 
