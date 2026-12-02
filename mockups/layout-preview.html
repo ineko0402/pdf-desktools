@@ -87,6 +87,7 @@ header>button{white-space:nowrap}
           <option value="before">選択ページの前</option><option value="after">選択ページの後</option><option value="end">末尾</option>
         </select></label>
         <p class="change-note" id="page-edit-summary"></p>
+        <button id="return-to-replacement" hidden>差し替え対象に戻る</button>
         <div class="stack"><button id="apply-page-edit" disabled></button><button id="cancel-page-edit">キャンセル</button></div>
       </div>
       <button id="undo-page-edit" disabled>元に戻す</button>
@@ -182,6 +183,7 @@ let currentFile = -1;
 let privacyOpen = false;
 let pageEdit = '';
 let showReplacement = false;
+let replacementTarget;
 let undoEdit;
 const cleanupByFile = new Map();
 const plannedRedactions = new Set();
@@ -265,7 +267,11 @@ function deletionTargets() {
 function refreshPageEdit() {
   const incoming = incomingPage();
   const targets = deletionTargets();
-  const comparing = pageEdit === 'replace' && Boolean(incoming);
+  const replacing = pageEdit === 'replace';
+  const viewingTarget = replacementTarget === activePage();
+  const comparing = replacing && viewingTarget && Boolean(incoming);
+  const targetPage = pages.indexOf(replacementTarget) + 1;
+  byId('return-to-replacement').hidden = !replacing || viewingTarget;
   byId('page-selection').textContent = '選択中 ' + page + 'ページ目 · ' + activePage().name;
   byId('page-edit').hidden = !pageEdit;
   byId('incoming-file').hidden = pageEdit === 'delete';
@@ -276,14 +282,15 @@ function refreshPageEdit() {
   byId('compare-new').setAttribute('aria-pressed', String(showReplacement));
   byId('apply-page-edit').textContent =
     { add:'ページを追加', replace:'差し替えを適用', delete:targets.length + 'ページを削除' }[pageEdit] ?? '';
-  byId('apply-page-edit').disabled = pageEdit === 'delete' ? targets.length === pages.length : !incoming;
+  byId('apply-page-edit').disabled = pageEdit === 'delete' ? targets.length === pages.length : !incoming || (replacing && !viewingTarget);
   byId('undo-page-edit').disabled = !undoEdit;
   const source = incoming ? incoming.source + ' の ' + incoming.index + 'ページ目（' + incoming.name + '）' : '';
   byId('page-edit-summary').textContent = pageEdit === 'delete'
     ? (targets.length === pages.length ? '少なくとも1ページ残してください。'
       : (checkedPages.size ? 'チェックした ' + targets.length + 'ページを' : '表示中の ' + page + 'ページ目を')
         + '編集中の一覧から削除します。')
-    : pageEdit === 'replace' && incoming ? '差し替え前　' + page + 'ページ目 → 差し替え後　' + source
+    : replacing && !viewingTarget ? '差し替え対象は ' + targetPage + 'ページ目（' + replacementTarget.name + '）です。'
+    : replacing && incoming ? '差し替え前　' + targetPage + 'ページ目 → 差し替え後　' + source
     : source || 'PDFを選んでください。';
   const card = comparing && showReplacement ? incoming : activePage();
   byId('timecard').hidden = currentTab !== 'ページ';
@@ -294,6 +301,7 @@ function refreshPageEdit() {
 let currentTab;
 for (const button of document.querySelectorAll('[data-edit]')) button.onclick = () => {
   pageEdit = button.dataset.edit;
+  replacementTarget = pageEdit === 'replace' ? activePage() : undefined;
   showReplacement = false;
   byId('replacement-file').value = '';
   for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', String(option === button));
@@ -309,11 +317,16 @@ for (const id of ['compare-old', 'compare-new']) byId(id).onclick = () => {
 };
 function cancelPageEdit() {
   pageEdit = '';
+  replacementTarget = undefined;
   showReplacement = false;
   for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', 'false');
   refreshPageEdit();
 }
 byId('cancel-page-edit').onclick = cancelPageEdit;
+byId('return-to-replacement').onclick = () => {
+  displayPage(pages.indexOf(replacementTarget) + 1);
+  byId('replacement-file').focus();
+};
 byId('apply-page-edit').onclick = () => {
   if (byId('apply-page-edit').disabled) return;
   const incoming = incomingPage();
@@ -326,6 +339,7 @@ byId('apply-page-edit').onclick = () => {
   } else if (pageEdit === 'replace') {
     if (checkedPages.delete(activePage())) checkedPages.add(incoming);
     pages.splice(target, 1, incoming);
+    replacementTarget = incoming;
   } else {
     const removed = new Set(deletionTargets());
     const visible = activePage();
@@ -340,6 +354,7 @@ byId('apply-page-edit').onclick = () => {
   cancelPageEdit();
 };
 byId('undo-page-edit').onclick = () => {
+  cancelPageEdit();
   pages = undoEdit.pages;
   checkedPages = undoEdit.checked;
   const target = undoEdit.page;
