@@ -10,34 +10,63 @@
 </head>
 <body>
 <header>
-  <label>PDFを開く <input id="open" type="file" accept=".pdf,application/pdf"></label>
-  <button id="save" disabled>別名で保存</button>
+  <label class="file-button">ファイルを追加 <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"></label>
+  <button id="save" disabled>PDFを別名保存</button>
   <button id="print" disabled>印刷用PDFを開く</button>
+  <label>画像形式 <select id="image-format"><option value="png">PNG</option><option value="jpg">JPEG</option></select></label>
+  <label>範囲 <select id="image-scope"><option value="selected">選択ページ</option><option value="all">全ページ</option></select></label>
+  <button id="export" disabled>画像を出力</button>
 </header>
+<div id="error-panel" hidden>
+  <div role="alert"><strong>操作を完了できませんでした</strong><p id="error-message"></p></div>
+  <button id="dismiss-error" type="button">閉じる</button>
+</div>
 <main>
-  <aside>
-    <label>ページ <select id="page"></select></label>
+  <aside aria-label="ファイルとページ">
+    <label>ファイル <select id="files"></select></label>
+    <div class="row"><input id="filename" type="text" aria-label="新しいファイル名（拡張子なし）" aria-describedby="filename-error"><button id="rename">改名</button></div>
+    <p class="field-error" id="filename-error" hidden></p>
+    <button id="rotate-file">このファイルを全ページ右に90°回転</button>
+    <button id="close-file">このファイルを一覧から外す</button>
+    <fieldset><legend>出力順</legend>
+      <div class="row"><button id="up">上へ</button><button id="down">下へ</button></div>
+      <ol id="pages"></ol>
+    </fieldset>
+  </aside>
+  <section id="preview" aria-label="PDFプレビュー">
+    <p id="empty">PDF・PNG・JPEGをここにドロップ</p>
+    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="markers"></div></div>
+  </section>
+  <aside aria-label="ページ編集">
     <label>拡大率 <select id="zoom">
       <option value="0.75">75%</option><option value="1" selected>100%</option>
       <option value="1.5">150%</option><option value="2">200%</option>
     </select></label>
-    <button id="rotate">ページを右に90°回転</button>
-    <label>種類 <select id="kind">
-      <option value="check">チェックマーク</option><option value="fax">FAX番号</option>
-      <option value="note">定型文</option>
-    </select></label>
-    <label>サイズ（pt） <input id="size" type="number" min="6" max="96" value="18"></label>
-    <label>文面（Noto Sans JP） <textarea id="copy" rows="4"></textarea></label>
-    <button id="add">追加位置を指定</button>
-    <label>配置済みスタンプ <select id="stamps"><option value="">選択なし</option></select></label>
-    <button id="edit" disabled>選択したスタンプを更新</button>
-    <button id="delete" disabled>選択したスタンプを削除</button>
-    <p>ページをクリックして配置します。青い点をドラッグすると移動できます。</p>
+    <button id="rotate">このページを右に90°回転</button>
+    <fieldset><legend>スタンプ</legend>
+      <label>種類 <select id="kind">
+        <option value="check">チェックマーク</option><option value="fax">FAX番号</option>
+        <option value="note">定型文</option>
+      </select></label>
+      <label>フォント <select id="font"><option value="sans">Noto Sans JP</option><option value="serif">Noto Serif JP</option></select></label>
+      <label>スタンプの色 <input id="color" type="color" value="#bf121c"></label>
+      <label>サイズ（pt） <input id="size" type="number" min="6" max="96" value="18"></label>
+      <label>文面 <textarea id="copy" rows="3"></textarea></label>
+      <button id="add">追加位置を指定</button>
+      <label>配置済みスタンプ <select id="stamps"></select></label>
+      <button id="edit">選択したスタンプを更新</button>
+      <button id="delete">選択したスタンプを削除</button>
+    </fieldset>
+    <fieldset><legend>プリセット</legend>
+      <label>名前 <input id="preset-name" type="text" maxlength="80" aria-describedby="preset-name-error"></label>
+      <p class="field-error" id="preset-name-error" hidden></p>
+      <button id="save-preset">このページのスタンプを登録</button>
+      <label>保存済み <select id="presets"></select></label>
+      <button id="apply-preset">このページに適用</button>
+      <button id="delete-preset">プリセットを削除</button>
+    </fieldset>
   </aside>
-  <section id="preview" aria-label="PDFプレビュー">
-    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="markers"></div></div>
-  </section>
 </main>
-<footer id="status" role="status">検証用PDFを開いてください。</footer>
+<footer id="status" role="status">PDF・PNG・JPEGを追加してください。</footer>
 </body>
 </html>

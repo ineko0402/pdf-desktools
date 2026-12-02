@@ -24,7 +24,7 @@ jobs:
       - name: Check publish contents
         shell: pwsh
         run: |
-          foreach ($file in @('PdfDeskTools.exe', 'WebView2Loader.dll', 'Web/index.html', 'Web/main.mjs', 'Web/pdf.worker.mjs', 'Web/NotoSansJP.ttf')) {
+          foreach ($file in @('PdfDeskTools.exe', 'WebView2Loader.dll', 'Web/index.html', 'Web/main.mjs', 'Web/pdf.worker.mjs', 'Web/NotoSansJP.ttf', 'Web/NotoSerifJP.ttf')) {
             if (!(Test-Path "artifacts/windows/$file")) { throw "Missing $file" }
           }
       - uses: actions/upload-artifact@v7

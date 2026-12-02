@@ -20,6 +20,10 @@ internal sealed class DeskForm : Form
     private readonly WebView2 editor = new() { Dock = DockStyle.Fill };
     private CoreWebView2Environment? environment;
     private bool handlingOutput;
+    private readonly Dictionary<string, string> sources = new();
+    private string? imageFolder;
+    private static string PresetPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfDeskTools", "presets.json");
 
     public DeskForm()
     {
@@ -61,32 +65,28 @@ internal sealed class DeskForm : Form
 
         handlingOutput = true;
         var json = args.WebMessageAsJson;
+        var paths = args.AdditionalObjects?.Select(value => (value as CoreWebView2File)?.Path).ToArray() ?? [];
         // Modal dialogs must run after the WebView2 callback returns.
-        BeginInvoke(() => HandleOutput(json));
+        BeginInvoke(() => HandleOutput(json, paths));
     }
 
-    private void HandleOutput(string json)
+    private void HandleOutput(string json, string?[] paths)
     {
+        string? requestId = null;
         try
         {
             using var message = JsonDocument.Parse(json);
-            var action = message.RootElement.GetProperty("action").GetString();
-            var data = message.RootElement.GetProperty("data").GetBytesFromBase64();
-            switch (action)
-            {
-                case "save":
-                    Save(data, message.RootElement.GetProperty("filename").GetString()!);
-                    break;
-                case "print":
-                    using (var preview = new PrintForm(environment!, data))
-                        preview.ShowDialog(this);
-                    Notify("印刷用ウィンドウを閉じました。FAXの送信状況はPC-FAX側で確認してください。");
-                    break;
-            }
+            var root = message.RootElement;
+            var action = root.GetProperty("action").GetString();
+            if (root.TryGetProperty("requestId", out var request))
+                requestId = request.GetString();
+            if (requestId is not null)
+                Respond(requestId, HandleRequest(action, root, paths), null);
         }
         catch (Exception error)
         {
-            Notify($"処理できませんでした。{error.Message}");
+            if (requestId is not null)
+                Respond(requestId, null, error.Message);
         }
         finally
         {
@@ -94,7 +94,108 @@ internal sealed class DeskForm : Form
         }
     }
 
-    private void Save(byte[] data, string originalName)
+    private object? HandleRequest(string? action, JsonElement request, string?[] paths)
+    {
+        switch (action)
+        {
+            case "save":
+                return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!);
+            case "print":
+                using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
+                    preview.ShowDialog(this);
+                return "印刷用ウィンドウを閉じました。FAXの送信状況はPC-FAX側で確認してください。";
+            case "register":
+                var ids = request.GetProperty("ids").EnumerateArray().Select(id => id.GetString()!).ToArray();
+                for (var i = 0; i < ids.Length && i < paths.Length; i++)
+                    if (paths[i] is { Length: > 0 } sourcePath)
+                        sources[ids[i]] = sourcePath;
+                return ids.Where(sources.ContainsKey).ToArray();
+            case "rename":
+                return Rename(request.GetProperty("id").GetString()!, request.GetProperty("name").GetString()!);
+            case "load-presets":
+                return File.Exists(PresetPath) ? File.ReadAllText(PresetPath) : "[]";
+            case "save-presets":
+                SavePresets(request.GetProperty("presets").GetRawText());
+                return null;
+            case "image-folder":
+                imageFolder = null;
+                using (var dialog = new FolderBrowserDialog { Description = "画像の保存先を選択" })
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        imageFolder = dialog.SelectedPath;
+                if (imageFolder is null)
+                    return false;
+                foreach (var entry in request.GetProperty("names").EnumerateArray())
+                {
+                    var path = ImagePath(entry.GetString()!);
+                    if (File.Exists(path) || Directory.Exists(path))
+                        throw new IOException($"保存先に「{Path.GetFileName(path)}」が存在します。別のフォルダーを選んでください。");
+                }
+                return true;
+            case "write-image":
+                WriteNewFile(ImagePath(request.GetProperty("name").GetString()!),
+                    request.GetProperty("data").GetBytesFromBase64());
+                return null;
+            default:
+                throw new InvalidOperationException("未対応の操作です。");
+        }
+    }
+
+    private object Rename(string id, string name)
+    {
+        if (!sources.TryGetValue(id, out var original))
+            throw new IOException("元ファイルの参照がありません。ファイルを追加し直してください。");
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.EndsWith('.') || name != name.Trim())
+            throw new IOException("拡張子を除いた名前を入力してください。使用できない記号や末尾の空白・ピリオドを取り除いてください。");
+
+        var filename = name + Path.GetExtension(original);
+        var destination = Path.Combine(Path.GetDirectoryName(original)!, filename);
+        if (destination != original)
+        {
+            try
+            {
+                File.Move(original, destination, overwrite: false);
+            }
+            catch (IOException error) when (NameCollision(error, destination))
+            {
+                throw new IOException($"同じフォルダーに「{filename}」が存在します。別の名前を入力してください。", error);
+            }
+        }
+        var matching = sources.Where(entry => string.Equals(entry.Value, original, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => entry.Key).ToArray();
+        foreach (var key in matching)
+            sources[key] = destination;
+        return new { filename, ids = matching };
+    }
+
+    private string ImagePath(string name)
+    {
+        if (imageFolder is null || name != Path.GetFileName(name) ||
+            Path.GetExtension(name) is not (".png" or ".jpg"))
+            throw new IOException("画像の保存先またはファイル名が無効です。");
+        return Path.Combine(imageFolder, name);
+    }
+
+    private static void SavePresets(string json)
+    {
+        var directory = Path.GetDirectoryName(PresetPath)!;
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(temporary, json);
+            File.Move(temporary, PresetPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    private void Respond(string requestId, object? result, string? error) =>
+        editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
+
+    private string? Save(byte[] data, string originalName)
     {
         using var dialog = new SaveFileDialog
         {
@@ -108,15 +209,19 @@ internal sealed class DeskForm : Form
             try
             {
                 WriteNewFile(dialog.FileName, data);
-                Notify($"保存しました。{dialog.FileName}");
-                return;
+                return $"保存しました。{dialog.FileName}";
             }
-            catch (IOException) when (File.Exists(dialog.FileName))
+            catch (IOException error) when (NameCollision(error, dialog.FileName))
             {
-                MessageBox.Show(this, "同じ名前のファイルが存在します。別の名前を指定してください。", Text);
+                MessageBox.Show(this, $"保存先に「{Path.GetFileName(dialog.FileName)}」が存在します。別の名前または保存先を選んでください。",
+                    "保存名が重複しています", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
+        return null;
     }
+
+    private static bool NameCollision(IOException error, string path) =>
+        (error.HResult & 0xffff) is 80 or 183 || File.Exists(path) || Directory.Exists(path);
 
     private static void WriteNewFile(string path, byte[] data)
     {
@@ -134,7 +239,6 @@ internal sealed class DeskForm : Form
         }
     }
 
-    private void Notify(string message) => editor.CoreWebView2.PostWebMessageAsString(message);
 }
 
 internal sealed class PrintForm : Form
