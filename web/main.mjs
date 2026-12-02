@@ -51,6 +51,11 @@ let positionTimer;
 let positionGeneration = 0;
 ui.zoom.value = viewSettings.zoom;
 
+let selectionMode;
+let pageEdit;
+let pendingSource;
+let comparisonIsNew = false;
+const owner = page => page?.documentId ?? page?.sourceId;
 const current = () => edits[pageIndex];
 const status = message => { ui.status.textContent = message; };
 
@@ -77,38 +82,45 @@ ui.filename.oninput = () => fieldError('filename');
 ui.presetName.oninput = () => fieldError('presetName');
 
 function refreshControls() {
-  for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps', 'files',
-    'rotateFile', 'rotation', 'closeFile', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'imageFormat', 'imageScope']) {
+  for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps',
+    'rotateFile', 'rotation', 'mergeSave', 'startInsert', 'startReplace', 'startDelete', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current();
   }
   ui.open.disabled = busy;
-  ui.undo.disabled = busy || !undoStack.length;
-  ui.redo.disabled = busy || !redoStack.length;
+  ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
+  ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   ui.pageNumber.disabled = busy || !current();
-  ui.pageForm.querySelector('button').disabled = busy || !current();
+  for (const button of ui.pageForm.querySelectorAll('button')) {
+    const step = button.dataset.jump;
+    button.disabled = busy || !current() || (['first', 'previous'].includes(step) && pageIndex === 0)
+      || (['last', 'next'].includes(step) && pageIndex === edits.length - 1);
+  }
+  ui.openSearch.disabled = !current();
   ui.pageNumber.max = edits.length;
   ui.pageTotal.textContent = edits.length ? `/ ${edits.length}` : '';
   const checked = edits.filter(page => exportSelection.has(page.id)).length;
-  ui.rotateFile.disabled = busy || !edits.some(page => page.sourceId === ui.files.value);
-  ui.rotateChecked.disabled = ui.moveChecked.disabled = busy || !checked;
-  ui.exclude.disabled = busy || !checked || checked === edits.length;
-  ui.duplicate.disabled = busy || !current();
-  ui.moveTarget.disabled = busy || !current();
+  if (pageEdit) for (const name of ['rotate', 'up', 'down', 'duplicate', 'moveTarget']) ui[name].disabled = true;
+  ui.rotateFile.disabled = busy || Boolean(pageEdit) || !edits.some(page => owner(page) === owner(current()));
+  ui.rotateChecked.disabled = ui.moveChecked.disabled = busy || Boolean(pageEdit) || !checked;
+  ui.exclude.disabled = busy || Boolean(pageEdit) || !checked || checked === edits.length;
+  ui.duplicate.disabled = busy || Boolean(pageEdit) || !current();
+  ui.moveTarget.disabled = busy || Boolean(pageEdit) || !current();
   ui.moveTarget.max = edits.length + 1;
   ui.previousMatch.disabled = ui.nextMatch.disabled = busy || !searchHits.length;
   ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '';
   ui.add.disabled = busy || !current() || ui.reading.checked;
   ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
   ui.font.disabled = busy || !current() || ui.kind.value === 'check';
-  ui.rename.disabled = busy || !sources.get(ui.files.value)?.renameable;
-  ui.up.disabled = busy || !current() || pageIndex === 0;
-  ui.down.disabled = busy || !current() || pageIndex >= edits.length - 1;
+  ui.rename.disabled = busy || !sources.get(owner(current()))?.renameable;
+  ui.up.disabled = busy || Boolean(pageEdit) || !current() || pageIndex === 0;
+  ui.down.disabled = busy || Boolean(pageEdit) || !current() || pageIndex >= edits.length - 1;
   ui.savePreset.disabled = busy || !current()?.stamps.length;
   ui.deletePreset.disabled = busy || !ui.presets.value;
   ui.pages.inert = busy;
   ui.copy.disabled = busy || !current() || ui.kind.value === 'check';
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
+  refreshPageEditControls();
   ui.sheet.classList.toggle('placing', placing);
 }
 
@@ -311,7 +323,7 @@ async function replayHistory(from, to) {
   to.push(before);
   revision = next.revision;
   exportSelection.clear();
-  for (const id of next.checked) exportSelection.add(id);
+  if (selectionMode) for (const id of next.checked) exportSelection.add(id);
   refreshPages();
   publishDirty();
   status('編集履歴を適用しました。');
@@ -397,6 +409,7 @@ function askHost(action, payload = {}, files) {
 
 async function addFiles(files) {
   if (!files.length) return;
+  await resetPageEdit();
   const ids = files.map(() => crypto.randomUUID());
   const registered = host?.postMessageWithAdditionalObjects
     ? await askHost('register', { ids }, files).catch(() => []) : [];
@@ -439,14 +452,39 @@ async function addFiles(files) {
 }
 
 function refreshFiles() {
-  ui.files.replaceChildren(...Array.from(sources, ([id, source]) => new Option(source.name, id)));
-  ui.files.value = current().sourceId;
-  fillFilename();
-}
-
-function fillFilename() {
+  const files = document.createDocumentFragment();
+  const tabs = document.createDocumentFragment();
+  const counts = new Map();
+  for (const page of edits) counts.set(owner(page), (counts.get(owner(page)) ?? 0) + 1);
+  for (const [id, source] of sources) {
+    const count = counts.get(id);
+    if (!count) continue;
+    const makeButton = text => {
+      const button = document.createElement('button');
+      button.textContent = text;
+      button.title = source.name;
+      button.setAttribute('aria-current', String(id === owner(current())));
+      button.onclick = () => operation(() => choosePage(edits.find(page => owner(page) === id).id));
+      return button;
+    };
+    tabs.append(makeButton(source.name));
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.setAttribute('aria-label', `${source.name} を一覧から外す`);
+    close.title = close.getAttribute('aria-label');
+    close.onclick = () => operation(() => closeDocument(id));
+    row.append(makeButton(`${source.name} · ${count}ページ`), close);
+    files.append(row);
+  }
+  ui.files.replaceChildren(files);
+  ui.documentTabs.replaceChildren(tabs);
+  ui.activeSaveScope.textContent = current()
+    ? `${sources.get(owner(current())).name} · ${counts.get(owner(current()))}ページ` : '';
+  ui.mergeScope.textContent = current() ? `${counts.size}ファイル · 一覧順で${edits.length}ページ` : '';
   fieldError('filename');
-  ui.filename.value = (sources.get(ui.files.value)?.name ?? '').replace(/\.[^.]+$/, '');
+  ui.filename.value = (sources.get(owner(current()))?.name ?? '').replace(/\.[^.]+$/, '');
   refreshControls();
 }
 
@@ -456,8 +494,8 @@ async function choosePage(id) {
     document.getElementById(`reading-${id}`)?.scrollIntoView({ block: 'start' });
   } else await render(edits[index]);
   pageIndex = index;
-  ui.files.value = current().sourceId;
-  fillFilename();
+  comparisonIsNew = false;
+  refreshFiles();
   markActivePage();
   chooseStamp();
   refreshNavigation();
@@ -475,7 +513,7 @@ async function drawThumbnail(edit, target) {
   const natural = page.getViewport({ scale: 1, rotation });
   const view = page.getViewport({ scale: 84 / Math.max(natural.width, natural.height), rotation });
   let canvas = target.querySelector('canvas');
-  if (target.dataset.rotation !== String(rotation)) {
+  if (target.dataset.rotation !== `${edit.sourceId}/${edit.sourceIndex}/${rotation}`) {
     canvas = document.createElement('canvas');
     canvas.width = Math.ceil(view.width);
     canvas.height = Math.ceil(view.height);
@@ -483,7 +521,7 @@ async function drawThumbnail(edit, target) {
   }
   const layer = await stampLayer(edit.stamps, view, previewFont);
   if (thumbnailEdits.get(target) !== edit || !target.isConnected) return;
-  target.dataset.rotation = String(rotation);
+  target.dataset.rotation = `${edit.sourceId}/${edit.sourceIndex}/${rotation}`;
   target.style.width = `${view.width}px`;
   target.style.height = `${view.height}px`;
   target.replaceChildren(canvas, layer);
@@ -518,7 +556,10 @@ function createThumbnailRow(page) {
   const thumbnail = document.createElement('div');
   thumbnail.className = 'thumbnail';
   thumbnail.append(canvas);
-  button.append(thumbnail, title);
+  const badge = document.createElement('small');
+  badge.textContent = '⇄ 差し替え予定';
+  badge.hidden = true;
+  button.append(thumbnail, title, badge);
   button.onclick = () => operation(() => choosePage(page.id));
   button.draggable = true;
   button.ondragstart = event => {
@@ -536,7 +577,7 @@ function createThumbnailRow(page) {
     reorder(draggedPage, page.id, after);
   };
   row.append(included, button);
-  return { row, button, included, title, thumbnail };
+  return { row, button, included, title, thumbnail, badge };
 }
 
 function refreshPages() {
@@ -550,12 +591,12 @@ function refreshPages() {
   for (const [index, page] of edits.entries()) {
     if (!thumbnailRows.has(page.id)) thumbnailRows.set(page.id, createThumbnailRow(page));
     const entry = thumbnailRows.get(page.id);
-    entry.title.textContent = `${index + 1}. ${sources.get(page.sourceId).name} / ${page.sourceIndex + 1}`;
+    entry.title.textContent = `${index + 1}. ${sources.get(owner(page)).name} / ${page.sourceIndex + 1}`;
     entry.button.title = entry.title.textContent;
     entry.included.checked = exportSelection.has(page.id);
     entry.included.setAttribute('aria-label', `${index + 1}ページを出力する`);
     const old = thumbnailEdits.get(entry.thumbnail);
-    if (old?.rotation !== page.rotation || old?.stamps !== page.stamps) {
+    if (old?.sourceId !== page.sourceId || old?.sourceIndex !== page.sourceIndex || old?.rotation !== page.rotation || old?.stamps !== page.stamps) {
       thumbnailEdits.set(entry.thumbnail, page);
       thumbnailVisibility.observe(entry.thumbnail);
     }
@@ -565,7 +606,7 @@ function refreshPages() {
 }
 
 function reorder(from, to, after) {
-  if (from === to) return;
+  if (from === to || pageEdit) return;
   operation(async () => {
     const active = current().id;
     const next = edits.slice();
@@ -603,39 +644,30 @@ document.addEventListener('drop', event => {
   const files = [...event.dataTransfer.files];
   operation(() => addFiles(files));
 });
-ui.files.onchange = () => operation(async () => {
-  const page = edits.find(page => page.sourceId === ui.files.value);
-  if (page) await choosePage(page.id);
-  else fillFilename();
-});
 ui.up.onclick = () => reorder(current().id, edits[pageIndex - 1].id, false);
 ui.down.onclick = () => reorder(current().id, edits[pageIndex + 1].id, true);
 ui.rename.onclick = () => operation(async () => {
-  const { filename, ids } = await askHost('rename', { id: ui.files.value, name: ui.filename.value });
+  const { filename, ids } = await askHost('rename', { id: owner(current()), name: ui.filename.value });
   for (const id of ids) if (sources.has(id)) sources.get(id).name = filename;
   refreshFiles();
   refreshPages();
   status(`名前を変更しました。 ${filename}`);
 }, 'filename');
-ui.closeFile.onclick = () => operation(async () => {
+async function closeDocument(id) {
   if (revision !== savedRevision && !window.confirm('未保存の編集があります。このファイルを一覧から外しますか？')) return;
-  const sourceId = ui.files.value;
-  const editsBeforeClose = edits;
-  const next = edits.filter(page => page.sourceId !== sourceId);
-  const nextSources = new Map(sources);
-  nextSources.delete(sourceId);
+  await resetPageEdit();
+  const previous = current();
+  const removed = edits.filter(page => owner(page) === id);
+  const next = edits.filter(page => owner(page) !== id);
+  const usedSources = new Set(next.flatMap(page => [page.sourceId, owner(page)]));
+  const nextSources = new Map([...sources].filter(([key]) => usedSources.has(key)));
   if (next.length) {
-    await commit(next, nextSources, next[Math.min(pageIndex, next.length - 1)].id);
-    await sourceTasks.get(sourceId)?.destroy();
-    sourceTasks.delete(sourceId);
-    outlines.delete(sourceId);
+    await commit(next, nextSources, next.includes(previous) ? previous.id : next[Math.min(pageIndex, next.length - 1)].id);
+    for (const page of removed) exportSelection.delete(page.id);
     resetHistory(revision === savedRevision);
-    for (const page of editsBeforeClose) if (page.sourceId === sourceId) exportSelection.delete(page.id);
+    await releaseClosedSources();
     return;
   }
-  await sourceTasks.get(sourceId)?.destroy();
-  sourceTasks.delete(sourceId);
-  outlines.delete(sourceId);
   readerObserver?.disconnect();
   ui.reader.replaceChildren();
   ui.reader.hidden = true;
@@ -645,19 +677,173 @@ ui.closeFile.onclick = () => operation(async () => {
   outputBytes = viewport = undefined;
   exportSelection.clear();
   refreshPages();
-  ui.files.replaceChildren();
+  refreshFiles();
   clearSearch();
-  ui.filename.value = '';
   ui.sheet.hidden = true;
   ui.empty.hidden = false;
   chooseStamp();
   resetHistory(true);
+  await releaseClosedSources();
   refreshNavigation();
   status('PDF・PNG・JPEGを追加してください。');
+}
+async function releaseClosedSources() {
+  for (const [key, task] of sourceTasks) {
+    if (sources.has(key)) continue;
+    sourceTasks.delete(key);
+    outlines.delete(key);
+    await task.destroy();
+  }
+}
+
+function setSelectionMode(mode) {
+  if (selectionMode !== mode) exportSelection.clear();
+  selectionMode = mode;
+  ui.pages.classList.toggle('selecting', Boolean(mode));
+  ui.selectForBatch.setAttribute('aria-pressed', String(mode === 'batch'));
+  ui.selectForOutput.setAttribute('aria-pressed', String(mode === 'output'));
+  refreshControls();
+}
+
+function refreshPageEditControls() {
+  const target = edits.find(page => page.id === pageEdit?.id);
+  const replacing = pageEdit?.mode === 'replace';
+  const deleting = pageEdit?.mode === 'delete';
+  const viewingTarget = target === current();
+  const ready = Boolean(pendingSource && target);
+  const count = exportSelection.size || 1;
+  ui.pageEdit.hidden = !pageEdit;
+  ui.editFileRow.hidden = deleting;
+  ui.sourcePageRow.hidden = !ready || pendingSource.count <= 1;
+  ui.insertPositionRow.hidden = pageEdit?.mode !== 'insert';
+  ui.replacementCompare.hidden = !replacing || !ready || !viewingTarget;
+  ui.compareOriginal.setAttribute('aria-pressed', String(!comparisonIsNew));
+  ui.compareNew.setAttribute('aria-pressed', String(comparisonIsNew));
+  ui.returnTarget.hidden = !replacing || viewingTarget;
+  ui.applyPageEdit.textContent = deleting ? `${count}ページを削除` : replacing ? '差し替えを適用' : 'ページを追加';
+  ui.applyPageEdit.disabled = busy || (deleting ? count >= edits.length : !ready || (replacing && !viewingTarget));
+  ui.editFile.disabled = ui.sourcePage.disabled = busy;
+  const number = edits.indexOf(target) + 1;
+  ui.pageEditSummary.textContent = deleting
+    ? (count >= edits.length ? '少なくとも1ページ残してください。' : exportSelection.size ? `チェックした${count}ページを一覧から削除します。` : 'チェックがない場合は表示中のページを削除します。')
+    : target ? `${sources.get(owner(target)).name} · 一覧の${number}ページ目${ready ? ` ← ${pendingSource.name} の${Number(ui.sourcePage.value) + 1}ページ目` : ''}`
+    : '';
+  for (const [index, edit] of edits.entries()) {
+    const row = thumbnailRows.get(edit.id);
+    if (!row) continue;
+    row.included.hidden = !selectionMode;
+    row.included.checked = exportSelection.has(edit.id);
+    row.badge.hidden = !replacing || index + 1 !== number;
+  }
+}
+
+async function showComparison(showNew) {
+  const target = current();
+  if (ui.replacementCompare.hidden && showNew) return;
+  if (showNew) {
+    const sourceMap = new Map(sources).set(pendingSource.id, pendingSource);
+    const incoming = { ...target, sourceId: pendingSource.id, sourceIndex: Number(ui.sourcePage.value), rotation: 0, stamps: [] };
+    await render(incoming, sourceMap);
+    ui.markers.replaceChildren();
+  } else {
+    await render(target);
+    drawMarkers();
+  }
+  comparisonIsNew = showNew;
+  refreshPageEditControls();
+}
+
+async function resetPageEdit() {
+  if (comparisonIsNew && current()) await showComparison(false);
+  if (pendingSource && !sources.has(pendingSource.id)) {
+    await sourceTasks.get(pendingSource.id)?.destroy();
+    sourceTasks.delete(pendingSource.id);
+  }
+  pendingSource = pageEdit = undefined;
+  ui.editFile.value = '';
+  setSelectionMode(undefined);
+}
+
+function startPageEdit(mode) {
+  operation(async () => {
+    await resetPageEdit();
+    if (ui.reading.checked && mode === 'replace') {
+      ui.reading.checked = false;
+      await changeReading(false);
+    }
+    pageEdit = { mode, id: current().id };
+    if (mode === 'delete') setSelectionMode('delete');
+  });
+}
+
+ui.startInsert.onclick = () => startPageEdit('insert');
+ui.startReplace.onclick = () => startPageEdit('replace');
+ui.startDelete.onclick = () => startPageEdit('delete');
+ui.cancelPageEdit.onclick = () => operation(resetPageEdit);
+ui.selectForBatch.onclick = () => operation(async () => {
+  const next = selectionMode === 'batch' ? undefined : 'batch';
+  await resetPageEdit();
+  setSelectionMode(next);
 });
+ui.selectForOutput.onclick = () => setSelectionMode(selectionMode === 'output' ? undefined : 'output');
+ui.returnTarget.onclick = () => operation(() => choosePage(pageEdit.id));
+ui.compareOriginal.onclick = () => operation(() => showComparison(false));
+ui.compareNew.onclick = () => operation(() => showComparison(true));
+ui.sourcePage.onchange = () => operation(() => comparisonIsNew ? showComparison(true) : undefined);
+ui.editFile.onchange = () => {
+  const file = ui.editFile.files[0];
+  if (!file) return;
+  operation(async () => {
+    if (comparisonIsNew) await showComparison(false);
+    if (pendingSource) {
+      await sourceTasks.get(pendingSource.id)?.destroy();
+      sourceTasks.delete(pendingSource.id);
+      pendingSource = undefined;
+    }
+    const data = await inputPdf(file.name, new Uint8Array(await file.arrayBuffer()));
+    const count = await sourcePageCount(data);
+    if (!count) throw new Error('ページがありません。');
+    pendingSource = { data, name: file.name, count, id: crypto.randomUUID() };
+    ui.sourcePage.replaceChildren(...Array.from({ length: count }, (_, index) => new Option(String(index + 1), index)));
+  });
+};
+
+ui.applyPageEdit.onclick = () => operation(async () => {
+  const next = edits.slice();
+  const sourceMap = new Map(sources);
+  let active;
+  if (pageEdit.mode === 'delete') {
+    const removed = exportSelection.size ? exportSelection : new Set([current().id]);
+    const kept = next.filter(page => !removed.has(page.id));
+    if (!kept.length) return;
+    active = kept.includes(current()) ? current() : kept[Math.min(pageIndex, kept.length - 1)];
+    await commit(kept, sourceMap, active.id, undefined, true);
+    await resetPageEdit();
+    return;
+  }
+  const targetIndex = next.findIndex(page => page.id === pageEdit.id);
+  const target = next[targetIndex];
+  if (!target || !pendingSource) return;
+  sourceMap.set(pendingSource.id, pendingSource);
+  active = { id: crypto.randomUUID(), sourceId: pendingSource.id, documentId: owner(target),
+    sourceIndex: Number(ui.sourcePage.value), rotation: 0, stamps: [] };
+  if (pageEdit.mode === 'replace') {
+    if (current() !== target) return;
+    next.splice(targetIndex, 1, active);
+  } else {
+    const position = ui.insertPosition.value;
+    const index = position === 'end' ? next.findLastIndex(page => owner(page) === owner(target)) + 1
+      : targetIndex + Number(position === 'after');
+    next.splice(index, 0, active);
+  }
+  await commit(next, sourceMap, active.id, undefined, true);
+  comparisonIsNew = false;
+  await resetPageEdit();
+});
+
 ui.rotateFile.onclick = () => operation(() => {
   const angle = Number(ui.rotation.value);
-  const next = edits.map(page => page.sourceId === ui.files.value
+  const next = edits.map(page => owner(page) === owner(current())
     ? { ...page, rotation: normalizeAngle(page.rotation + angle) } : page);
   return commit(next, sources, current().id, selected?.id, true);
 });
@@ -720,6 +906,7 @@ document.addEventListener('keydown', event => {
 
 ui.zoom.onchange = () => operation(async () => {
   if (ui.reading.checked) await refreshReader();
+  else if (comparisonIsNew) await showComparison(true);
   else { await render(current()); drawMarkers(); }
   rememberPosition();
 });
@@ -778,12 +965,16 @@ ui.edit.onclick = () => operation(() => {
 ui.delete.onclick = () => operation(() =>
   update(edit => { edit.stamps = edit.stamps.filter(stamp => stamp.id !== selected.id); }));
 
-function sendOutput(action) {
+function sendOutput(action, merged = false) {
   operation(async () => {
-    const filename = sources.get(current().sourceId).name;
-    const result = await askHost(action, { filename, data: (await editedOutput()).toBase64() });
+    const id = owner(current());
+    const documentPages = edits.filter(page => owner(page) === id);
+    const filename = merged ? '結合.pdf' : sources.get(id).name;
+    const data = merged || documentPages.length === edits.length
+      ? await editedOutput() : await composePdf(sources, documentPages, fontData);
+    const result = await askHost(action, { filename, data: data.toBase64() });
     if (result) {
-      if (action === 'save') {
+      if (action === 'save' && (merged || documentPages.length === edits.length)) {
         savedRevision = revision;
         publishDirty();
       }
@@ -793,6 +984,7 @@ function sendOutput(action) {
 }
 
 ui.save.onclick = () => sendOutput('save');
+ui.mergeSave.onclick = () => sendOutput('save', true);
 ui.print.onclick = () => sendOutput('print');
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
@@ -990,8 +1182,8 @@ ui.preview.addEventListener('scroll', () => {
   const index = edits.findIndex(edit => `reading-${edit.id}` === visible.id);
   if (index < 0 || index === pageIndex) return;
   pageIndex = index;
-  ui.files.value = current().sourceId;
-  fillFilename();
+  comparisonIsNew = false;
+  refreshFiles();
   markActivePage();
   refreshNavigation();
 });
@@ -1058,6 +1250,33 @@ ui.findForm.onsubmit = event => {
 };
 ui.previousMatch.onclick = () => operation(() => goToMatch(matchIndex - 1));
 ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
+
+function setSearch(open) {
+  ui.searchBar.hidden = !open;
+  ui.openSearch.setAttribute('aria-expanded', String(open));
+  if (open) ui.query.focus();
+  else {
+    clearSearch();
+    refreshControls();
+    ui.openSearch.focus();
+  }
+}
+
+ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
+ui.closeSearch.onclick = () => setSearch(false);
+document.addEventListener('keydown', event => {
+  if (!current() || ui.settings.open || event.isComposing) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault();
+    setSearch(true);
+  } else if (event.key === 'Escape' && !ui.searchBar.hidden) setSearch(false);
+});
+for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
+  button.onclick = () => operation(() => {
+    const index = { first: 0, previous: pageIndex - 1, next: pageIndex + 1, last: edits.length - 1 }[button.dataset.jump];
+    return choosePage(edits[index].id);
+  });
+}
 
 ui.pageForm.onsubmit = event => {
   event.preventDefault();
@@ -1205,42 +1424,53 @@ function selectTab(name) {
 }
 
 for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
-  tab.onclick = () => {
+  tab.onclick = () => operation(async () => {
+    if (activeTab !== tab.dataset.panel) await resetPageEdit();
     selectTab(tab.dataset.panel);
     if (current() && ui.reading.checked && activeTab === 'stamp') {
-      operation(async () => {
-        ui.reading.checked = false;
-        await changeReading(false);
-      });
+      ui.reading.checked = false;
+      await changeReading(false);
     }
-  };
+  });
 }
 selectTab('view');
 
 function setPanels(files, tools) {
+  const reading = Boolean(panelStateBeforeReading);
+  ui.workspace.classList.toggle('reading-mode', reading);
   ui.workspace.classList.toggle('files-hidden', !files);
   ui.workspace.classList.toggle('tools-hidden', !tools);
   ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
   ui.tools.hidden = !tools;
-  ui.toggleFiles.textContent = files ? 'ファイル・ページ一覧を隠す' : 'ファイル・ページ一覧を表示';
-  ui.toggleTools.textContent = tools ? 'ツールパネルを隠す' : 'ツールパネルを表示';
-  ui.toggleFiles.setAttribute('aria-expanded', String(files));
-  ui.toggleTools.setAttribute('aria-expanded', String(tools));
-  ui.viewMode.setAttribute('aria-pressed', String(Boolean(panelStateBeforeReading)));
-  ui.viewMode.textContent = panelStateBeforeReading ? '閲覧モードを終了' : '閲覧モード';
+  ui.filesRail.hidden = files || reading;
+  ui.toolsRail.hidden = tools || reading;
+  ui.viewMode.setAttribute('aria-pressed', String(reading));
+  ui.viewMode.textContent = reading ? '閲覧モードを終了' : '閲覧モード';
 }
 
 ui.toggleFiles.onclick = () => {
-  panelStateBeforeReading = undefined;
-  setPanels(ui.filesPanel.hidden, !ui.tools.hidden);
+  setPanels(false, !ui.tools.hidden);
+  ui.filesRail.focus();
 };
-ui.toggleTools.onclick = () => {
-  panelStateBeforeReading = undefined;
-  setPanels(!ui.filesPanel.hidden, ui.tools.hidden);
+ui.filesRail.onclick = () => {
+  setPanels(true, !ui.tools.hidden);
+  ui.toggleFiles.focus();
 };
+for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
+  const button = document.createElement('button');
+  button.textContent = tab.querySelector('span').textContent;
+  button.title = tab.title;
+  button.setAttribute('aria-label', tab.title);
+  button.onclick = () => {
+    setPanels(!ui.filesPanel.hidden, true);
+    tab.click();
+    tab.focus();
+  };
+  ui.toolsRail.append(button);
+}
 ui.collapse.onclick = () => {
   setPanels(!ui.filesPanel.hidden, false);
-  ui.toggleTools.focus();
+  ui.toolsRail.querySelector('button').focus();
 };
 ui.viewMode.onclick = () => {
   if (panelStateBeforeReading) {

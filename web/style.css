@@ -99,3 +99,27 @@ details summary { cursor: pointer; }
 ::highlight(pdf-search-active) { background-color: #ff8f439e; }
 #page-list[hidden] { display: none; }
 #single-text { position: absolute; inset: 0; }
+.view-bar{align-items:center}
+#document-tabs{display:flex;gap:5px;min-width:0;flex:1;overflow:auto}
+#document-tabs button{white-space:nowrap}
+#files{display:grid;gap:5px}
+.file-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.file-row button:first-child{text-align:left}
+.file-row button[aria-current=true],#document-tabs button[aria-current=true],button[aria-pressed=true]{background:#e2efff;border-color:#1977d2}
+#files-rail{grid-column:1;align-self:start;margin:4px}
+#tools-rail{grid-column:4;display:grid;align-content:start;gap:5px;padding:4px}
+#tools-rail[hidden],[hidden]{display:none}
+main.files-hidden:not(.reading-mode){--files-track:42px}
+main.tools-hidden:not(.reading-mode){--tools-width:44px}
+#pages li{grid-template-columns:minmax(0,1fr)}
+#pages.selecting li{grid-template-columns:auto minmax(0,1fr)}
+#page-edit:not([hidden]){display:grid;gap:6px}
+#page-edit p,#active-save-scope,#merge-scope{margin:0;overflow-wrap:anywhere}
+#edit-file{width:100%}
+#search-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:fit-content;margin:0 0 12px auto;padding:6px;background:white;border:1px solid #a7b6c8;border-radius:5px}
+#search-bar[hidden]{display:none}
+#find-form,footer #page-form{display:flex;align-items:center;gap:4px}
+#query{width:125px}
+#replacement-compare:not([hidden]){margin-bottom:8px}
+footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+footer #open-search{justify-self:end}

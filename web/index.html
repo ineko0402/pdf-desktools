@@ -13,13 +13,12 @@
   <div role="alert"><strong>操作を完了できませんでした</strong><p id="error-message"></p></div>
   <button id="dismiss-error" type="button">閉じる</button>
 </div>
-<nav class="view-bar" aria-label="パネル表示">
-  <button id="toggle-files" aria-controls="files-panel" aria-expanded="true">ファイル・ページ一覧を隠す</button>
+<header class="view-bar">
+  <strong>PDF DeskTools</strong>
+  <nav id="document-tabs" aria-label="開いているファイル"></nav>
   <button id="view-mode" aria-pressed="false">閲覧モード</button>
-  <button id="toggle-tools" aria-controls="tools" aria-expanded="true">ツールパネルを隠す</button>
-  <form id="page-form"><label>ページ <input id="page-number" type="number" min="1" inputmode="numeric" aria-label="移動先のページ番号"></label> <span id="page-total"></span><button type="submit">移動</button></form>
   <button id="settings-open" type="button">設定</button>
-</nav>
+</header>
 <dialog id="settings"><form method="dialog">
   <h2>閲覧の設定</h2>
   <label><input id="restore-position" type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
@@ -30,11 +29,11 @@
 </form></dialog>
 <main id="workspace">
   <aside id="files-panel" aria-label="ファイルとページ">
-    <label class="file-button">ファイルを追加 <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"></label>
-    <label>ファイル <select id="files"></select></label>
+    <button id="toggle-files" type="button" aria-controls="files-panel">‹ ファイル一覧を折りたたむ</button>
+    <label class="file-button">ファイルを開く <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"></label>
+    <div id="files" aria-label="開いているファイル"></div>
     <div class="row"><input id="filename" type="text" aria-label="新しいファイル名（拡張子なし）" aria-describedby="filename-error"><button id="rename">改名</button></div>
     <p class="field-error" id="filename-error" hidden></p>
-    <button id="close-file">このファイルを一覧から外す</button>
     <label>一覧の表示 <select id="list-mode"><option value="pages">ページ一覧</option><option value="outline">PDFの目次</option></select></label>
     <section id="outline-panel" hidden><ul id="outline"></ul></section>
     <fieldset id="page-list"><legend>出力順</legend>
@@ -42,27 +41,31 @@
       <ol id="pages"></ol>
     </fieldset>
   </aside>
+  <button id="files-rail" type="button" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く" hidden>▤</button>
   <div id="files-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="ファイル・ページ一覧の幅" aria-controls="files-panel" aria-valuemin="180" aria-valuemax="460" aria-valuenow="235"></div>
   <section id="preview" aria-label="PDFプレビュー">
     <p id="empty">PDF・PNG・JPEGをここにドロップ</p>
+    <div id="search-bar" hidden>
+      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><button id="find" type="submit">検索</button></form>
+      <button id="previous-match">前の一致</button><button id="next-match">次の一致</button>
+      <span id="match-count" aria-live="polite"></span><button id="close-search" aria-label="検索を閉じる">×</button>
+    </div>
+    <div id="replacement-compare" class="row" hidden>
+      <button id="compare-original">差し替え前</button><button id="compare-new">差し替え後</button>
+    </div>
     <div id="sheet" hidden><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div></div>
     <div id="reader" hidden></div>
   </section>
   <aside id="tools" aria-label="表示と編集">
-    <button id="collapse" type="button">ツールパネルを非表示</button>
+    <button id="collapse" type="button">ツールパネルを折りたたむ</button>
     <div class="tool-tabs" role="tablist" aria-label="ツール">
       <button type="button" id="tab-view" role="tab" aria-controls="panel-view" data-panel="view" title="表示"><span>◫</span><b>表示</b></button>
       <button type="button" id="tab-page" role="tab" aria-controls="panel-page" data-panel="page" title="ページ"><span>▤</span><b>ページ</b></button>
-      <button type="button" id="tab-stamp" role="tab" aria-controls="panel-stamp" data-panel="stamp" title="スタンプ"><span>✓</span><b>スタンプ</b></button>
+      <button type="button" id="tab-stamp" role="tab" aria-controls="panel-stamp" data-panel="stamp" title="書き込み"><span>✓</span><b>書き込み</b></button>
       <button type="button" id="tab-output" role="tab" aria-controls="panel-output" data-panel="output" title="出力"><span>↗</span><b>出力</b></button>
     </div>
     <section class="tool-panel" id="panel-view" role="tabpanel" aria-labelledby="tab-view">
     <label><input id="reading" type="checkbox"> 連続表示</label>
-    <form id="find-form">
-      <label>文書内検索 <input id="query" type="search"></label>
-      <button id="find" type="submit">検索</button>
-    </form>
-    <div class="row"><button id="previous-match">前の一致</button><button id="next-match">次の一致</button><span id="match-count" aria-live="polite"></span></div>
     <label>拡大率 <select id="zoom">
       <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
       <option value="1.5">150%</option><option value="2">200%</option>
@@ -70,13 +73,27 @@
     <button id="view-defaults">既定の表示を変更</button>
     </section>
     <section class="tool-panel" id="panel-page" role="tabpanel" aria-labelledby="tab-page" hidden>
+      <fieldset><legend>ページの追加・差し替え・削除</legend>
+        <div class="row"><button id="start-insert">追加</button><button id="start-replace">差し替え</button><button id="start-delete">削除</button></div>
+        <div id="page-edit" hidden>
+          <label id="edit-file-row">ファイル <input id="edit-file" type="file" accept=".pdf,.png,.jpg,.jpeg"></label>
+          <label id="source-page-row" hidden>使うページ <select id="source-page"></select></label>
+          <label id="insert-position-row" hidden>挿入位置
+            <select id="insert-position"><option value="before">表示ページの前</option><option value="after">表示ページの後</option><option value="end">このファイルの末尾</option></select>
+          </label>
+          <p id="page-edit-summary" aria-live="polite"></p>
+          <button id="return-target" hidden>差し替え対象に戻る</button>
+          <div class="row"><button id="apply-page-edit">適用</button><button id="cancel-page-edit">キャンセル</button></div>
+        </div>
+      </fieldset>
       <label>回転角度 <select id="rotation">
         <option value="90">右に90°</option><option value="-90">左に90°</option><option value="180">180°</option>
       </select></label>
       <button id="rotate">表示中のページを回転</button>
       <button id="rotate-file">このファイルの全ページを回転</button>
       <button id="rotate-checked">チェックしたページを回転</button>
-      <fieldset><legend>ページの編集</legend>
+      <fieldset><legend>ページの移動・複製</legend>
+        <button id="select-for-batch" aria-pressed="false">一括操作するページを選ぶ</button>
         <div class="row"><button id="undo">元に戻す</button><button id="redo">やり直す</button></div>
         <label>移動先のページ番号 <input id="move-target" type="number" min="1"></label>
         <button id="move-checked">チェックしたページを移動先の前へ</button>
@@ -108,11 +125,14 @@
       </div></details>
     </section>
     <section class="tool-panel" id="panel-output" role="tabpanel" aria-labelledby="tab-output" hidden>
-      <fieldset><legend>文書全体</legend>
-        <button id="save" disabled>PDFを別名保存</button>
+      <fieldset><legend>表示中のファイル</legend>
+        <p id="active-save-scope"></p>
+        <button id="save" disabled>このファイルを別名保存</button>
         <button id="print" disabled>印刷用PDFを開く</button>
       </fieldset>
+      <fieldset><legend>結合</legend><p id="merge-scope"></p><button id="merge-save">一覧を結合して保存</button></fieldset>
       <fieldset><legend>範囲を指定して出力</legend>
+        <button id="select-for-output" aria-pressed="false">出力するページを選ぶ</button>
         <label>範囲 <select id="image-scope"><option value="selected">チェックしたページ</option><option value="current">表示中のページ</option><option value="all">全ページ</option></select></label>
         <p id="scope-summary" aria-live="polite"></p>
         <button id="extract">1つのPDFに抽出</button>
@@ -122,7 +142,19 @@
       </fieldset>
     </section>
   </aside>
+  <nav id="tools-rail" aria-label="折りたたんだツールパネル" hidden></nav>
 </main>
-<footer id="status" role="status">PDF・PNG・JPEGを追加してください。</footer>
+<footer>
+  <span id="status" role="status">PDF・PNG・JPEGを追加してください。</span>
+  <form id="page-form" aria-label="ページ移動">
+    <button type="button" data-jump="first" aria-label="先頭ページ">|‹</button>
+    <button type="button" data-jump="previous" aria-label="前のページ">‹</button>
+    <input id="page-number" type="number" min="1" aria-label="移動先のページ番号"><span id="page-total"></span>
+    <button type="button" data-jump="next" aria-label="次のページ">›</button>
+    <button type="button" data-jump="last" aria-label="最終ページ">›|</button>
+    <button type="submit">移動</button>
+  </form>
+  <button id="open-search" aria-controls="search-bar" aria-expanded="false">検索</button>
+</footer>
 </body>
 </html>
