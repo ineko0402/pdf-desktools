@@ -35,13 +35,30 @@ header>button{white-space:nowrap}
 #save-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
 #save-preview::backdrop{background:#17283a55}
 #save-preview h2,#save-preview p{margin:0}
+.opened-file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.opened-file button:first-child{text-align:left;min-width:0;overflow-wrap:anywhere}
+.opened-file small{display:block;color:#465b72}
+#outline-list button{width:100%;text-align:left}
+#settings-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#settings-preview::backdrop{background:#17283a55}
+#settings-preview h2,#settings-preview p{margin:0}
+#settings-preview label.inline{display:flex;align-items:center}
 </style>
-<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button disabled>設定</button></header>
+<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button id="open-settings">設定</button></header>
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
-    <div class="stack"><button disabled>ファイルを開く</button><label>ファイル<select id="file-select"><option value="0">スタンプ検証.pdf</option><option value="1">スタンプ検証2.pdf</option></select></label></div>
-    <fieldset><legend>ページ一覧</legend><div id="thumbs" class="thumbs"></div></fieldset>
+    <div class="stack">
+      <button id="open-sample">ファイルを開く</button>
+      <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
+      <label>ファイル名<input type="text" id="rename-preview" aria-label="新しいファイル名（拡張子なし）"></label>
+      <button id="rename-sample">改名</button>
+    </div>
+    <fieldset><legend>一覧</legend>
+      <div class="tools"><button id="show-pages" aria-pressed="true">ページ一覧</button><button id="show-outline" aria-pressed="false">PDFの目次</button></div>
+      <div id="outline-list" class="stack" hidden><button id="outline-start">タイムカード</button></div>
+      <div id="thumbs" class="thumbs"></div>
+    </fieldset>
   </aside>
   <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く">▤</button></aside>
   <section class="preview" aria-label="プレビュー">
@@ -68,6 +85,7 @@ header>button{white-space:nowrap}
     <section class="stack" data-panel="表示" hidden>
       <label>拡大率 <select><option>幅に合わせて表示</option><option>1ページ全体を表示</option><option>100%</option></select></label>
       <label><span><input type="checkbox"> 連続表示</span></label>
+      <button id="view-defaults-preview">既定の表示を変更</button>
     </section>
     <section class="stack" data-panel="ページ" hidden>
       <p class="change-note" id="page-selection"></p>
@@ -95,10 +113,16 @@ header>button{white-space:nowrap}
         <button id="return-to-replacement" hidden>差し替え対象に戻る</button>
         <div class="stack"><button id="apply-page-edit" disabled></button><button id="cancel-page-edit">キャンセル</button></div>
       </div>
-      <button id="undo-page-edit" disabled>元に戻す</button>
+      <div class="tools"><button id="undo-page-edit" disabled>元に戻す</button><button disabled>やり直す</button></div>
       <hr>
       <label>回転角度<select><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
-      <button disabled>表示中のページを回転</button><button disabled>このファイルの全ページを回転</button><button disabled>ページを複製</button>
+      <button disabled>表示中のページを回転</button><button disabled>このファイルの全ページを回転</button>
+      <details><summary>ページの移動・複製</summary><div class="stack">
+        <div class="tools"><button disabled>上へ</button><button disabled>下へ</button></div>
+        <label>移動先のページ番号<input type="number" value="1" min="1"></label>
+        <button disabled>チェックしたページを移動</button><button disabled>チェックしたページを回転</button>
+        <button disabled>表示中のページを複製</button>
+      </div></details>
     </section>
     <section class="stack" data-panel="書き込み" hidden>
       <div class="tools" id="writing-tools"></div>
@@ -106,12 +130,20 @@ header>button{white-space:nowrap}
         <label>配置した要素<select><option>定型文</option><option>矢印</option></select></label>
         <label>不透明度 <input type="range" min="0" max="100" value="100"></label>
         <div class="tools"><button disabled>前面へ</button><button disabled>背面へ</button></div>
+        <button disabled>選択した書き込みを更新</button><button disabled>選択した書き込みを削除</button>
       </div>
       <div class="stack" id="text-controls" hidden>
+        <label>種類<select><option>定型文</option><option>FAX番号</option><option>チェックマーク</option></select></label>
         <label>フォント<select><option>Noto Sans JP</option><option>Noto Serif JP</option></select></label>
         <label>サイズ（pt）<input type="number" value="18" min="6"></label>
         <label>文字色<input type="color" value="#b42432"></label>
-        <details><summary>定型文</summary><select aria-label="定型文"><option>確認済み</option><option>営業所への連絡</option></select></details>
+        <label>文面<input value="確認済み"></label>
+        <button disabled>追加位置を指定</button>
+        <details><summary>プリセット</summary><div class="stack">
+          <label>名前<input placeholder="確認済み"></label><button disabled>このページのスタンプを登録</button>
+          <select aria-label="保存済みプリセット"><option>確認済み</option><option>営業所への連絡</option></select>
+          <button disabled>このページに適用</button><button disabled>プリセットを削除</button>
+        </div></details>
       </div>
       <div class="stack" id="shape-controls" hidden><label>図形<select><option>矢印</option><option>線</option><option>四角</option></select></label><label>線の色<input type="color" value="#296abb"></label></div>
       <fieldset class="stack" id="area-tools" hidden>
@@ -133,7 +165,7 @@ header>button{white-space:nowrap}
         <p class="privacy-source" id="merged-save-scope"></p>
         <button id="save-merged-list">一覧を結合して保存</button>
       </fieldset>
-      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>チェックしたページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><button disabled>画像を出力</button></fieldset>
+      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>指定したページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled>画像を出力</button></fieldset>
       <button id="privacy-open">公開前チェックを開く</button>
     </section>
     <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
@@ -171,6 +203,15 @@ header>button{white-space:nowrap}
   </aside>
   <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
 </main>
+<dialog id="settings-preview" aria-labelledby="settings-heading">
+  <form class="stack" method="dialog">
+    <h2 id="settings-heading">閲覧の設定</h2>
+    <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
+    <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
+    <button type="button" disabled>保存した閲覧位置を消去</button>
+    <div class="tools"><button>キャンセル</button><button>設定を保存</button></div>
+  </form>
+</dialog>
 <dialog id="save-preview" aria-labelledby="save-preview-title">
   <form class="stack" method="dialog">
     <h2 id="save-preview-title"></h2>
@@ -222,7 +263,35 @@ const fileButtons = files.map((file, index) => {
   byId('file-tabs').append(button);
   return button;
 });
-byId('file-select').onchange = event => jumpFile(Number(event.target.value));
+const showSettings = () => byId('settings-preview').showModal();
+byId('open-settings').onclick = byId('view-defaults-preview').onclick = showSettings;
+byId('outline-start').onclick = () => jumpFile(currentFile);
+for (const [id, outline] of [['show-pages', false], ['show-outline', true]]) {
+  byId(id).onclick = () => {
+    byId('outline-list').hidden = !outline;
+    byId('thumbs').hidden = outline;
+    byId('show-pages').setAttribute('aria-pressed', String(!outline));
+    byId('show-outline').setAttribute('aria-pressed', String(outline));
+  };
+}
+byId('open-sample').onclick = () => {
+  const missing = files.findIndex((_, index) => !pages.some(item => item.file === index));
+  if (missing < 0) {
+    byId('status').textContent = 'サンプルの2ファイルが開いています。';
+    return;
+  }
+  pages.push({ file:missing, name:'山田 花子', time:'18:00' }, { file:missing, name:'佐藤 太郎', time:'18:00' });
+  undoEdit = undefined;
+  renderThumbs();
+  jumpFile(missing);
+};
+byId('rename-sample').onclick = () => {
+  const name = byId('rename-preview').value.trim();
+  if (!name) return;
+  files[currentFile].name = name;
+  renderThumbs();
+  displayPage(page);
+};
 const activePage = () => pages[page - 1];
 function displayPage(number) {
   page = Math.min(pages.length, Math.max(1, Math.trunc(Number(number)) || 1));
@@ -238,17 +307,55 @@ function displayPage(number) {
       box.checked = cleanupByFile.get(fileIndex)?.includes(box.dataset.cleanup) ?? false;
     }
   }
-  byId('file-select').value = String(fileIndex);
+  byId('rename-preview').value = files[fileIndex].name;
   fileButtons.forEach((button, index) => {
-    button.disabled = !pages.some(item => item.file === index);
+    button.hidden = !pages.some(item => item.file === index);
+    button.textContent = files[index].name;
+    button.title = files[index].name + '.pdf';
     button.setAttribute('aria-current', String(index === fileIndex));
   });
-  for (const option of byId('file-select').options) option.disabled = fileButtons[Number(option.value)].disabled;
+  renderOpenedFiles();
   byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
   refreshSaveScopes();
   refreshCleanup();
   for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === page));
   refreshPageEdit();
+}
+function renderOpenedFiles() {
+  const list = byId('opened-files');
+  list.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    const count = pages.filter(item => item.file === index).length;
+    if (!count) continue;
+    const row = document.createElement('div');
+    row.className = 'opened-file';
+    const select = document.createElement('button');
+    select.setAttribute('aria-current', String(index === currentFile));
+    select.textContent = file.name + '.pdf';
+    select.onclick = () => jumpFile(index);
+    const size = document.createElement('small');
+    size.textContent = count + 'ページ';
+    select.append(size);
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.title = file.name + '.pdf を一覧から外す';
+    close.setAttribute('aria-label', close.title);
+    close.onclick = () => {
+      if (pages.every(item => item.file === index)) {
+        byId('status').textContent = 'モックでは最後のファイルを一覧に残します。';
+        return;
+      }
+      cancelPageEdit();
+      undoEdit = { pages: pages.slice(), page };
+      const previous = activePage();
+      pages = pages.filter(item => item.file !== index);
+      renderThumbs();
+      displayPage(Math.max(0, pages.indexOf(previous)) + 1);
+      byId('status').textContent = file.name + '.pdf を一覧から外しました。';
+    };
+    row.append(select, close);
+    list.append(row);
+  }
 }
 function activeSaveScope() {
   const count = pages.filter(item => item.file === currentFile).length;
