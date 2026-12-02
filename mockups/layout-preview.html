@@ -32,6 +32,9 @@ header>button{white-space:nowrap}
 .thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
 .thumb-source{font-size:11px;color:#465b72}
 .replacement-badge{color:#235d9c;font-size:11px}
+#save-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#save-preview::backdrop{background:#17283a55}
+#save-preview h2,#save-preview p{margin:0}
 </style>
 <header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button disabled>設定</button></header>
 <main id="workspace">
@@ -121,7 +124,15 @@ header>button{white-space:nowrap}
       </fieldset>
     </section>
     <section class="stack" data-panel="出力" hidden>
-      <fieldset class="stack"><legend>文書全体</legend><button disabled>PDFを別名保存</button><button disabled>印刷用PDFを開く</button></fieldset>
+      <fieldset class="stack"><legend>表示中のファイル</legend>
+        <p class="privacy-source" id="active-save-scope"></p>
+        <button id="save-active-file">このファイルを別名保存</button>
+        <button disabled>印刷用PDFを開く</button>
+      </fieldset>
+      <fieldset class="stack"><legend>結合</legend>
+        <p class="privacy-source" id="merged-save-scope"></p>
+        <button id="save-merged-list">一覧を結合して保存</button>
+      </fieldset>
       <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>チェックしたページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><button disabled>画像を出力</button></fieldset>
       <button id="privacy-open">公開前チェックを開く</button>
     </section>
@@ -160,6 +171,15 @@ header>button{white-space:nowrap}
   </aside>
   <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
 </main>
+<dialog id="save-preview" aria-labelledby="save-preview-title">
+  <form class="stack" method="dialog">
+    <h2 id="save-preview-title"></h2>
+    <p id="save-preview-scope"></p>
+    <label>保存名<input id="save-preview-filename" type="text"></label>
+    <small>確認用のサンプルです</small>
+    <button autofocus>閉じる</button>
+  </form>
+</dialog>
 <footer>
   <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
   <form id="navigation" class="navigation" aria-label="ページ移動">
@@ -225,10 +245,33 @@ function displayPage(number) {
   });
   for (const option of byId('file-select').options) option.disabled = fileButtons[Number(option.value)].disabled;
   byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
+  refreshSaveScopes();
   refreshCleanup();
   for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === page));
   refreshPageEdit();
 }
+function activeSaveScope() {
+  const count = pages.filter(item => item.file === currentFile).length;
+  return files[currentFile].name + '.pdf · ' + count + 'ページ';
+}
+function mergedSaveScope() {
+  return '一覧順で ' + new Set(pages.map(item => item.file)).size + 'ファイル・' + pages.length + 'ページ';
+}
+function refreshSaveScopes() {
+  byId('active-save-scope').textContent = activeSaveScope();
+  byId('merged-save-scope').textContent = mergedSaveScope();
+}
+function openSavePreview(title, scope, name) {
+  byId('save-preview-title').textContent = title;
+  byId('save-preview-scope').textContent = scope;
+  byId('save-preview-filename').value = name;
+  byId('save-preview').showModal();
+}
+byId('save-active-file').onclick = () =>
+  openSavePreview('このファイルを別名保存', activeSaveScope(), files[currentFile].name + '_編集.pdf');
+byId('save-merged-list').onclick = () =>
+  openSavePreview('一覧を結合して保存', mergedSaveScope(), '結合.pdf');
+
 function renderThumbs() {
   byId('thumbs').replaceChildren();
   for (const [index, item] of pages.entries()) {
