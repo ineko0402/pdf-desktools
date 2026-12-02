@@ -17,10 +17,15 @@
   <label>範囲 <select id="image-scope"><option value="selected">選択ページ</option><option value="all">全ページ</option></select></label>
   <button id="export" disabled>画像を出力</button>
 </header>
+<div id="error-panel" hidden>
+  <div role="alert"><strong>操作を完了できませんでした</strong><p id="error-message"></p></div>
+  <button id="dismiss-error" type="button">閉じる</button>
+</div>
 <main>
   <aside aria-label="ファイルとページ">
     <label>ファイル <select id="files"></select></label>
-    <div class="row"><input id="filename" type="text" aria-label="新しいベース名"><button id="rename">改名</button></div>
+    <div class="row"><input id="filename" type="text" aria-label="新しいファイル名（拡張子なし）" aria-describedby="filename-error"><button id="rename">改名</button></div>
+    <p class="field-error" id="filename-error" hidden></p>
     <button id="rotate-file">このファイルを全ページ右に90°回転</button>
     <button id="close-file">このファイルを一覧から外す</button>
     <fieldset><legend>出力順</legend>
@@ -44,6 +49,7 @@
         <option value="note">定型文</option>
       </select></label>
       <label>フォント <select id="font"><option value="sans">Noto Sans JP</option><option value="serif">Noto Serif JP</option></select></label>
+      <label>スタンプの色 <input id="color" type="color" value="#bf121c"></label>
       <label>サイズ（pt） <input id="size" type="number" min="6" max="96" value="18"></label>
       <label>文面 <textarea id="copy" rows="3"></textarea></label>
       <button id="add">追加位置を指定</button>
@@ -52,7 +58,8 @@
       <button id="delete">選択したスタンプを削除</button>
     </fieldset>
     <fieldset><legend>プリセット</legend>
-      <label>名前 <input id="preset-name" type="text" maxlength="80"></label>
+      <label>名前 <input id="preset-name" type="text" maxlength="80" aria-describedby="preset-name-error"></label>
+      <p class="field-error" id="preset-name-error" hidden></p>
       <button id="save-preset">このページのスタンプを登録</button>
       <label>保存済み <select id="presets"></select></label>
       <button id="apply-preset">このページに適用</button>

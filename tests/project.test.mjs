@@ -17,7 +17,7 @@ test('combined pages preserve source geometry, rotation, stamps and raster aspec
   const pages = [
     { id: 'a4', sourceId: 'a', sourceIndex: 3, rotation: 0, stamps: [] },
     { id: 'a2', sourceId: 'a', sourceIndex: 1, rotation: 90, stamps: [
-      { kind: 'note', x: 250, y: 160, size: 16, angle: 0, text: 'ご確認ください。', font: 'serif' },
+      { kind: 'note', x: 250, y: 160, size: 16, angle: 0, text: 'ご確認ください。', font: 'serif', color: '#2255aa' },
     ] },
     { id: 'b1', sourceId: 'b', sourceIndex: 0, rotation: 90, stamps: [] },
     { id: 'png1', sourceId: 'png', sourceIndex: 0, rotation: 90, stamps: [] },
@@ -54,6 +54,7 @@ test('combined pages preserve source geometry, rotation, stamps and raster aspec
     assert.equal(stamp.angle, 90);
     assert.equal(stamp.size, originalStamp.size);
     assert.equal(stamp.font, 'serif');
+    assert.equal(stamp.color, '#2255aa');
     assert.equal(stamp.id, 'new-stamp');
   } finally {
     await task.destroy();

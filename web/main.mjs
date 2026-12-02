@@ -1,5 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import { normalizeAngle } from './pdf.mjs';
+import { defaultStampColor, normalizeAngle } from './pdf.mjs';
 import { composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
 
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
@@ -26,9 +26,31 @@ let thumbnailObserver;
 const current = () => edits[pageIndex];
 const status = message => { ui.status.textContent = message; };
 
+function showError(message) {
+  ui.errorPanel.hidden = false;
+  ui.errorMessage.textContent = message;
+}
+
+function clearError() {
+  ui.errorMessage.textContent = '';
+  ui.errorPanel.hidden = true;
+}
+
+function fieldError(field, message = '') {
+  const input = ui[field];
+  const feedback = ui[field + 'Error'];
+  input.setAttribute('aria-invalid', String(Boolean(message)));
+  feedback.textContent = message;
+  feedback.hidden = !message;
+}
+
+ui.dismissError.onclick = clearError;
+ui.filename.oninput = () => fieldError('filename');
+ui.presetName.oninput = () => fieldError('presetName');
+
 function refreshControls() {
   for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps', 'files',
-    'rotateFile', 'closeFile', 'filename', 'export', 'imageFormat', 'imageScope']) {
+    'rotateFile', 'closeFile', 'filename', 'color', 'export', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !pdf;
   }
   ui.open.disabled = busy;
@@ -61,6 +83,7 @@ function chooseStamp(stamp) {
     ui.kind.value = stamp.kind;
     ui.copy.value = stamp.text;
     ui.font.value = stamp.font ?? 'sans';
+    ui.color.value = stamp.color ?? defaultStampColor;
     ui.size.value = stamp.size;
   }
   populateStamps();
@@ -120,17 +143,23 @@ async function render(document, index) {
   ui.sheet.hidden = false;
 }
 
-async function operation(action) {
+async function operation(action, field) {
   if (busy) return;
   busy = true;
+  clearError();
+  if (field) fieldError(field);
+  let failed = false;
   refreshControls();
   try {
     await action();
   } catch (error) {
-    status(error.message);
+    failed = true;
+    showError(error.message);
+    if (field) fieldError(field, error.message);
   } finally {
     busy = false;
     refreshControls();
+    if (failed && field) ui[field].focus();
   }
 }
 
@@ -200,7 +229,7 @@ function stampFields() {
   if (ui.kind.value !== 'check' && !ui.copy.value.trim()) {
     throw new Error('文面を入力してください。');
   }
-  return { kind: ui.kind.value, text: ui.copy.value, size, font: ui.font.value };
+  return { kind: ui.kind.value, text: ui.copy.value, size, font: ui.font.value, color: ui.color.value };
 }
 
 function askHost(action, payload = {}, files) {
@@ -250,7 +279,7 @@ async function addFiles(files) {
     await commit(next, nextSources, next[edits.length].id);
     ui.empty.hidden = true;
   }
-  if (failures.length) status(`追加できないファイルがあります。 ${failures.join(' / ')}`);
+  if (failures.length) showError(`追加できないファイルがあります。\n${failures.join('\n')}`);
 }
 
 function refreshFiles() {
@@ -260,6 +289,7 @@ function refreshFiles() {
 }
 
 function fillFilename() {
+  fieldError('filename');
   ui.filename.value = (sources.get(ui.files.value)?.name ?? '').replace(/\.[^.]+$/, '');
   refreshControls();
 }
@@ -381,7 +411,7 @@ ui.rename.onclick = () => operation(async () => {
   refreshFiles();
   refreshPages();
   status(`名前を変更しました。 ${filename}`);
-});
+}, 'filename');
 ui.closeFile.onclick = () => operation(async () => {
   const sourceId = ui.files.value;
   const editsBeforeClose = edits;
@@ -514,10 +544,10 @@ ui.presets.onchange = refreshControls;
 ui.savePreset.onclick = () => operation(async () => {
   const name = ui.presetName.value.trim();
   if (!name) throw new Error('プリセットの名前を入力してください。');
-  if (presets.some(preset => preset.name === name)) throw new Error('別のプリセット名を入力してください。');
+  if (presets.some(preset => preset.name === name)) throw new Error(`「${name}」は登録済みです。別のプリセット名を入力してください。`);
   await storePresets([...presets, { name, stamps: presetStamps(current().stamps, viewport) }], name);
   status(`プリセットを保存しました。 ${name}`);
-});
+}, 'presetName');
 ui.applyPreset.onclick = () => operation(() => {
   const preset = presets.find(item => item.name === ui.presets.value);
   const stamps = placePreset(preset.stamps, viewport);

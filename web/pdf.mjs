@@ -1,6 +1,14 @@
 import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
+export const defaultStampColor = '#bf121c';
+
+function stampColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return rgb(0.75, 0.07, 0.11);
+  const packed = Number.parseInt(hex.slice(1), 16);
+  return rgb((packed >> 16) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255);
+}
+
 export const normalizeAngle = angle => ((angle % 360) + 360) % 360;
 
 function offset(stamp, x, y) {
@@ -20,13 +28,13 @@ export async function editedPdf(source, edits, fontBytes) {
 export async function applyEdits(document, edits, fontData) {
   const fonts = new Map();
   document.registerFontkit(fontkit);
-  const color = rgb(0.75, 0.07, 0.11);
   for (const [index, edit] of edits.entries()) {
     const page = document.getPage(index);
     if (edit.rotation) {
       page.setRotation(degrees(normalizeAngle(page.getRotation().angle + edit.rotation)));
     }
     for (const stamp of edit.stamps) {
+      const color = stampColor(stamp.color);
       if (stamp.kind === 'check') {
         const points = [offset(stamp, 0, 0), offset(stamp, stamp.size * 0.28, -stamp.size * 0.28),
           offset(stamp, stamp.size * 0.83, stamp.size * 0.37)];

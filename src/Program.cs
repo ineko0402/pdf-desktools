@@ -128,7 +128,7 @@ internal sealed class DeskForm : Form
                 {
                     var path = ImagePath(entry.GetString()!);
                     if (File.Exists(path) || Directory.Exists(path))
-                        throw new IOException($"既存のファイルと重複しています。別のフォルダーを選んでください。{Path.GetFileName(path)}");
+                        throw new IOException($"保存先に「{Path.GetFileName(path)}」が存在します。別のフォルダーを選んでください。");
                 }
                 return true;
             case "write-image":
@@ -146,12 +146,21 @@ internal sealed class DeskForm : Form
             throw new IOException("元ファイルの参照がありません。ファイルを追加し直してください。");
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name.EndsWith('.') || name != name.Trim())
-            throw new IOException("有効なファイル名を入力してください。");
+            throw new IOException("拡張子を除いた名前を入力してください。使用できない記号や末尾の空白・ピリオドを取り除いてください。");
 
         var filename = name + Path.GetExtension(original);
         var destination = Path.Combine(Path.GetDirectoryName(original)!, filename);
         if (destination != original)
-            File.Move(original, destination, overwrite: false);
+        {
+            try
+            {
+                File.Move(original, destination, overwrite: false);
+            }
+            catch (IOException error) when (NameCollision(error, destination))
+            {
+                throw new IOException($"同じフォルダーに「{filename}」が存在します。別の名前を入力してください。", error);
+            }
+        }
         var matching = sources.Where(entry => string.Equals(entry.Value, original, StringComparison.OrdinalIgnoreCase))
             .Select(entry => entry.Key).ToArray();
         foreach (var key in matching)
@@ -202,13 +211,17 @@ internal sealed class DeskForm : Form
                 WriteNewFile(dialog.FileName, data);
                 return $"保存しました。{dialog.FileName}";
             }
-            catch (IOException) when (File.Exists(dialog.FileName))
+            catch (IOException error) when (NameCollision(error, dialog.FileName))
             {
-                MessageBox.Show(this, "同じ名前のファイルが存在します。別の名前を指定してください。", Text);
+                MessageBox.Show(this, $"保存先に「{Path.GetFileName(dialog.FileName)}」が存在します。別の名前または保存先を選んでください。",
+                    "保存名が重複しています", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         return null;
     }
+
+    private static bool NameCollision(IOException error, string path) =>
+        (error.HResult & 0xffff) is 80 or 183 || File.Exists(path) || Directory.Exists(path);
 
     private static void WriteNewFile(string path, byte[] data)
     {
