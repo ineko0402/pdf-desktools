@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -7,10 +9,10 @@ namespace PdfDeskTools;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new DeskForm());
+        Application.Run(new DeskForm(args));
     }
 }
 
@@ -21,13 +23,15 @@ internal sealed class DeskForm : Form
     private CoreWebView2Environment? environment;
     private bool handlingOutput;
     private bool hasUnsavedEdits;
+    private readonly Queue<string> startupFiles;
     private readonly Dictionary<string, string> sources = new();
     private string? imageFolder;
     private static string PresetPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfDeskTools", "presets.json");
 
-    public DeskForm()
+    public DeskForm(IEnumerable<string> startupPaths)
     {
+        startupFiles = new Queue<string>(startupPaths);
         Text = "PDF DeskTools";
         Width = 1150;
         Height = 850;
@@ -111,7 +115,8 @@ internal sealed class DeskForm : Form
         switch (action)
         {
             case "save":
-                return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!);
+                return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
+                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null);
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
                     preview.ShowDialog(this);
@@ -124,6 +129,11 @@ internal sealed class DeskForm : Form
                 return ids.Where(sources.ContainsKey).ToArray();
             case "rename":
                 return Rename(request.GetProperty("id").GetString()!, request.GetProperty("name").GetString()!);
+            case "startup-next":
+                return NextStartupFile();
+            case "register-open-with":
+                RegisterOpenWith();
+                return "PDF DeskToolsを「プログラムから開く」に登録しました。";
             case "load-presets":
                 return File.Exists(PresetPath) ? File.ReadAllText(PresetPath) : "[]";
             case "save-presets":
@@ -151,6 +161,57 @@ internal sealed class DeskForm : Form
                 throw new InvalidOperationException("未対応の操作です。");
         }
     }
+
+    private object? NextStartupFile()
+    {
+        if (!startupFiles.TryDequeue(out var argument))
+            return null;
+        var name = Path.GetFileName(argument);
+        try
+        {
+            var path = Path.GetFullPath(argument);
+            if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("起動時に指定できるのはPDFです。");
+            var bytes = File.ReadAllBytes(path);
+            var id = Guid.NewGuid().ToString();
+            sources[id] = path;
+            return new { id, name, data = Convert.ToBase64String(bytes) };
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return new { name, error = error.Message };
+        }
+    }
+
+    private static void RegisterOpenWith()
+    {
+        var exe = Environment.ProcessPath ?? throw new IOException("実行ファイルの場所を取得できません。");
+        var executable = Path.GetFileName(exe);
+        if (executable.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("登録にはPdfDeskTools.exeから起動してください。");
+        var command = $"\"{exe}\" \"%1\"";
+        const string progId = "PdfDeskTools.PDF";
+        using var classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
+        using var application = classes.CreateSubKey($@"Applications\{executable}");
+        application.SetValue("FriendlyAppName", "PDF DeskTools");
+        using (var supported = application.CreateSubKey("SupportedTypes"))
+            supported.SetValue(".pdf", "");
+        using (var open = application.CreateSubKey(@"shell\open\command"))
+            open.SetValue("", command);
+        using (var association = classes.CreateSubKey(progId))
+        {
+            association.SetValue("", "PDF DeskTools");
+            using var open = association.CreateSubKey(@"shell\open\command");
+            open.SetValue("", command);
+        }
+        using var candidates = classes.CreateSubKey(@".pdf\OpenWithProgids");
+        candidates.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
+        const int associationChanged = 0x08000000;
+        SHChangeNotify(associationChanged, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
     private object Rename(string id, string name)
     {
@@ -207,13 +268,13 @@ internal sealed class DeskForm : Form
     private void Respond(string requestId, object? result, string? error) =>
         editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
 
-    private string? Save(byte[] data, string originalName)
+    private string? Save(byte[] data, string originalName, string? suggestedFilename)
     {
         using var dialog = new SaveFileDialog
         {
             Filter = "PDF (*.pdf)|*.pdf",
             DefaultExt = "pdf",
-            FileName = $"{Path.GetFileNameWithoutExtension(originalName)}_編集.pdf",
+            FileName = suggestedFilename is null ? $"{Path.GetFileNameWithoutExtension(originalName)}_編集.pdf" : Path.GetFileName(suggestedFilename),
             OverwritePrompt = false
         };
         while (dialog.ShowDialog(this) == DialogResult.OK)
