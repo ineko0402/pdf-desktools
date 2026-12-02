@@ -14,6 +14,12 @@ header strong{margin-right:0;white-space:nowrap}
 header>button{white-space:nowrap}
 .area-mark{position:absolute;top:60%;left:15%;padding:2px 5px;background:rgb(255 215 42/.45)}
 @media(max-width:590px){header{flex-wrap:wrap}.file-tabs{order:3;width:100%}}
+.privacy-note,.privacy-summary{margin:0;padding:8px;background:#eaf2fe;border-radius:4px}
+.privacy-source{margin:0;overflow-wrap:anywhere}
+#privacy-panel label.choice{display:flex;align-items:start;gap:5px}
+#privacy-panel label.choice input{flex:none}
+#privacy-panel summary{font-weight:600}
+.redaction-mark{position:absolute;top:56%;left:26%;width:44%;padding:4px;background:#17283ad9;color:white;outline:2px dashed #1963ab;font-size:12px;text-align:center}
 </style>
 <header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button disabled>設定</button></header>
 <main id="workspace">
@@ -29,7 +35,7 @@ header>button{white-space:nowrap}
       <span>1 / 3</span><button type="button" title="前の一致" disabled>↑</button><button type="button" title="次の一致" disabled>↓</button>
       <button type="button" data-action="search" aria-label="検索バーを閉じる">×</button>
     </form>
-    <div class="paper"><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span></div>
+    <div class="paper"><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
   </section>
   <aside class="right right-panel" aria-label="ツールパネル">
     <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ">›</button></div>
@@ -58,17 +64,49 @@ header>button{white-space:nowrap}
       <div class="stack" id="shape-controls" hidden><label>図形<select><option>矢印</option><option>線</option><option>四角</option></select></label><label>線の色<input type="color" value="#296abb"></label></div>
       <fieldset class="stack" id="area-tools" hidden>
         <legend>範囲のマーク</legend>
-        <div class="tools"><button id="highlight" aria-pressed="true">ハイライト</button><button id="redaction" aria-pressed="false">墨消し</button></div>
+        <div>ハイライト</div>
         <div class="stack" id="highlight-controls">
           <label>色<input id="highlight-color" type="color" value="#ffd72a"></label>
           <label>不透明度 <input id="highlight-opacity" type="range" min="0" max="100" value="45"></label>
         </div>
-        <div id="redaction-controls" class="stack" hidden><button disabled>墨消しを適用</button><small>出力するPDFから対象の内容を除去</small></div>
       </fieldset>
     </section>
     <section class="stack" data-panel="出力" hidden>
       <fieldset class="stack"><legend>文書全体</legend><button disabled>PDFを別名保存</button><button disabled>印刷用PDFを開く</button></fieldset>
       <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>チェックしたページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><button disabled>画像を出力</button></fieldset>
+      <button id="privacy-open">公開前チェックを開く</button>
+    </section>
+    <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
+      <button id="privacy-back">‹ 出力に戻る</button>
+      <strong>公開前チェック</strong>
+      <p class="privacy-source">元のPDF <span id="privacy-source"></span></p>
+      <p class="privacy-note">選んだ削除は、別名保存するPDFに適用します。元のPDFは変更されません。</p>
+      <details open>
+        <summary>ドキュメント情報</summary>
+        <div class="stack">
+          <label class="choice"><input type="checkbox" data-cleanup="タイトル">タイトルを削除<br>スタンプ検証</label>
+          <label class="choice"><input type="checkbox" data-cleanup="作成者名">作成者名を削除<br>検証チーム</label>
+          <label class="choice"><input type="checkbox" data-cleanup="件名・キーワード">件名・キーワードを削除<br>検証用</label>
+        </div>
+      </details>
+      <details>
+        <summary>コメント・添付ファイル</summary>
+        <label class="choice"><input type="checkbox" data-cleanup="コメント">コメントを削除（2件）</label>
+        <label class="choice"><input type="checkbox" data-cleanup="添付ファイル">添付ファイルを削除（1件）</label>
+      </details>
+      <details>
+        <summary>しおり・リンク</summary>
+        <p>しおり 2件 · 内部リンク 1件</p>
+        <p>外部リンク 1件 · example.org/guide</p>
+        <label class="choice"><input type="checkbox" data-cleanup="外部リンク">外部リンクを削除（1件）</label>
+      </details>
+      <fieldset class="stack"><legend>墨消し</legend>
+        <button id="plan-redaction">表示中のページに墨消し予定を追加</button>
+        <button id="remove-redaction" hidden>このページの墨消し予定を取り消す</button>
+      </fieldset>
+      <p class="privacy-summary" id="cleanup-summary" aria-live="polite"></p>
+      <button id="save-clean-copy" disabled>削除を適用して別名保存</button>
+      <small>確認用のサンプルです</small>
     </section>
   </aside>
   <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
@@ -92,6 +130,9 @@ const titles = ['通常ページ', '回転済みページ', '回転検証', '表
 const files = [{ name:'スタンプ検証', first:1 }, { name:'スタンプ検証2', first:3 }];
 let page = 2;
 let currentFile = -1;
+let privacyOpen = false;
+const cleanupByFile = new Map();
+const plannedRedactions = new Set();
 const fileButtons = files.map((file, index) => {
   const button = document.createElement('button');
   button.textContent = file.name;
@@ -106,10 +147,16 @@ function displayPage(number) {
   byId('page').value = page;
   const fileIndex = page >= files[1].first ? 1 : 0;
   if (fileIndex !== currentFile) {
+    if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
     currentFile = fileIndex;
+    for (const box of document.querySelectorAll('[data-cleanup]')) {
+      box.checked = cleanupByFile.get(fileIndex)?.includes(box.dataset.cleanup) ?? false;
+    }
     byId('file-select').value = String(fileIndex);
     fileButtons.forEach((button, index) => button.setAttribute('aria-current', String(index === fileIndex)));
   }
+  byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
+  refreshCleanup();
   byId('sample-label').textContent = page + '. ' + titles[page - 1];
   for (const [index, button] of [...byId('thumbs').children].entries()) button.setAttribute('aria-current', String(index + 1 === page));
 }
@@ -124,9 +171,11 @@ for (const [index, title] of titles.entries()) {
 displayPage(page);
 const tabs = { 表示:'◫', ページ:'▤', 書き込み:'✎', 出力:'↗' };
 function chooseTab(name) {
+  privacyOpen = name === '公開前チェック';
+  refreshCleanup();
   workspace.classList.remove('right-folded');
   for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
-  for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === name));
+  for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === (privacyOpen ? '出力' : name)));
 }
 for (const [name, icon] of Object.entries(tabs)) {
   for (const [parent, label] of [[byId('tabs'), icon + ' ' + name], [byId('rail'), icon]]) {
@@ -143,7 +192,7 @@ for (const [name, icon] of Object.entries(tabs)) {
   }
 }
 chooseTab('書き込み');
-const tools = { '選択・移動':'properties', テキスト:'text-controls', 図形:'shape-controls', '範囲のマーク':'area-tools' };
+const tools = { '選択・移動':'properties', テキスト:'text-controls', 図形:'shape-controls', 'ハイライト':'area-tools' };
 for (const [name, target] of Object.entries(tools)) {
   const button = document.createElement('button');
   button.textContent = name;
@@ -157,21 +206,49 @@ for (const [name, target] of Object.entries(tools)) {
   byId('writing-tools').append(button);
 }
 function updateAreaMark() {
-  const redaction = byId('redaction').getAttribute('aria-pressed') === 'true';
-  byId('highlight-controls').hidden = redaction;
-  byId('redaction-controls').hidden = !redaction;
-  byId('area-mark').style.background = redaction
-    ? '#17283a' : 'color-mix(in srgb, ' + byId('highlight-color').value + ' ' + byId('highlight-opacity').value + '%, transparent)';
-  byId('area-mark').style.color = redaction ? 'transparent' : '';
-}
-for (const id of ['highlight', 'redaction']) {
-  byId(id).onclick = () => {
-    byId('highlight').setAttribute('aria-pressed', String(id === 'highlight'));
-    byId('redaction').setAttribute('aria-pressed', String(id === 'redaction'));
-    updateAreaMark();
-  };
+  byId('area-mark').style.background =
+    'color-mix(in srgb, ' + byId('highlight-color').value + ' ' + byId('highlight-opacity').value + '%, transparent)';
 }
 byId('highlight-opacity').oninput = byId('highlight-color').oninput = updateAreaMark;
+
+function checkedCleanup() {
+  return [...document.querySelectorAll('[data-cleanup]:checked')];
+}
+function refreshCleanup() {
+  const selected = checkedCleanup();
+  const filePages = [...plannedRedactions].filter(number => (number >= files[1].first ? 1 : 0) === currentFile).length;
+  const count = selected.length + filePages;
+  const onPage = plannedRedactions.has(page);
+  byId('redaction-preview').hidden = !privacyOpen || !onPage;
+  byId('plan-redaction').hidden = onPage;
+  byId('remove-redaction').hidden = !onPage;
+  byId('save-clean-copy').disabled = !count;
+  byId('cleanup-summary').textContent = count
+    ? '別名保存時に削除する項目 ' + selected.length + '件 · 墨消し予定 ' + filePages + 'ページ'
+    : '出力PDFから削除する項目を選んでください。';
+}
+byId('privacy-open').onclick = () => {
+  chooseTab('公開前チェック');
+  byId('privacy-back').focus();
+};
+byId('privacy-back').onclick = () => {
+  chooseTab('出力');
+  byId('privacy-open').focus();
+};
+for (const checkbox of document.querySelectorAll('[data-cleanup]')) checkbox.onchange = refreshCleanup;
+byId('plan-redaction').onclick = () => {
+  plannedRedactions.add(page);
+  refreshCleanup();
+  byId('remove-redaction').focus();
+};
+byId('remove-redaction').onclick = () => {
+  plannedRedactions.delete(page);
+  refreshCleanup();
+  byId('plan-redaction').focus();
+};
+byId('save-clean-copy').onclick = () => {
+  byId('cleanup-summary').textContent = 'この設定で公開用のPDFを別名保存します（保存画面のイメージ）。';
+};
 function toggleSearch() {
   search.hidden = !search.hidden;
   byId('search-open').setAttribute('aria-expanded', String(!search.hidden));
