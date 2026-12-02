@@ -27,6 +27,9 @@ header>button{white-space:nowrap}
 .timecard table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}
 .timecard :is(td,th){border:1px solid #b8c3ce;padding:5px;text-align:left}
 .change-note{margin:0;padding:7px;background:#eaf2fe;border-radius:4px;overflow-wrap:anywhere}
+.thumb-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px}
+.thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
+.thumb-source{font-size:11px;color:#465b72}
 </style>
 <header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button disabled>設定</button></header>
 <main id="workspace">
@@ -182,6 +185,7 @@ let showReplacement = false;
 let undoEdit;
 const cleanupByFile = new Map();
 const plannedRedactions = new Set();
+let checkedPages = new Set();
 function jumpFile(index) {
   const first = pages.findIndex(item => item.file === index);
   if (first >= 0) displayPage(first + 1);
@@ -218,7 +222,7 @@ function displayPage(number) {
   for (const option of byId('file-select').options) option.disabled = fileButtons[Number(option.value)].disabled;
   byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
   refreshCleanup();
-  for (const [index, button] of [...byId('thumbs').children].entries()) button.setAttribute('aria-current', String(index + 1 === page));
+  for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === page));
   refreshPageEdit();
 }
 function renderThumbs() {
@@ -227,9 +231,24 @@ function renderThumbs() {
     const button = document.createElement('button');
     const thumbnail = document.createElement('span');
     thumbnail.className = 'thumb-grid';
-    button.append(thumbnail, (index + 1) + '. ' + item.name);
+    const row = document.createElement('div');
+    row.className = 'thumb-row';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = checkedPages.has(item);
+    check.setAttribute('aria-label', (index + 1) + 'ページ目 ' + item.name + 'を選択');
+    check.onchange = () => {
+      if (check.checked) checkedPages.add(item);
+      else checkedPages.delete(item);
+      refreshPageEdit();
+    };
+    const source = document.createElement('small');
+    source.className = 'thumb-source';
+    source.textContent = files[item.file].name;
+    button.append(thumbnail, (index + 1) + '. ' + item.name, source);
     button.onclick = () => displayPage(index + 1);
-    byId('thumbs').append(button);
+    row.append(check, button);
+    byId('thumbs').append(row);
   }
 }
 function incomingPage() {
@@ -240,8 +259,12 @@ function incomingPage() {
     time: '18:30', source: file === 'multi' ? 'タイムカード_まとめて修正.pdf' : 'タイムカード_修正版.pdf',
     index: index + 1 };
 }
+function deletionTargets() {
+  return checkedPages.size ? pages.filter(item => checkedPages.has(item)) : [activePage()];
+}
 function refreshPageEdit() {
   const incoming = incomingPage();
+  const targets = deletionTargets();
   const comparing = pageEdit === 'replace' && Boolean(incoming);
   byId('page-selection').textContent = '選択中 ' + page + 'ページ目 · ' + activePage().name;
   byId('page-edit').hidden = !pageEdit;
@@ -252,12 +275,14 @@ function refreshPageEdit() {
   byId('compare-old').setAttribute('aria-pressed', String(!showReplacement));
   byId('compare-new').setAttribute('aria-pressed', String(showReplacement));
   byId('apply-page-edit').textContent =
-    { add:'ページを追加', replace:'差し替えを適用', delete:'1ページを削除' }[pageEdit] ?? '';
-  byId('apply-page-edit').disabled = pageEdit === 'delete' ? pages.length <= 1 : !incoming;
+    { add:'ページを追加', replace:'差し替えを適用', delete:targets.length + 'ページを削除' }[pageEdit] ?? '';
+  byId('apply-page-edit').disabled = pageEdit === 'delete' ? targets.length === pages.length : !incoming;
   byId('undo-page-edit').disabled = !undoEdit;
   const source = incoming ? incoming.source + ' の ' + incoming.index + 'ページ目（' + incoming.name + '）' : '';
   byId('page-edit-summary').textContent = pageEdit === 'delete'
-    ? page + 'ページ目を編集中の一覧から削除します。'
+    ? (targets.length === pages.length ? '少なくとも1ページ残してください。'
+      : (checkedPages.size ? 'チェックした ' + targets.length + 'ページを' : '表示中の ' + page + 'ページ目を')
+        + '編集中の一覧から削除します。')
     : pageEdit === 'replace' && incoming ? '差し替え前　' + page + 'ページ目 → 差し替え後　' + source
     : source || 'PDFを選んでください。';
   const card = comparing && showReplacement ? incoming : activePage();
@@ -292,14 +317,23 @@ byId('cancel-page-edit').onclick = cancelPageEdit;
 byId('apply-page-edit').onclick = () => {
   if (byId('apply-page-edit').disabled) return;
   const incoming = incomingPage();
-  undoEdit = { pages: pages.slice(), page };
+  undoEdit = { pages: pages.slice(), page, checked: new Set(checkedPages) };
   let target = page - 1;
   if (pageEdit === 'add') {
     const position = byId('insert-position').value;
     target = position === 'end' ? pages.length : target + Number(position === 'after');
     pages.splice(target, 0, incoming);
-  } else if (pageEdit === 'replace') pages.splice(target, 1, incoming);
-  else pages.splice(target, 1);
+  } else if (pageEdit === 'replace') {
+    if (checkedPages.delete(activePage())) checkedPages.add(incoming);
+    pages.splice(target, 1, incoming);
+  } else {
+    const removed = new Set(deletionTargets());
+    const visible = activePage();
+    const remainingBefore = pages.slice(0, target).filter(item => !removed.has(item)).length;
+    pages = pages.filter(item => !removed.has(item));
+    target = removed.has(visible) ? remainingBefore : pages.indexOf(visible);
+    checkedPages.clear();
+  }
   renderThumbs();
   displayPage(target + 1);
   byId('status').textContent = 'ページ一覧に反映しました（サンプル）。';
@@ -307,6 +341,7 @@ byId('apply-page-edit').onclick = () => {
 };
 byId('undo-page-edit').onclick = () => {
   pages = undoEdit.pages;
+  checkedPages = undoEdit.checked;
   const target = undoEdit.page;
   undoEdit = undefined;
   renderThumbs();
