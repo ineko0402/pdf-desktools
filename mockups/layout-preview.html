@@ -32,7 +32,7 @@ header>button{white-space:nowrap}
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
-    <div class="stack"><button disabled>ファイルを追加</button><label>ファイル<select id="file-select"><option value="0">スタンプ検証.pdf</option><option value="1">スタンプ検証2.pdf</option></select></label></div>
+    <div class="stack"><button disabled>ファイルを開く</button><label>ファイル<select id="file-select"><option value="0">スタンプ検証.pdf</option><option value="1">スタンプ検証2.pdf</option></select></label></div>
     <fieldset><legend>ページ一覧</legend><div id="thumbs" class="thumbs"></div></fieldset>
   </aside>
   <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く">▤</button></aside>
@@ -70,12 +70,12 @@ header>button{white-space:nowrap}
       </div>
       <div class="stack" id="page-edit" hidden>
         <div class="stack" id="incoming-file">
-          <label>取り込むファイル（サンプル）<select id="replacement-file">
+          <label>ファイル（サンプル）<select id="replacement-file">
             <option value="">ファイルを選択</option>
             <option value="single">タイムカード_修正版.pdf（1ページ）</option>
             <option value="multi">タイムカード_まとめて修正.pdf（2ページ）</option>
           </select></label>
-          <label id="incoming-page-row" hidden>取り込むページ<select id="incoming-page">
+          <label id="incoming-page-row" hidden>使うページ<select id="incoming-page">
             <option value="0">1ページ目 · 山田 花子</option>
             <option value="1">2ページ目 · 佐藤 太郎</option>
           </select></label>
@@ -259,7 +259,7 @@ function refreshPageEdit() {
   byId('page-edit-summary').textContent = pageEdit === 'delete'
     ? page + 'ページ目を編集中の一覧から削除します。'
     : pageEdit === 'replace' && incoming ? '差し替え前　' + page + 'ページ目 → 差し替え後　' + source
-    : source || '取り込むPDFを選んでください。';
+    : source || 'PDFを選んでください。';
   const card = comparing && showReplacement ? incoming : activePage();
   byId('timecard').hidden = currentTab !== 'ページ';
   byId('card-name').textContent = card.name;
