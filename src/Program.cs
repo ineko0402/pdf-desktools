@@ -115,7 +115,8 @@ internal sealed class DeskForm : Form
         switch (action)
         {
             case "save":
-                return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!);
+                return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
+                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null);
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
                     preview.ShowDialog(this);
@@ -186,6 +187,8 @@ internal sealed class DeskForm : Form
     {
         var exe = Environment.ProcessPath ?? throw new IOException("実行ファイルの場所を取得できません。");
         var executable = Path.GetFileName(exe);
+        if (executable.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("登録にはPdfDeskTools.exeから起動してください。");
         var command = $"\"{exe}\" \"%1\"";
         const string progId = "PdfDeskTools.PDF";
         using var classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
@@ -203,7 +206,8 @@ internal sealed class DeskForm : Form
         }
         using var candidates = classes.CreateSubKey(@".pdf\OpenWithProgids");
         candidates.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
-        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+        const int associationChanged = 0x08000000;
+        SHChangeNotify(associationChanged, 0, IntPtr.Zero, IntPtr.Zero);
     }
 
     [DllImport("shell32.dll")]
@@ -264,13 +268,13 @@ internal sealed class DeskForm : Form
     private void Respond(string requestId, object? result, string? error) =>
         editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
 
-    private string? Save(byte[] data, string originalName)
+    private string? Save(byte[] data, string originalName, string? suggestedFilename)
     {
         using var dialog = new SaveFileDialog
         {
             Filter = "PDF (*.pdf)|*.pdf",
             DefaultExt = "pdf",
-            FileName = $"{Path.GetFileNameWithoutExtension(originalName)}_編集.pdf",
+            FileName = suggestedFilename is null ? $"{Path.GetFileNameWithoutExtension(originalName)}_編集.pdf" : Path.GetFileName(suggestedFilename),
             OverwritePrompt = false
         };
         while (dialog.ShowDialog(this) == DialogResult.OK)

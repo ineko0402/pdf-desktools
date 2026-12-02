@@ -1,17 +1,18 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import { createStampFont, defaultStampColor, normalizeAngle } from './pdf.mjs';
+import { createStampFont, defaultStampColor, documentProperties, isShape, normalizeAngle, removeDocumentMetadata } from './pdf.mjs';
 import { composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
 
 import { stampLayer } from './stamp-layer.mjs';
 import { addTextLayer, readerPage } from './reader.mjs';
 
+import { rasterPublicCopy } from './public-copy.mjs';
 import { findText, hitRange } from './search.mjs';
 import { clearPositions, getPosition, loadSettings, pdfKey, savePosition, saveSettings } from './view-settings.mjs';
 
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')]
   .map(element => [element.id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), element]));
-const labels = { check: 'チェックマーク', fax: 'FAX番号', note: '定型文' };
+const labels = { check: 'チェックマーク', fax: 'FAX番号', note: '定型文', line: '線', arrow: '矢印', rectangle: '四角', highlight: 'ハイライト' };
 const examples = { check: '', fax: 'FAX 000-0000-0000', note: '営業所の皆さまへ\n月次資料をご確認ください。\n確認後、ご返信をお願いします。' };
 let viewport;
 let outputBytes;
@@ -40,6 +41,7 @@ const undoStack = [];
 const redoStack = [];
 let revision = Symbol();
 let savedRevision = revision;
+const savedDocuments = new Map();
 let announcedDirty = false;
 let searchHits = [];
 let matchIndex = -1;
@@ -55,6 +57,10 @@ let selectionMode;
 let pageEdit;
 let pendingSource;
 let comparisonIsNew = false;
+const redactions = new Map();
+let redactionMode = false;
+let redactionDrag;
+let savingPublicCopy = false;
 const owner = page => page?.documentId ?? page?.sourceId;
 const current = () => edits[pageIndex];
 const status = message => { ui.status.textContent = message; };
@@ -96,6 +102,7 @@ function refreshControls() {
       || (['last', 'next'].includes(step) && pageIndex === edits.length - 1);
   }
   ui.openSearch.disabled = !current();
+  ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
   ui.pageNumber.max = edits.length;
   ui.pageTotal.textContent = edits.length ? `/ ${edits.length}` : '';
   const checked = edits.filter(page => exportSelection.has(page.id)).length;
@@ -110,14 +117,27 @@ function refreshControls() {
   ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '';
   ui.add.disabled = busy || !current() || ui.reading.checked;
   ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
-  ui.font.disabled = busy || !current() || ui.kind.value === 'check';
+  const shape = isShape(ui.kind.value);
+  ui.font.disabled = busy || !current() || ui.kind.value === 'check' || shape;
+  ui.shapeSize.hidden = !shape;
+  ui.fontSizeRow.hidden = shape;
+  ui.shapeHeightRow.hidden = !['rectangle', 'highlight'].includes(ui.kind.value);
+  ui.stampOpacity.disabled = ui.shapeWidth.disabled = ui.shapeHeight.disabled = busy || !current();
+  ui.bringFront.disabled = ui.sendBack.disabled = busy || !selected || current()?.stamps.length < 2;
+  ui.privacyOpen.disabled = busy || !current() || redactionMode;
+  if (redactionMode) {
+    ui.pages.inert = ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = true;
+    ui.open.disabled = ui.openSearch.disabled = true;
+  } else {
+    ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = false;
+  }
   ui.rename.disabled = busy || !sources.get(owner(current()))?.renameable;
   ui.up.disabled = busy || Boolean(pageEdit) || !current() || pageIndex === 0;
   ui.down.disabled = busy || Boolean(pageEdit) || !current() || pageIndex >= edits.length - 1;
   ui.savePreset.disabled = busy || !current()?.stamps.length;
   ui.deletePreset.disabled = busy || !ui.presets.value;
   ui.pages.inert = busy;
-  ui.copy.disabled = busy || !current() || ui.kind.value === 'check';
+  ui.copy.disabled = busy || !current() || ui.kind.value === 'check' || shape;
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
   refreshPageEditControls();
@@ -141,7 +161,10 @@ function chooseStamp(stamp) {
     ui.copy.value = stamp.text;
     ui.font.value = stamp.font ?? 'sans';
     ui.color.value = stamp.color ?? defaultStampColor;
-    ui.size.value = stamp.size;
+    ui.size.value = stamp.size ?? 18;
+    ui.stampOpacity.value = Math.round((stamp.opacity ?? 1) * 100);
+    ui.shapeWidth.value = stamp.width ?? 120;
+    ui.shapeHeight.value = stamp.height ?? 24;
   }
   populateStamps();
   refreshControls();
@@ -243,6 +266,7 @@ async function render(edit, sourceMap) {
   ui.stampPreview.replaceChildren(layer);
   viewport = view;
   ui.sheet.hidden = ui.reading.checked;
+  renderRedactions(edit.id);
 }
 
 function editedOutput() {
@@ -376,14 +400,22 @@ function position(event) {
 }
 
 function stampFields() {
+  const kind = ui.kind.value;
+  const opacity = ui.stampOpacity.value === '' ? NaN : Number(ui.stampOpacity.value);
+  if (!Number.isFinite(opacity) || opacity < 0 || opacity > 100) throw new Error('不透明度は0〜100で指定してください。');
+  const paint = { kind, color: ui.color.value, opacity: opacity / 100 };
+  if (isShape(kind)) {
+    const width = Number(ui.shapeWidth.value);
+    const height = Number(ui.shapeHeight.value);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
+      throw new Error('図形の大きさは1 pt以上で指定してください。');
+    }
+    return { ...paint, width, height, text: '' };
+  }
   const size = Number(ui.size.value);
-  if (!Number.isFinite(size) || size < 6 || size > 96) {
-    throw new Error('サイズは6〜96 ptで指定してください。');
-  }
-  if (ui.kind.value !== 'check' && !ui.copy.value.trim()) {
-    throw new Error('文面を入力してください。');
-  }
-  return { kind: ui.kind.value, text: ui.copy.value, size, font: ui.font.value, color: ui.color.value };
+  if (!Number.isFinite(size) || size < 6 || size > 96) throw new Error('サイズは6〜96 ptで指定してください。');
+  if (kind !== 'check' && !ui.copy.value.trim()) throw new Error('文面を入力してください。');
+  return { ...paint, size, text: ui.copy.value, font: ui.font.value };
 }
 
 function askHost(action, payload = {}, files) {
@@ -446,6 +478,9 @@ async function addFiles(files, nativeIds) {
     }
     await commit(next, nextSources, target.id, undefined, alreadyOpen);
     if (!alreadyOpen) resetHistory(nextSources.size === 1 && source.isPdf);
+    for (const id of ids) {
+      if (nextSources.get(id)?.isPdf) savedDocuments.set(id, next.filter(page => owner(page) === id));
+    }
     ui.empty.hidden = true;
   }
   if (failures.length) showError(`追加できないファイルがあります。\n${failures.join('\n')}`);
@@ -632,7 +667,7 @@ ui.open.onchange = () => {
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  if (!busy) ui.preview.classList.add('drop');
+  if (!busy && !redactionMode) ui.preview.classList.add('drop');
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) ui.preview.classList.remove('drop');
@@ -641,6 +676,7 @@ document.addEventListener('drop', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
   ui.preview.classList.remove('drop');
+  if (redactionMode) return;
   const files = [...event.dataTransfer.files];
   operation(() => addFiles(files));
 });
@@ -654,9 +690,14 @@ ui.rename.onclick = () => operation(async () => {
   status(`名前を変更しました。 ${filename}`);
 }, 'filename');
 async function closeDocument(id) {
-  if (revision !== savedRevision && !window.confirm('未保存の編集があります。このファイルを一覧から外しますか？')) return;
+  const documentPages = edits.filter(page => owner(page) === id);
+  const saved = savedDocuments.get(id);
+  if (revision !== savedRevision && (!saved || saved.length !== documentPages.length ||
+      documentPages.some((page, index) => saved[index] !== page)) &&
+      !window.confirm('未保存の編集があります。このファイルを一覧から外しますか？')) return;
   await resetPageEdit();
   const previous = current();
+  savedDocuments.delete(id);
   const removed = edits.filter(page => owner(page) === id);
   const next = edits.filter(page => owner(page) !== id);
   const usedSources = new Set(next.flatMap(page => [page.sourceId, owner(page)]));
@@ -745,6 +786,7 @@ async function showComparison(showNew) {
     const incoming = { ...target, sourceId: pendingSource.id, sourceIndex: Number(ui.sourcePage.value), rotation: 0, stamps: [] };
     await render(incoming, sourceMap);
     ui.markers.replaceChildren();
+    ui.redactionLayer.replaceChildren();
   } else {
     await render(target);
     drawMarkers();
@@ -889,7 +931,7 @@ ui.exclude.onclick = () => operation(async () => {
 });
 
 document.addEventListener('keydown', event => {
-  if (busy || event.defaultPrevented || event.isComposing || ui.settings.open ||
+  if (busy || redactionMode || event.defaultPrevented || event.isComposing || ui.settings.open || ui.privacyDialog.open ||
       event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])')) return;
   const key = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -913,7 +955,11 @@ ui.zoom.onchange = () => operation(async () => {
 ui.rotate.onclick = () => operation(() =>
   update(edit => { edit.rotation = normalizeAngle(edit.rotation + Number(ui.rotation.value)); }, selected?.id, true));
 ui.kind.onchange = () => {
-  ui.copy.value = examples[ui.kind.value];
+  ui.copy.value = examples[ui.kind.value] ?? '';
+  if (ui.kind.value === 'highlight') {
+    ui.color.value = '#ffd72a';
+    ui.stampOpacity.value = '45';
+  }
   refreshControls();
 };
 ui.stamps.onchange = () => chooseStamp(current().stamps.find(stamp => stamp.id === ui.stamps.value));
@@ -923,7 +969,7 @@ ui.add.onclick = () => {
   status('プレビュー上でスタンプの位置をクリックしてください。');
 };
 ui.sheet.onclick = event => {
-  if (!placing || event.target !== ui.canvas) return;
+  if (redactionMode || !placing || event.target !== ui.canvas) return;
   operation(() => {
     const stamp = { id: crypto.randomUUID(), ...stampFields(), ...position(event), angle: viewport.rotation };
     return update(edit => edit.stamps.push(stamp), stamp.id);
@@ -965,15 +1011,204 @@ ui.edit.onclick = () => operation(() => {
 ui.delete.onclick = () => operation(() =>
   update(edit => { edit.stamps = edit.stamps.filter(stamp => stamp.id !== selected.id); }));
 
+function changeStack(front) {
+  operation(() => update(page => {
+    const index = page.stamps.findIndex(stamp => stamp.id === selected.id);
+    const [stamp] = page.stamps.splice(index, 1);
+    if (front) page.stamps.push(stamp);
+    else page.stamps.unshift(stamp);
+  }, selected.id));
+}
+
+ui.bringFront.onclick = () => changeStack(true);
+ui.sendBack.onclick = () => changeStack(false);
+
+const publicPages = () => edits.filter(page => owner(page) === owner(current()));
+const publicRedactionCount = () => publicPages().filter(page => redactions.get(page.id)?.length).length;
+
+function refreshPrivacyControls() {
+  const count = publicRedactionCount();
+  ui.savePublicCopy.disabled = !ui.removeMetadata.checked && !count;
+  ui.clearRedaction.disabled = !redactions.has(current()?.id);
+  ui.redactionSummary.textContent = count
+    ? `墨消し予定 ${count}ページ。公開用PDFは全ページを画像にするため、文字の検索・選択、注釈・添付・リンク・しおりは引き継がれません。`
+    : '保存するまで墨消しは適用されません。';
+}
+
+async function inspectPublicContent() {
+  let comments = 0, links = 0, external = 0;
+  for (const edit of publicPages()) {
+    const page = await sourcePage(edit);
+    for (const annotation of await page.getAnnotations()) {
+      if (annotation.subtype === 'Link') {
+        links++;
+        if (annotation.url || annotation.unsafeUrl) external++;
+      } else if (annotation.subtype !== 'Widget') comments++;
+    }
+  }
+  const doc = await sourceTasks.get(current().sourceId).promise;
+  const attachments = Object.keys(await doc.getAttachments() ?? {}).length;
+  const outline = await doc.getOutline() ?? [];
+  ui.privacyContent.textContent = `元のページの注釈 ${comments}件、外部リンク ${external}件、その他のリンク ${links - external}件。現在の原稿にある文書添付 ${attachments}件、最上位のしおり ${outline.length}件。`;
+}
+
+async function openPrivacy() {
+  const source = sources.get(owner(current()));
+  const properties = await documentProperties(source.data);
+  ui.privacyFile.textContent = source.name;
+  ui.privacyProperties.replaceChildren();
+  for (const [label, value] of [['タイトル', properties.title], ['作成者', properties.author],
+    ['件名', properties.subject], ['キーワード', properties.keywords], ['XMP', properties.xmp ? 'あり' : 'なし']]) {
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const description = document.createElement('dd');
+    description.textContent = value || 'なし';
+    ui.privacyProperties.append(term, description);
+  }
+  ui.privacyStatus.textContent = '';
+  await inspectPublicContent();
+  refreshPrivacyControls();
+  ui.privacyDialog.showModal();
+}
+
+ui.privacyOpen.onclick = () => operation(async () => {
+  ui.removeMetadata.checked = false;
+  await openPrivacy();
+});
+ui.removeMetadata.onchange = refreshPrivacyControls;
+ui.clearRedaction.onclick = () => {
+  redactions.delete(current().id);
+  renderRedactions(current().id);
+  refreshPrivacyControls();
+};
+
+function rectangleMarker(rectangle) {
+  const [x1, y1] = viewport.convertToViewportPoint(rectangle[0], rectangle[1]);
+  const [x2, y2] = viewport.convertToViewportPoint(rectangle[2], rectangle[3]);
+  const mark = document.createElement('span');
+  Object.assign(mark.style, {
+    left: `${Math.min(x1, x2)}px`, top: `${Math.min(y1, y2)}px`,
+    width: `${Math.abs(x2 - x1)}px`, height: `${Math.abs(y2 - y1)}px`,
+  });
+  mark.textContent = '墨消し予定';
+  return mark;
+}
+
+function renderRedactions(id, provisional) {
+  ui.redactionLayer.replaceChildren(...(redactions.get(id) ?? []).map(rectangleMarker));
+  if (provisional) ui.redactionLayer.append(rectangleMarker(provisional));
+}
+
+function finishRedaction() {
+  redactionMode = false;
+  redactionDrag = undefined;
+  ui.redactionBanner.hidden = true;
+  ui.sheet.classList.remove('marking-redaction');
+  renderRedactions(current().id);
+  refreshControls();
+  refreshPrivacyControls();
+  ui.privacyDialog.showModal();
+}
+
+ui.planRedaction.onclick = () => {
+  ui.privacyDialog.close();
+  operation(async () => {
+    if (ui.reading.checked) {
+      ui.reading.checked = false;
+      await changeReading(false);
+    }
+    redactionMode = true;
+    ui.redactionBanner.hidden = false;
+    ui.sheet.classList.add('marking-redaction');
+  });
+};
+ui.cancelRedaction.onclick = finishRedaction;
+ui.canvas.parentElement.addEventListener('pointerdown', event => {
+  if (!redactionMode || busy || event.target !== ui.canvas || event.button !== 0) return;
+  redactionDrag = { start: position(event), pointer: event.pointerId };
+  ui.sheet.setPointerCapture(event.pointerId);
+});
+function redactionRectangle(event) {
+  const end = position(event);
+  return [redactionDrag.start.x, redactionDrag.start.y, end.x, end.y];
+}
+ui.sheet.addEventListener('pointermove', event => {
+  if (redactionDrag?.pointer === event.pointerId) renderRedactions(current().id, redactionRectangle(event));
+});
+ui.sheet.addEventListener('pointerup', event => {
+  if (redactionDrag?.pointer !== event.pointerId) return;
+  const rectangle = redactionRectangle(event);
+  if (Math.abs(rectangle[2] - rectangle[0]) < 1 || Math.abs(rectangle[3] - rectangle[1]) < 1) {
+    redactionDrag = undefined;
+    renderRedactions(current().id);
+    return;
+  }
+  redactions.set(current().id, [...(redactions.get(current().id) ?? []), rectangle]);
+  finishRedaction();
+});
+ui.sheet.addEventListener('pointercancel', () => {
+  if (!redactionMode) return;
+  redactionDrag = undefined;
+  renderRedactions(current().id);
+});
+
+ui.privacyDialog.addEventListener('cancel', event => {
+  if (savingPublicCopy) event.preventDefault();
+});
+ui.savePublicCopy.onclick = async () => {
+  if (savingPublicCopy) return;
+  savingPublicCopy = true;
+  const close = ui.privacyDialog.querySelector('button:not([type])');
+  close.disabled = true;
+  ui.savePublicCopy.disabled = ui.removeMetadata.disabled = ui.planRedaction.disabled = ui.clearRedaction.disabled = true;
+  try {
+    const id = owner(current());
+    const pages = publicPages();
+    const rectangles = new Map(pages.filter(page => redactions.has(page.id))
+      .map(page => [page.id, structuredClone(redactions.get(page.id))]));
+    const data = await composePdf(sources, pages, fontData);
+    let clean;
+    if (rectangles.size) {
+      const task = loadPdf(data);
+      try {
+        clean = await rasterPublicCopy(await task.promise, pages, rectangles);
+      } finally {
+        await task.destroy();
+      }
+    } else clean = await removeDocumentMetadata(data);
+    const filename = sources.get(id).name.replace(/\.[^.]+$/, '') + '_公開用.pdf';
+    const result = await askHost('save', { filename, suggestedFilename: filename, data: clean.toBase64() });
+    if (result) ui.privacyStatus.textContent = result;
+  } catch (error) {
+    ui.privacyStatus.textContent = error.message;
+  } finally {
+    savingPublicCopy = false;
+    close.disabled = ui.removeMetadata.disabled = ui.planRedaction.disabled = false;
+    refreshPrivacyControls();
+  }
+};
+
+function requireNormalOutput(pages) {
+  if (pages.some(page => redactions.get(page.id)?.length)) {
+    throw new Error('墨消し予定のページが含まれています。「公開前チェック」から別名保存するか、予定を取り消してください。');
+  }
+}
+
 function sendOutput(action, merged = false) {
   operation(async () => {
     const id = owner(current());
     const documentPages = edits.filter(page => owner(page) === id);
+    requireNormalOutput(merged ? edits : documentPages);
     const filename = merged ? '結合.pdf' : sources.get(id).name;
     const data = merged || documentPages.length === edits.length
       ? await editedOutput() : await composePdf(sources, documentPages, fontData);
     const result = await askHost(action, { filename, data: data.toBase64() });
     if (result) {
+      if (action === 'save') {
+        if (merged) {
+          for (const ownerId of new Set(edits.map(owner))) savedDocuments.set(ownerId, edits.filter(page => owner(page) === ownerId));
+        } else savedDocuments.set(id, documentPages);
+      }
       if (action === 'save' && (merged || documentPages.length === edits.length)) {
         savedRevision = revision;
         publishDirty();
@@ -1068,6 +1303,7 @@ ui.imageScope.onchange = refreshScopeSummary;
 
 async function exportFiles(format, produce) {
   const indices = selectedIndices();
+  requireNormalOutput(indices.map(index => edits[index]));
   const digits = Math.max(3, String(edits.length).length);
   const items = indices.map(index => {
     const number = String(index + 1).padStart(digits, '0');
@@ -1102,6 +1338,7 @@ ui.export.onclick = () => operation(async () => {
 });
 ui.extract.onclick = () => operation(async () => {
   const pages = selectedIndices().map(index => edits[index]);
+  requireNormalOutput(pages);
   const data = await composePdf(sources, pages, fontData);
   const result = await askHost('save', { filename: 'ページ抽出.pdf', data: data.toBase64() });
   if (result) status(result);
@@ -1265,7 +1502,11 @@ function setSearch(open) {
 ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
-  if (!current() || ui.settings.open || event.isComposing) return;
+  if (!current() || ui.settings.open || ui.privacyDialog.open || event.isComposing) return;
+  if (redactionMode) {
+    if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
     event.preventDefault();
     setSearch(true);
@@ -1518,7 +1759,7 @@ ui.filesDivider.onkeydown = event => {
 let resizeTimer;
 let lastPreviewSize;
 function renderResizedPreview() {
-  if (!current() || !['fit', 'whole'].includes(ui.zoom.value)) return;
+  if (!current() || redactionMode || !['fit', 'whole'].includes(ui.zoom.value)) return;
   if (busy) {
     resizeTimer = setTimeout(renderResizedPreview, 100);
     return;

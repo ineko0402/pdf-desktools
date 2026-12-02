@@ -19,6 +19,23 @@
   <button id="view-mode" aria-pressed="false">閲覧モード</button>
   <button id="settings-open" type="button">設定</button>
 </header>
+<dialog id="privacy-dialog" aria-labelledby="privacy-title">
+  <form method="dialog">
+    <h2 id="privacy-title">公開前チェック</h2>
+    <p id="privacy-file"></p>
+    <p>選んだ削除は、別名保存するPDFに適用します。元のPDFは変更されません。</p>
+    <dl id="privacy-properties"></dl>
+    <label><input id="remove-metadata" type="checkbox"> 出力PDFから文書情報とXMPを削除</label>
+    <details><summary>コメント・添付・リンクの確認</summary><p id="privacy-content"></p></details>
+    <fieldset><legend>墨消し</legend>
+      <button id="plan-redaction" type="button">表示ページで範囲を追加</button>
+      <button id="clear-redaction" type="button">表示ページの墨消し予定を取り消す</button>
+      <p id="redaction-summary"></p>
+    </fieldset>
+    <p id="privacy-status" role="status"></p>
+    <div class="row"><button>閉じる</button><button id="save-public-copy" type="button" disabled>削除を適用して別名保存</button></div>
+  </form>
+</dialog>
 <dialog id="settings"><form method="dialog">
   <h2>閲覧の設定</h2>
   <label><input id="restore-position" type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
@@ -51,10 +68,11 @@
       <button id="previous-match">前の一致</button><button id="next-match">次の一致</button>
       <span id="match-count" aria-live="polite"></span><button id="close-search" aria-label="検索を閉じる">×</button>
     </div>
+    <div id="redaction-banner" hidden>墨消しする範囲をドラッグしてください。 <button id="cancel-redaction">キャンセル</button></div>
     <div id="replacement-compare" class="row" hidden>
       <button id="compare-original">差し替え前</button><button id="compare-new">差し替え後</button>
     </div>
-    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div></div>
+    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div>
     <div id="reader" hidden></div>
   </section>
   <aside id="tools" aria-label="表示と編集">
@@ -105,16 +123,20 @@
     <section class="tool-panel" id="panel-stamp" role="tabpanel" aria-labelledby="tab-stamp" hidden>
       <label>種類 <select id="kind">
         <option value="check">チェックマーク</option><option value="fax">FAX番号</option>
-        <option value="note">定型文</option>
+        <option value="note">定型文・テキスト</option>
+        <option value="line">線</option><option value="arrow">矢印</option><option value="rectangle">四角</option><option value="highlight">ハイライト</option>
       </select></label>
       <label>フォント <select id="font"><option value="sans">Noto Sans JP</option><option value="serif">Noto Serif JP</option></select></label>
       <label>スタンプの色 <input id="color" type="color" value="#bf121c"></label>
-      <label>サイズ（pt） <input id="size" type="number" min="6" max="96" value="18"></label>
+      <label>不透明度（%） <input id="stamp-opacity" type="number" min="0" max="100" value="100"></label>
+      <div class="row" id="shape-size" hidden><label>幅（pt）<input id="shape-width" type="number" min="1" value="120"></label><label id="shape-height-row">高さ（pt）<input id="shape-height" type="number" min="1" value="24"></label></div>
+      <label id="font-size-row">サイズ（pt） <input id="size" type="number" min="6" max="96" value="18"></label>
       <label>文面 <textarea id="copy" rows="3"></textarea></label>
       <button id="add">追加位置を指定</button>
       <label>配置済みスタンプ <select id="stamps"></select></label>
       <button id="edit">選択したスタンプを更新</button>
       <button id="delete">選択したスタンプを削除</button>
+      <div class="row"><button id="bring-front">前面へ</button><button id="send-back">背面へ</button></div>
       <details id="preset-panel"><summary>プリセット</summary>
       <div class="preset-fields">
       <label>名前 <input id="preset-name" type="text" maxlength="80" aria-describedby="preset-name-error"></label>
@@ -131,6 +153,7 @@
         <button id="save" disabled>このファイルを別名保存</button>
         <button id="print" disabled>印刷用PDFを開く</button>
       </fieldset>
+      <button id="privacy-open">公開前チェック</button>
       <fieldset><legend>結合</legend><p id="merge-scope"></p><button id="merge-save">一覧を結合して保存</button></fieldset>
       <fieldset><legend>範囲を指定して出力</legend>
         <button id="select-for-output" aria-pressed="false">出力するページを選ぶ</button>

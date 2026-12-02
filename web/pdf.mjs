@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
 export const defaultStampColor = '#bf121c';
@@ -16,6 +16,49 @@ export const stampFeatures = { locl: false };
 
 export function checkPoints(size) {
   return [[0, 0], [size * 0.28, -size * 0.28], [size * 0.83, size * 0.37]];
+}
+
+export const isShape = kind => ['line', 'arrow', 'rectangle', 'highlight'].includes(kind);
+
+export function shapeLines(stamp) {
+  const width = stamp.width;
+  if (stamp.kind === 'arrow') {
+    const head = Math.min(12, width / 3);
+    return [[[0, 0], [width, 0]], [[width - head, head / 2], [width, 0]], [[width, 0], [width - head, -head / 2]]];
+  }
+  return [[[0, 0], [width, 0]]];
+}
+
+export async function removeDocumentMetadata(bytes) {
+  const document = await PDFDocument.load(bytes, { updateMetadata: false });
+  const info = document.context.trailerInfo.Info;
+  const key = PDFName.of('Metadata');
+  const removed = new Set([info]);
+  delete document.context.trailerInfo.Info;
+  const metadataType = PDFName.of('Metadata');
+  const type = PDFName.of('Type');
+  for (const [ref, object] of document.context.enumerateIndirectObjects()) {
+    const dictionary = object instanceof PDFRawStream ? object.dict : object;
+    if (!(dictionary instanceof PDFDict)) continue;
+    const xmp = dictionary.get(key);
+    if (xmp) {
+      removed.add(xmp);
+      dictionary.delete(key);
+    }
+    if (object instanceof PDFRawStream && dictionary.get(type) === metadataType) removed.add(ref);
+  }
+  for (const ref of removed) if (ref instanceof PDFRef) document.context.delete(ref);
+  return document.save();
+}
+
+export async function documentProperties(bytes) {
+  const document = await PDFDocument.load(bytes, { updateMetadata: false });
+  if (!document.context.trailerInfo.Info) {
+    return { title: undefined, author: undefined, subject: undefined, keywords: undefined,
+      xmp: document.catalog.has(PDFName.of('Metadata')) };
+  }
+  return { title: document.getTitle(), author: document.getAuthor(), subject: document.getSubject(),
+    keywords: document.getKeywords(), xmp: document.catalog.has(PDFName.of('Metadata')) };
 }
 
 export function stampLines(stamp) {
@@ -46,10 +89,23 @@ export async function applyEdits(document, edits, fontData) {
     }
     for (const stamp of edit.stamps) {
       const color = stampColor(stamp.color);
+      const opacity = stamp.opacity ?? 1;
+      if (stamp.kind === 'rectangle' || stamp.kind === 'highlight') {
+        const fill = stamp.kind === 'highlight';
+        page.drawRectangle({ ...offset(stamp, 0, -stamp.height), width: stamp.width, height: stamp.height,
+          rotate: degrees(stamp.angle), ...(fill ? { color, opacity } : { borderColor: color, borderOpacity: opacity, borderWidth: 2 }) });
+        continue;
+      }
+      if (isShape(stamp.kind)) {
+        for (const [a, b] of shapeLines(stamp)) {
+          page.drawLine({ start: offset(stamp, ...a), end: offset(stamp, ...b), thickness: 2, color, opacity });
+        }
+        continue;
+      }
       if (stamp.kind === 'check') {
         const points = checkPoints(stamp.size).map(([x, y]) => offset(stamp, x, y));
-        page.drawLine({ start: points[0], end: points[1], thickness: stamp.size * 0.09, color });
-        page.drawLine({ start: points[1], end: points[2], thickness: stamp.size * 0.09, color });
+        page.drawLine({ start: points[0], end: points[1], thickness: stamp.size * 0.09, color, opacity });
+        page.drawLine({ start: points[1], end: points[2], thickness: stamp.size * 0.09, color, opacity });
         continue;
       }
       const family = stamp.font ?? 'sans';
@@ -69,7 +125,7 @@ export async function applyEdits(document, edits, fontData) {
           size: stamp.size,
           font,
           rotate: degrees(stamp.angle),
-          color,
+          color, opacity,
         });
       }
     }
