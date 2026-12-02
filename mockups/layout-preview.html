@@ -30,6 +30,7 @@ header>button{white-space:nowrap}
 .thumb-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px}
 .thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
 .thumb-source{font-size:11px;color:#465b72}
+.replacement-badge{color:#235d9c;font-size:11px}
 </style>
 <header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button disabled>設定</button></header>
 <main id="workspace">
@@ -238,7 +239,7 @@ function renderThumbs() {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.checked = checkedPages.has(item);
-    check.setAttribute('aria-label', (index + 1) + 'ページ目 ' + item.name + 'を選択');
+    check.setAttribute('aria-label', (index + 1) + 'ページ目 ' + item.name + 'を削除対象にする');
     check.onchange = () => {
       if (check.checked) checkedPages.add(item);
       else checkedPages.delete(item);
@@ -247,7 +248,11 @@ function renderThumbs() {
     const source = document.createElement('small');
     source.className = 'thumb-source';
     source.textContent = files[item.file].name;
-    button.append(thumbnail, (index + 1) + '. ' + item.name, source);
+    const badge = document.createElement('small');
+    badge.className = 'replacement-badge';
+    badge.textContent = '⇄ 差し替え予定';
+    badge.hidden = true;
+    button.append(thumbnail, (index + 1) + '. ' + item.name, source, badge);
     button.onclick = () => displayPage(index + 1);
     row.append(check, button);
     byId('thumbs').append(row);
@@ -271,6 +276,8 @@ function refreshPageEdit() {
   const viewingTarget = replacementTarget === activePage();
   const comparing = replacing && viewingTarget && Boolean(incoming);
   const targetPage = pages.indexOf(replacementTarget) + 1;
+  const badges = byId('thumbs').querySelectorAll('.replacement-badge');
+  badges.forEach((badge, index) => { badge.hidden = !replacing || index + 1 !== targetPage; });
   byId('return-to-replacement').hidden = !replacing || viewingTarget;
   byId('page-selection').textContent = '選択中 ' + page + 'ページ目 · ' + activePage().name;
   byId('page-edit').hidden = !pageEdit;
