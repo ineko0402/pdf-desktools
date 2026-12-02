@@ -20,6 +20,7 @@ internal sealed class DeskForm : Form
     private readonly WebView2 editor = new() { Dock = DockStyle.Fill };
     private CoreWebView2Environment? environment;
     private bool handlingOutput;
+    private bool hasUnsavedEdits;
     private readonly Dictionary<string, string> sources = new();
     private string? imageFolder;
     private static string PresetPath => Path.Combine(
@@ -32,6 +33,12 @@ internal sealed class DeskForm : Form
         Height = 850;
         Controls.Add(editor);
         Shown += InitializeEditor;
+        FormClosing += (_, args) =>
+        {
+            if (args.CloseReason == CloseReason.UserClosing && hasUnsavedEdits)
+                args.Cancel = MessageBox.Show(this, "未保存の編集があります。編集中の変更を破棄して終了しますか？",
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes;
+        };
     }
 
     private async void InitializeEditor(object? sender, EventArgs args)
@@ -78,6 +85,11 @@ internal sealed class DeskForm : Form
             using var message = JsonDocument.Parse(json);
             var root = message.RootElement;
             var action = root.GetProperty("action").GetString();
+            if (action == "dirty-state")
+            {
+                hasUnsavedEdits = root.GetProperty("dirty").GetBoolean();
+                return;
+            }
             if (root.TryGetProperty("requestId", out var request))
                 requestId = request.GetString();
             if (requestId is not null)
@@ -119,7 +131,7 @@ internal sealed class DeskForm : Form
                 return null;
             case "image-folder":
                 imageFolder = null;
-                using (var dialog = new FolderBrowserDialog { Description = "画像の保存先を選択" })
+                using (var dialog = new FolderBrowserDialog { Description = "出力先のフォルダーを選択" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         imageFolder = dialog.SelectedPath;
                 if (imageFolder is null)
@@ -171,8 +183,8 @@ internal sealed class DeskForm : Form
     private string ImagePath(string name)
     {
         if (imageFolder is null || name != Path.GetFileName(name) ||
-            Path.GetExtension(name) is not (".png" or ".jpg"))
-            throw new IOException("画像の保存先またはファイル名が無効です。");
+            Path.GetExtension(name) is not (".png" or ".jpg" or ".pdf"))
+            throw new IOException("出力先またはファイル名が無効です。");
         return Path.Combine(imageFolder, name);
     }
 
