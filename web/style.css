@@ -84,3 +84,18 @@ main.tools-hidden { --tools-width: 0px; }
 .preset-fields { display: grid; gap: 8px; padding-top: 8px; }
 details summary { cursor: pointer; }
 #scope-summary { margin: 0; font-size: 13px; color: #43576d; }
+.view-bar #page-form { display: flex; gap: 5px; align-items: center; }
+#page-number, #move-target { width: 5em; }
+#page-form #page-total { min-width: 2em; }
+#settings { max-width: min(430px, 95vw); border: 1px solid #a7b6c8; border-radius: 8px; color: #172434; }
+#settings form { display: grid; gap: 12px; }
+#settings h2, #settings-status { margin: 0; }
+#settings::backdrop { background: #19283955; }
+#outline { margin: 0; padding: 0; list-style: none; }
+#outline button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+#outline li + li { margin-top: 4px; }
+#single-text { pointer-events: none; }
+::highlight(pdf-search) { background-color: #f6d04b99; }
+::highlight(pdf-search-active) { background-color: #ff8f439e; }
+#page-list[hidden] { display: none; }
+#single-text { position: absolute; inset: 0; }

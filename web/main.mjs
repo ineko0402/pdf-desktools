@@ -3,7 +3,10 @@ import { createStampFont, defaultStampColor, normalizeAngle } from './pdf.mjs';
 import { composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
 
 import { stampLayer } from './stamp-layer.mjs';
-import { readerPage } from './reader.mjs';
+import { addTextLayer, readerPage } from './reader.mjs';
+
+import { findText, hitRange } from './search.mjs';
+import { clearPositions, getPosition, loadSettings, pdfKey, savePosition, saveSettings } from './view-settings.mjs';
 
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')]
@@ -32,6 +35,21 @@ const fontRequests = new Map();
 const host = window.chrome?.webview;
 const requests = new Map();
 let draggedPage;
+let viewSettings = loadSettings();
+const undoStack = [];
+const redoStack = [];
+let revision = Symbol();
+let savedRevision = revision;
+let announcedDirty = false;
+let searchHits = [];
+let matchIndex = -1;
+let activeMatchToReveal;
+const mountedText = new Map();
+const outlines = new Map();
+let outlineGeneration = 0;
+let positionTimer;
+let positionGeneration = 0;
+ui.zoom.value = viewSettings.zoom;
 
 const current = () => edits[pageIndex];
 const status = message => { ui.status.textContent = message; };
@@ -64,7 +82,21 @@ function refreshControls() {
     ui[name].disabled = busy || !current();
   }
   ui.open.disabled = busy;
-  ui.matches.disabled = busy || !ui.matches.options.length;
+  ui.undo.disabled = busy || !undoStack.length;
+  ui.redo.disabled = busy || !redoStack.length;
+  ui.pageNumber.disabled = busy || !current();
+  ui.pageForm.querySelector('button').disabled = busy || !current();
+  ui.pageNumber.max = edits.length;
+  ui.pageTotal.textContent = edits.length ? `/ ${edits.length}` : '';
+  const checked = edits.filter(page => exportSelection.has(page.id)).length;
+  ui.rotateFile.disabled = busy || !edits.some(page => page.sourceId === ui.files.value);
+  ui.rotateChecked.disabled = ui.moveChecked.disabled = busy || !checked;
+  ui.exclude.disabled = busy || !checked || checked === edits.length;
+  ui.duplicate.disabled = busy || !current();
+  ui.moveTarget.disabled = busy || !current();
+  ui.moveTarget.max = edits.length + 1;
+  ui.previousMatch.disabled = ui.nextMatch.disabled = busy || !searchHits.length;
+  ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '';
   ui.add.disabled = busy || !current() || ui.reading.checked;
   ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
   ui.font.disabled = busy || !current() || ui.kind.value === 'check';
@@ -183,6 +215,17 @@ async function render(edit, sourceMap) {
   canvas.style.width = `${view.width}px`;
   canvas.style.height = `${view.height}px`;
   await page.render({ canvas, viewport: view, transform: [density, 0, 0, density, 0, 0] }).promise;
+  mountedText.clear();
+  ui.singleText.replaceChildren();
+  ui.singleText.hidden = true;
+  if (searchHits.some(hit => hit.pageId === edit.id) && !ui.reading.checked) {
+    const content = document.createElement('div');
+    const text = await addTextLayer(page, view, content);
+    ui.singleText.replaceChildren(content);
+    ui.singleText.hidden = false;
+    mountedText.set(edit.id, text);
+    updateHighlights();
+  }
   ui.canvas.replaceWith(canvas);
   ui.canvas = canvas;
   ui.stampPreview.replaceChildren(layer);
@@ -233,18 +276,64 @@ function fontData(family) {
   return fontRequests.get(family);
 }
 
-async function commit(next, nextSources, nextPageId, selectionId) {
+function snapshot() {
+  return { pages: edits.slice(), sources, activeId: current()?.id, stampId: selected?.id,
+    checked: new Set(exportSelection), revision };
+}
+
+function publishDirty() {
+  const dirty = revision !== savedRevision;
+  if (dirty === announcedDirty) return;
+  announcedDirty = dirty;
+  host?.postMessage({ action: 'dirty-state', dirty });
+}
+
+function recordEdit() {
+  undoStack.push(snapshot());
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+  revision = Symbol();
+  publishDirty();
+}
+
+function resetHistory(clean) {
+  undoStack.length = redoStack.length = 0;
+  revision = Symbol();
+  if (clean) savedRevision = revision;
+  publishDirty();
+}
+
+async function replayHistory(from, to) {
+  const next = from.at(-1);
+  const before = snapshot();
+  await commit(next.pages, next.sources, next.activeId, next.stampId);
+  from.pop();
+  to.push(before);
+  revision = next.revision;
+  exportSelection.clear();
+  for (const id of next.checked) exportSelection.add(id);
+  refreshPages();
+  publishDirty();
+  status('編集履歴を適用しました。');
+}
+
+ui.undo.onclick = () => operation(() => replayHistory(undoStack, redoStack));
+ui.redo.onclick = () => operation(() => replayHistory(redoStack, undoStack));
+
+async function commit(next, nextSources, nextPageId, selectionId, record = false) {
   const index = next.findIndex(page => page.id === nextPageId);
   await render(next[index], nextSources);
+  if (record) recordEdit();
   edits = next;
   sources = nextSources;
-  ui.matches.replaceChildren();
+  clearSearch();
   pageIndex = index;
   outputBytes = undefined;
   refreshFiles();
   refreshPages();
   chooseStamp(current().stamps.find(stamp => stamp.id === selectionId));
   if (ui.reading.checked) await refreshReader();
+  refreshNavigation();
   status('プレビューを更新しました。');
 }
 
@@ -254,9 +343,10 @@ async function update(change, selectionId, rotate = false) {
   if (rotate) {
     const pages = edits.slice();
     pages[pageIndex] = next;
-    return commit(pages, sources, next.id, selectionId);
+    return commit(pages, sources, next.id, selectionId, true);
   }
   const layer = await stampLayer(next.stamps, viewport, previewFont);
+  recordEdit();
   ui.stampPreview.replaceChildren(layer);
   edits[pageIndex] = next;
   outputBytes = undefined;
@@ -319,7 +409,7 @@ async function addFiles(files) {
       const count = await sourcePageCount(data);
       if (!count) throw new Error('ページがありません。');
       const sourceId = ids[index];
-      nextSources.set(sourceId, { data, name: file.name, renameable: registered.includes(sourceId) });
+      nextSources.set(sourceId, { data, name: file.name, isPdf: /\.pdf$/i.test(file.name), renameable: registered.includes(sourceId) });
       for (let sourceIndex = 0; sourceIndex < count; sourceIndex++) {
         next.push({ id: crypto.randomUUID(), sourceId, sourceIndex, rotation: 0, stamps: [] });
       }
@@ -328,7 +418,21 @@ async function addFiles(files) {
     }
   }
   if (next.length > edits.length) {
-    await commit(next, nextSources, next[edits.length].id);
+    const first = next[edits.length];
+    let target = first;
+    const source = nextSources.get(first.sourceId);
+    const alreadyOpen = edits.length > 0;
+    ui.zoom.value = viewSettings.zoom;
+    if (viewSettings.restore && source.isPdf) {
+      source.viewKey = await pdfKey(source.data);
+      const position = getPosition(source.viewKey);
+      if (position) {
+        target = next.find(page => page.sourceId === first.sourceId && page.sourceIndex === position.index) ?? first;
+        ui.zoom.value = position.zoom;
+      }
+    }
+    await commit(next, nextSources, target.id, undefined, alreadyOpen);
+    if (!alreadyOpen) resetHistory(nextSources.size === 1 && source.isPdf);
     ui.empty.hidden = true;
   }
   if (failures.length) showError(`追加できないファイルがあります。\n${failures.join('\n')}`);
@@ -356,6 +460,7 @@ async function choosePage(id) {
   fillFilename();
   markActivePage();
   chooseStamp();
+  refreshNavigation();
 }
 
 function markActivePage() {
@@ -402,7 +507,7 @@ function createThumbnailRow(page) {
   included.onchange = () => {
     if (included.checked) exportSelection.add(page.id);
     else exportSelection.delete(page.id);
-    refreshScopeSummary();
+    refreshControls();
   };
   const button = document.createElement('button');
   button.className = 'page-button';
@@ -447,6 +552,7 @@ function refreshPages() {
     const entry = thumbnailRows.get(page.id);
     entry.title.textContent = `${index + 1}. ${sources.get(page.sourceId).name} / ${page.sourceIndex + 1}`;
     entry.button.title = entry.title.textContent;
+    entry.included.checked = exportSelection.has(page.id);
     entry.included.setAttribute('aria-label', `${index + 1}ページを出力する`);
     const old = thumbnailEdits.get(entry.thumbnail);
     if (old?.rotation !== page.rotation || old?.stamps !== page.stamps) {
@@ -462,12 +568,17 @@ function reorder(from, to, after) {
   if (from === to) return;
   operation(async () => {
     const active = current().id;
-    movePage(edits, from, to, after);
+    const next = edits.slice();
+    movePage(next, from, to, after);
+    if (next.every((page, i) => page === edits[i])) return;
+    recordEdit();
+    edits = next;
     pageIndex = edits.findIndex(page => page.id === active);
     outputBytes = undefined;
-    ui.matches.replaceChildren();
+    clearSearch();
     refreshPages();
     if (ui.reading.checked) arrangeReader();
+    refreshNavigation();
     status('ページの順番を変更しました。');
   });
 }
@@ -492,7 +603,11 @@ document.addEventListener('drop', event => {
   const files = [...event.dataTransfer.files];
   operation(() => addFiles(files));
 });
-ui.files.onchange = () => operation(() => choosePage(edits.find(page => page.sourceId === ui.files.value).id));
+ui.files.onchange = () => operation(async () => {
+  const page = edits.find(page => page.sourceId === ui.files.value);
+  if (page) await choosePage(page.id);
+  else fillFilename();
+});
 ui.up.onclick = () => reorder(current().id, edits[pageIndex - 1].id, false);
 ui.down.onclick = () => reorder(current().id, edits[pageIndex + 1].id, true);
 ui.rename.onclick = () => operation(async () => {
@@ -503,6 +618,7 @@ ui.rename.onclick = () => operation(async () => {
   status(`名前を変更しました。 ${filename}`);
 }, 'filename');
 ui.closeFile.onclick = () => operation(async () => {
+  if (revision !== savedRevision && !window.confirm('未保存の編集があります。このファイルを一覧から外しますか？')) return;
   const sourceId = ui.files.value;
   const editsBeforeClose = edits;
   const next = edits.filter(page => page.sourceId !== sourceId);
@@ -512,11 +628,14 @@ ui.closeFile.onclick = () => operation(async () => {
     await commit(next, nextSources, next[Math.min(pageIndex, next.length - 1)].id);
     await sourceTasks.get(sourceId)?.destroy();
     sourceTasks.delete(sourceId);
+    outlines.delete(sourceId);
+    resetHistory(revision === savedRevision);
     for (const page of editsBeforeClose) if (page.sourceId === sourceId) exportSelection.delete(page.id);
     return;
   }
   await sourceTasks.get(sourceId)?.destroy();
   sourceTasks.delete(sourceId);
+  outlines.delete(sourceId);
   readerObserver?.disconnect();
   ui.reader.replaceChildren();
   ui.reader.hidden = true;
@@ -527,23 +646,82 @@ ui.closeFile.onclick = () => operation(async () => {
   exportSelection.clear();
   refreshPages();
   ui.files.replaceChildren();
-  ui.matches.replaceChildren();
+  clearSearch();
   ui.filename.value = '';
   ui.sheet.hidden = true;
   ui.empty.hidden = false;
   chooseStamp();
+  resetHistory(true);
+  refreshNavigation();
   status('PDF・PNG・JPEGを追加してください。');
 });
 ui.rotateFile.onclick = () => operation(() => {
   const angle = Number(ui.rotation.value);
-  const next = edits.map(page => page.sourceId === current().sourceId
+  const next = edits.map(page => page.sourceId === ui.files.value
     ? { ...page, rotation: normalizeAngle(page.rotation + angle) } : page);
-  return commit(next, sources, current().id, selected?.id);
+  return commit(next, sources, current().id, selected?.id, true);
+});
+
+ui.rotateChecked.onclick = () => operation(() => {
+  const angle = Number(ui.rotation.value);
+  const next = edits.map(page => exportSelection.has(page.id)
+    ? { ...page, rotation: normalizeAngle(page.rotation + angle) } : page);
+  return commit(next, sources, current().id, selected?.id, true);
+});
+
+ui.moveChecked.onclick = () => operation(() => {
+  const target = Number(ui.moveTarget.value);
+  if (!Number.isInteger(target) || target < 1 || target > edits.length + 1) {
+    throw new Error(`移動先は1〜${edits.length + 1}を入力してください。最後尾へは最大の番号を指定します。`);
+  }
+  if (target <= edits.length && exportSelection.has(edits[target - 1].id)) {
+    throw new Error('移動先には、チェックしていないページか最後尾を指定してください。');
+  }
+  const moving = edits.filter(page => exportSelection.has(page.id));
+  const before = edits.slice(0, target - 1).filter(page => !exportSelection.has(page.id));
+  const after = edits.slice(target - 1).filter(page => !exportSelection.has(page.id));
+  const next = [...before, ...moving, ...after];
+  if (next.every((page, index) => page === edits[index])) return;
+  return commit(next, sources, current().id, selected?.id, true);
+});
+
+ui.duplicate.onclick = () => operation(() => {
+  const duplicate = structuredClone(current());
+  duplicate.id = crypto.randomUUID();
+  for (const stamp of duplicate.stamps) stamp.id = crypto.randomUUID();
+  const next = edits.toSpliced(pageIndex + 1, 0, duplicate);
+  return commit(next, sources, duplicate.id, undefined, true);
+});
+
+ui.exclude.onclick = () => operation(async () => {
+  const next = edits.filter(page => !exportSelection.has(page.id));
+  if (!next.length) throw new Error('少なくとも1ページ残してください。');
+  const active = next.find(page => page.id === current().id) ?? next[Math.min(pageIndex, next.length - 1)];
+  await commit(next, sources, active.id, undefined, true);
+  exportSelection.clear();
+  refreshPages();
+});
+
+document.addEventListener('keydown', event => {
+  if (busy || event.defaultPrevented || event.isComposing || ui.settings.open ||
+      event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])')) return;
+  const key = event.key.toLowerCase();
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const action = key === 'z' ? (event.shiftKey ? ui.redo : ui.undo) : key === 'y' ? ui.redo : undefined;
+    if (action && !action.disabled) {
+      event.preventDefault();
+      action.click();
+    }
+  } else if (!event.altKey && (key === 'backspace' || key === 'delete') && selected && !ui.reading.checked) {
+    event.preventDefault();
+    ui.delete.click();
+  }
 });
 
 ui.zoom.onchange = () => operation(async () => {
   if (ui.reading.checked) await refreshReader();
   else { await render(current()); drawMarkers(); }
+  rememberPosition();
 });
 ui.rotate.onclick = () => operation(() =>
   update(edit => { edit.rotation = normalizeAngle(edit.rotation + Number(ui.rotation.value)); }, selected?.id, true));
@@ -604,7 +782,13 @@ function sendOutput(action) {
   operation(async () => {
     const filename = sources.get(current().sourceId).name;
     const result = await askHost(action, { filename, data: (await editedOutput()).toBase64() });
-    if (result) status(result);
+    if (result) {
+      if (action === 'save') {
+        savedRevision = revision;
+        publishDirty();
+      }
+      status(result);
+    }
   });
 }
 
@@ -744,6 +928,7 @@ function arrangeReader() {
 
 async function refreshReader() {
   readerObserver?.disconnect();
+  mountedText.clear();
   const views = await Promise.all(edits.map(async edit => {
     const page = await sourcePage(edit);
     return { edit, page, view: pageView(page, edit) };
@@ -755,6 +940,11 @@ async function refreshReader() {
       const { edit, page, view } = views[Number(target.dataset.view)];
       stampLayer(edit.stamps, view, previewFont)
         .then(layer => readerPage(page, view, target, layer))
+        .then(layer => {
+          if (!target.isConnected) return;
+          mountedText.set(edit.id, layer);
+          updateHighlights();
+        })
         .catch(error => {
           if (!target.isConnected) return;
           target.textContent = 'ページを表示できませんでした。';
@@ -803,27 +993,207 @@ ui.preview.addEventListener('scroll', () => {
   ui.files.value = current().sourceId;
   fillFilename();
   markActivePage();
+  refreshNavigation();
 });
+
+function clearSearch() {
+  searchHits = [];
+  matchIndex = -1;
+  activeMatchToReveal = undefined;
+  ui.singleText.hidden = true;
+  updateHighlights();
+}
+
+function updateHighlights() {
+  const matches = new Highlight();
+  const active = new Highlight();
+  active.priority = 1;
+  for (const [index, hit] of searchHits.entries()) {
+    const layer = mountedText.get(hit.pageId);
+    if (!layer) continue;
+    const range = hitRange(layer, hit);
+    if (!range) continue;
+    (index === matchIndex ? active : matches).add(range);
+    if (index === activeMatchToReveal) {
+      const area = ui.preview.getBoundingClientRect();
+      const bounds = range.getBoundingClientRect();
+      if (bounds.height && (bounds.top < area.top || bounds.bottom > area.bottom)) {
+        ui.preview.scrollTop += bounds.top - area.top - area.height / 3;
+      }
+      if (bounds.width && (bounds.left < area.left || bounds.right > area.right)) {
+        ui.preview.scrollLeft += bounds.left - area.left - 20;
+      }
+      activeMatchToReveal = undefined;
+    }
+  }
+  CSS.highlights.set('pdf-search', matches);
+  CSS.highlights.set('pdf-search-active', active);
+}
+
+async function goToMatch(index) {
+  matchIndex = (index + searchHits.length) % searchHits.length;
+  const { pageId } = searchHits[matchIndex];
+  if (pageId !== current().id || !mountedText.has(pageId)) await choosePage(pageId);
+  activeMatchToReveal = matchIndex;
+  updateHighlights();
+  status(`一致 ${matchIndex + 1} / ${searchHits.length}`);
+}
 
 ui.findForm.onsubmit = event => {
   event.preventDefault();
   operation(async () => {
-    const query = ui.query.value.trim().normalize('NFKC').toLocaleLowerCase();
+    const query = ui.query.value.trim();
     if (!query) throw new Error('検索する文字を入力してください。');
-    const matches = [];
-    for (const [index, edit] of edits.entries()) {
+    const hits = [];
+    for (const edit of edits) {
       const page = await sourcePage(edit);
       const { items } = await page.getTextContent();
-      const text = items.map(item => (item.str ?? '') + (item.hasEOL ? '\n' : '')).join('')
-        .normalize('NFKC').toLocaleLowerCase();
-      if (text.includes(query)) matches.push(new Option(`${index + 1}ページ`, edit.id));
+      hits.push(...findText(items, query).map(hit => ({ ...hit, pageId: edit.id })));
     }
-    ui.matches.replaceChildren(...matches);
-    if (matches.length) await choosePage(matches[0].value);
-    status(`${matches.length}ページが見つかりました。`);
+    clearSearch();
+    searchHits = hits;
+    if (hits.length) await goToMatch(0);
+    else status('一致する文字がありません。');
   });
 };
-ui.matches.onchange = () => operation(() => choosePage(ui.matches.value));
+ui.previousMatch.onclick = () => operation(() => goToMatch(matchIndex - 1));
+ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
+
+ui.pageForm.onsubmit = event => {
+  event.preventDefault();
+  operation(async () => {
+    const index = Number(ui.pageNumber.value) - 1;
+    if (!Number.isInteger(index) || !edits[index]) throw new Error('一覧にあるページ番号を入力してください。');
+    await choosePage(edits[index].id);
+  });
+};
+
+async function readOutline(doc, items, depth = 0) {
+  const entries = [];
+  for (const item of items) {
+    try {
+      const dest = typeof item.dest === 'string' ? await doc.getDestination(item.dest) : item.dest;
+      if (Array.isArray(dest)) {
+        const index = typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]);
+        entries.push({ title: item.title, depth, index });
+      }
+    } catch {
+      // Some PDFs retain bookmarks that point to deleted destinations.
+    }
+    if (item.items?.length) entries.push(...await readOutline(doc, item.items, depth + 1));
+  }
+  return entries;
+}
+
+async function renderOutline() {
+  const generation = ++outlineGeneration;
+  const sourceId = current()?.sourceId;
+  if (!sourceId || ui.listMode.value !== 'outline') return;
+  ui.outline.textContent = '目次を読み込み中…';
+  try {
+    if (!outlines.has(sourceId)) {
+      const doc = await sourceTasks.get(sourceId).promise;
+      outlines.set(sourceId, await readOutline(doc, await doc.getOutline() ?? []));
+    }
+    if (generation !== outlineGeneration) return;
+    const entries = [];
+    for (const entry of outlines.get(sourceId)) {
+      const page = edits.find(edit => edit.sourceId === sourceId && edit.sourceIndex === entry.index);
+      if (!page) continue;
+      const row = document.createElement('li');
+      row.style.paddingInlineStart = `${Math.min(entry.depth, 4) * 8}px`;
+      const button = document.createElement('button');
+      button.textContent = entry.title;
+      button.onclick = () => operation(() => choosePage(page.id));
+      row.append(button);
+      entries.push(row);
+    }
+    ui.outline.replaceChildren(...entries);
+    if (!entries.length) ui.outline.textContent = '移動できるPDFの目次がありません。';
+  } catch (error) {
+    if (generation === outlineGeneration) {
+      ui.outline.textContent = '目次を読み込めませんでした。';
+      showError(error.message);
+    }
+  }
+}
+
+ui.listMode.onchange = () => {
+  const displayOutline = ui.listMode.value === 'outline';
+  ui.pageList.hidden = displayOutline;
+  ui.outlinePanel.hidden = !displayOutline;
+  renderOutline();
+};
+
+function refreshNavigation() {
+  if (document.activeElement !== ui.pageNumber) ui.pageNumber.value = current() ? pageIndex + 1 : '';
+  if (!current()) ui.outline.textContent = 'PDFを追加してください。';
+  renderOutline();
+  rememberPosition();
+}
+
+function rememberPosition() {
+  clearTimeout(positionTimer);
+  const generation = ++positionGeneration;
+  const page = current();
+  const source = sources.get(page?.sourceId);
+  if (!viewSettings.restore || !source?.isPdf) return;
+  const zoom = ui.zoom.value;
+  const store = () => {
+    if (viewSettings.restore && generation === positionGeneration && ui.zoom.value === zoom) {
+      savePosition(source.viewKey, page.sourceIndex, zoom);
+    }
+  };
+  try {
+    if (source.viewKey) store();
+    else positionTimer = setTimeout(async () => {
+      try {
+        source.viewKey ??= await pdfKey(source.data);
+        store();
+      } catch (error) {
+        showError(error.message);
+      }
+    }, 100);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function openSettings(focusZoom = false) {
+  ui.restorePosition.checked = viewSettings.restore;
+  ui.defaultZoom.value = viewSettings.zoom;
+  ui.settingsStatus.textContent = '';
+  ui.settings.returnValue = '';
+  ui.settings.showModal();
+  if (focusZoom) ui.defaultZoom.focus();
+}
+
+ui.defaultZoom.replaceChildren(...[...ui.zoom.options].map(option => new Option(option.text, option.value)));
+ui.settingsOpen.onclick = () => openSettings();
+ui.viewDefaults.onclick = () => openSettings(true);
+ui.clearPositions.onclick = () => {
+  clearTimeout(positionTimer);
+  positionGeneration++;
+  try {
+    clearPositions();
+    ui.settingsStatus.textContent = '保存した閲覧位置を消去しました。';
+  } catch (error) {
+    ui.settingsStatus.textContent = error.message;
+  }
+};
+ui.settings.onclose = () => {
+  if (ui.settings.returnValue !== 'save') return;
+  try {
+    const next = { restore: ui.restorePosition.checked, zoom: ui.defaultZoom.value };
+    const enabling = next.restore && !viewSettings.restore;
+    saveSettings(next);
+    viewSettings = next;
+    if (!next.restore) { clearTimeout(positionTimer); positionGeneration++; }
+    if (enabling) rememberPosition();
+  } catch (error) {
+    showError(error.message);
+  }
+};
 
 function selectTab(name) {
   activeTab = name;

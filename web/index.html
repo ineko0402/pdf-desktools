@@ -17,7 +17,17 @@
   <button id="toggle-files" aria-controls="files-panel" aria-expanded="true">ファイル・ページ一覧を隠す</button>
   <button id="view-mode" aria-pressed="false">閲覧モード</button>
   <button id="toggle-tools" aria-controls="tools" aria-expanded="true">ツールパネルを隠す</button>
+  <form id="page-form"><label>ページ <input id="page-number" type="number" min="1" inputmode="numeric" aria-label="移動先のページ番号"></label> <span id="page-total"></span><button type="submit">移動</button></form>
+  <button id="settings-open" type="button">設定</button>
 </nav>
+<dialog id="settings"><form method="dialog">
+  <h2>閲覧の設定</h2>
+  <label><input id="restore-position" type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
+  <label>既定の拡大率 <select id="default-zoom"></select></label>
+  <button id="clear-positions" type="button">保存した閲覧位置を消去</button>
+  <p id="settings-status" role="status"></p>
+  <div class="row"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
+</form></dialog>
 <main id="workspace">
   <aside id="files-panel" aria-label="ファイルとページ">
     <label class="file-button">ファイルを追加 <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"></label>
@@ -25,7 +35,9 @@
     <div class="row"><input id="filename" type="text" aria-label="新しいファイル名（拡張子なし）" aria-describedby="filename-error"><button id="rename">改名</button></div>
     <p class="field-error" id="filename-error" hidden></p>
     <button id="close-file">このファイルを一覧から外す</button>
-    <fieldset><legend>出力順</legend>
+    <label>一覧の表示 <select id="list-mode"><option value="pages">ページ一覧</option><option value="outline">PDFの目次</option></select></label>
+    <section id="outline-panel" hidden><ul id="outline"></ul></section>
+    <fieldset id="page-list"><legend>出力順</legend>
       <div class="row"><button id="up">上へ</button><button id="down">下へ</button></div>
       <ol id="pages"></ol>
     </fieldset>
@@ -33,7 +45,7 @@
   <div id="files-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="ファイル・ページ一覧の幅" aria-controls="files-panel" aria-valuemin="180" aria-valuemax="460" aria-valuenow="235"></div>
   <section id="preview" aria-label="PDFプレビュー">
     <p id="empty">PDF・PNG・JPEGをここにドロップ</p>
-    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="stamp-preview"></div><div id="markers"></div></div>
+    <div id="sheet" hidden><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div></div>
     <div id="reader" hidden></div>
   </section>
   <aside id="tools" aria-label="表示と編集">
@@ -50,11 +62,12 @@
       <label>文書内検索 <input id="query" type="search"></label>
       <button id="find" type="submit">検索</button>
     </form>
-    <label>該当ページ <select id="matches"></select></label>
+    <div class="row"><button id="previous-match">前の一致</button><button id="next-match">次の一致</button><span id="match-count" aria-live="polite"></span></div>
     <label>拡大率 <select id="zoom">
       <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
       <option value="1.5">150%</option><option value="2">200%</option>
     </select></label>
+    <button id="view-defaults">既定の表示を変更</button>
     </section>
     <section class="tool-panel" id="panel-page" role="tabpanel" aria-labelledby="tab-page" hidden>
       <label>回転角度 <select id="rotation">
@@ -62,6 +75,14 @@
       </select></label>
       <button id="rotate">表示中のページを回転</button>
       <button id="rotate-file">このファイルの全ページを回転</button>
+      <button id="rotate-checked">チェックしたページを回転</button>
+      <fieldset><legend>ページの編集</legend>
+        <div class="row"><button id="undo">元に戻す</button><button id="redo">やり直す</button></div>
+        <label>移動先のページ番号 <input id="move-target" type="number" min="1"></label>
+        <button id="move-checked">チェックしたページを移動先の前へ</button>
+        <button id="duplicate">ページを複製</button>
+        <button id="exclude">チェックしたページを一覧から外す</button>
+      </fieldset>
     </section>
     <section class="tool-panel" id="panel-stamp" role="tabpanel" aria-labelledby="tab-stamp" hidden>
       <label>種類 <select id="kind">
