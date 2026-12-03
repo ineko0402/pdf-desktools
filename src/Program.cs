@@ -21,7 +21,13 @@ internal static class Program
             return 2;
         }
         if (startup.Help) StartupOptions.ShowHelp();
-        else Application.Run(new DeskForm(startup));
+        else
+        {
+            using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("PdfDeskTools.ApplicationIcon.ico")!;
+            using var icon = new Icon(iconStream);
+            using var form = new DeskForm(startup) { Icon = icon };
+            Application.Run(form);
+        }
         return 0;
     }
 }
@@ -143,7 +149,7 @@ internal sealed class DeskForm : Form
                     request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null,
                     request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean());
             case "print":
-                using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
+                using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
                 return "印刷用ウィンドウを閉じました。FAXの送信状況はPC-FAX側で確認してください。";
             case "register":
