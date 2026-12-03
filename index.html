@@ -62,7 +62,9 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 #save-preview::backdrop{background:#17283a55}
 #save-preview h2,#save-preview p{margin:0}
 .opened-file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
-.opened-file button:first-child{text-align:left;min-width:0;overflow-wrap:anywhere}
+.opened-file button:first-child{text-align:left;min-width:0}
+.opened-name{display:flex;min-width:0;white-space:nowrap}
+.opened-name .tab-name-start{flex:0 1 auto}
 .opened-file small{display:block;color:#465b72}
 #outline-list button{width:100%;text-align:left}
 #settings-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
@@ -1210,7 +1212,18 @@ function renderOpenedFiles() {
     row.className = 'opened-file';
     const select = document.createElement('button');
     select.setAttribute('aria-current', String(index === currentFile));
-    select.textContent = file.name + '.pdf';
+    select.title = file.name + '.pdf';
+    select.setAttribute('aria-label', select.title + '、' + count + 'ページ');
+    const name = document.createElement('span');
+    name.className = 'opened-name';
+    const stem = document.createElement('span');
+    stem.className = 'tab-name-start';
+    stem.textContent = file.name;
+    const extension = document.createElement('span');
+    extension.className = 'tab-name-end';
+    extension.textContent = '.pdf';
+    name.append(stem, extension);
+    select.append(name);
     select.onclick = () => jumpFile(index);
     const size = document.createElement('small');
     size.textContent = count + 'ページ';
