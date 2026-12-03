@@ -6,6 +6,17 @@ Windows 11向けのPDF編集ツールです。複数のPDFや画像を追加し�
 
 試用だけなら、[GitHub Actionsの Windows prototype](https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml) で対象コミットの実行を開き、成果物 `pdf-desktools-win-x64` を展開します。Windows 11 x64、[.NET 10 Desktop Runtime（x64）](https://dotnet.microsoft.com/download/dotnet/10.0)、[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) が必要です。WebView2はWindows 11に標準搭載されています。展開した `windows\PdfDeskTools.exe` を起動します。
 
+### 試用版を更新する
+
+1. 設定の「PDF DeskToolsについて → 試用版のダウンロード」から、目的のコミットの成功したビルドを開き、`pdf-desktools-win-x64` のZIPを取得します。ドラフトPRを試す場合は、PRに載っている確認用ビルドを使います。
+2. ZIPを今のアプリとは別の場所にすべて展開します。元のPDFの編集を保存し、起動しているPDF DeskToolsをすべて閉じます。
+3. 展開したフォルダーの `Update-PdfDeskTools.cmd` を実行し、**現在使っている `PdfDeskTools.exe` が入ったフォルダー**を選びます。更新の確認が出たら、パスを確認して進めます。
+4. 更新後は、いつものショートカットや「プログラムから開く」から起動できます。
+
+更新時は、古いアプリフォルダーを同じ場所の `フォルダー名.backup-…` に残します。設定、プリセット、最近開いたPDFは端末のユーザーデータとして引き継ぎます。アプリフォルダー内に自分で置いたファイルはバックアップ側に残ります。
+
+旧版へ戻すときはアプリを閉じ、更新後のフォルダーを別名に変更してから、バックアップを元のフォルダー名に戻します。直接起動する場合は、新しいフォルダーの `windows/PdfDeskTools.exe --update` でも同じ画面を開けます。
+
 ### Windowsの「プログラムから開く」
 
 1. 展開したアプリをいつも置くフォルダーに移し、PDF DeskToolsを起動します。

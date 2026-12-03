@@ -1721,7 +1721,11 @@ function openSettings(focusZoom = false) {
 
 ui.defaultZoom.replaceChildren(...[...ui.zoom.options].map(option => new Option(option.text, option.value)));
 ui.settingsOpen.onclick = () => openSettings();
-ui.startupHelp.disabled = ui.recentOpen.disabled = !host;
+ui.startupHelp.disabled = ui.trialBuilds.disabled = ui.recentOpen.disabled = !host;
+ui.trialBuilds.onclick = async () => {
+  try { await askHost('trial-builds'); }
+  catch (error) { ui.settingsStatus.textContent = error.message; }
+};
 ui.startupHelp.onclick = async () => {
   try { await askHost('startup-help'); }
   catch (error) { ui.settingsStatus.textContent = error.message; }
