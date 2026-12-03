@@ -12,7 +12,8 @@ function read(key) {
 
 export function loadSettings() {
   const settings = read(settingsKey);
-  return { restore: settings.restore === true, continuous: settings.continuous === true, zoom: zooms.has(settings.zoom) ? settings.zoom : '1',
+  return { restore: settings.restore === true, continuous: settings.continuous === true,
+    externalOpenView: settings.externalOpenView === true, zoom: zooms.has(settings.zoom) ? settings.zoom : '1',
     theme: ['light', 'dark'].includes(settings.theme) ? settings.theme : 'system' };
 }
 

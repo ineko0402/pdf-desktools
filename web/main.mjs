@@ -2211,6 +2211,7 @@ function openSettings() {
   ui.recordRecent.checked = loadRecentFiles().enabled;
   ui.defaultZoom.value = viewSettings.zoom;
   ui.defaultContinuous.checked = viewSettings.continuous;
+  ui.externalOpenView.checked = viewSettings.externalOpenView;
   ui.themeChoice.value = viewSettings.theme;
   ui.settingsStatus.textContent = '';
   ui.settings.returnValue = '';
@@ -2315,7 +2316,13 @@ ui.clearPositions.onclick = () => {
 ui.settings.onclose = () => {
   if (ui.settings.returnValue !== 'save') return;
   try {
-    const next = { restore: ui.restorePosition.checked, zoom: ui.defaultZoom.value, continuous:ui.defaultContinuous.checked, theme: ui.themeChoice.value };
+    const next = {
+      restore: ui.restorePosition.checked,
+      zoom: ui.defaultZoom.value,
+      continuous: ui.defaultContinuous.checked,
+      externalOpenView: ui.externalOpenView.checked,
+      theme: ui.themeChoice.value,
+    };
     const enabling = next.restore && !viewSettings.restore;
     saveRecentFiles(ui.recordRecent.checked, loadRecentFiles().paths);
     saveSettings(next);
@@ -2508,5 +2515,6 @@ if (host) operation(async () => {
     }
   }
   await addFiles(files, ids, options);
+  if (viewSettings.externalOpenView && current() && !panelStateBeforeReading) toggleViewMode();
   if (errors.length) showError([ui.errorMessage.textContent, ...errors].filter(Boolean).join('\n'));
 });
