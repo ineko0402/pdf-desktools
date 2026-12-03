@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF DeskTools — レイアウト確認</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
+main{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;min-height:0}main.left-closed{grid-template-columns:34px minmax(0,1fr) 245px}main.right-folded{grid-template-columns:205px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}
+aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
+footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
+header{min-width:0;flex-wrap:nowrap;background:#eaf0f6;padding-bottom:0;gap:6px}
+
+header>button{flex:none;white-space:nowrap;margin-bottom:5px}
+.file-tabs{align-self:stretch;display:flex;align-items:end;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+.file-tab{display:flex;align-items:center;flex:0 0 auto;max-width:100%;min-width:0;border:1px solid #c1ccda;border-bottom:0;border-radius:7px 7px 0 0;background:#e0e8f1}
+.file-tab:has([aria-current=true]){background:#fff;border-color:#849fbe}
+.file-tab button{background:none;border:0;border-radius:0;white-space:nowrap}
+.file-tab button[aria-current=true]{font-weight:600}
+.file-tab button:first-child{display:flex;min-width:0}
+.tab-name-start{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tab-name-end,.tab-unsaved{flex:none}
+.tab-unsaved{font-size:10px;color:#245b94;margin-inline:3px}
+.file-tab button:last-child{flex:none;padding-inline:6px}
+.file-tab button:hover{background:#d7e7f9}
+.preview-pane{grid-column:2;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dce5ef}
+.reading .preview-pane{grid-column:1}
+.navigation{justify-content:center;padding:5px 2px;background:#eaf0f6;border-top:1px solid #c1ccda;white-space:nowrap}
+.navigation button{padding-inline:5px}
+.navigation input{width:2.7em}
+#page-total{font-variant-numeric:tabular-nums}
+#context-actions{position:fixed;z-index:6;display:grid;gap:3px;max-width:calc(100vw - 12px);padding:5px;background:#fff;border:1px solid #a8b8cb;border-radius:5px;box-shadow:0 3px 14px #17283a35}
+#context-actions button{text-align:left;border-color:transparent}
+.context-target{outline:2px solid #5388cc;outline-offset:-2px}
+#rename-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#rename-dialog::backdrop{background:#17283a55}
+#rename-dialog h2{margin:0}
+#empty-preview{text-align:center;margin:35px auto}
+.no-document :is(.right-panel,.right-rail){visibility:hidden}
+.compact-label{display:none}
+.area-mark{position:absolute;top:60%;left:15%;padding:2px 5px;background:rgb(255 215 42/.45)}
+
+.privacy-note,.privacy-summary{margin:0;padding:8px;background:#eaf2fe;border-radius:4px}
+.privacy-source{margin:0;overflow-wrap:anywhere}
+#privacy-panel label.choice{display:flex;align-items:start;gap:5px}
+#privacy-panel label.choice input{flex:none}
+#privacy-panel summary{font-weight:600}
+.redaction-mark{position:absolute;z-index:2;top:56%;left:26%;width:44%;padding:4px;background:#17283ad9;color:white;outline:2px dashed #1963ab;font-size:12px;text-align:center}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 auto 12px;width:min(100%,550px)}
+.timecard{position:absolute;z-index:1;inset:10%;background:#fff;font-size:clamp(11px,1.25vw,15px)}
+.timecard h2{margin:0 0 12px;font-size:1.3em}
+.timecard p{margin:0 0 6px}
+.timecard table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}
+.timecard :is(td,th){border:1px solid #b8c3ce;padding:5px;text-align:left}
+.change-note{margin:0;padding:7px;background:#eaf2fe;border-radius:4px;overflow-wrap:anywhere}
+.thumb-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px}
+.deleting .thumb-row{grid-template-columns:auto minmax(0,1fr)}
+.thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
+.thumb-source{font-size:11px;color:#465b72}
+.replacement-badge{color:#235d9c;font-size:11px}
+#save-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#save-preview::backdrop{background:#17283a55}
+#save-preview h2,#save-preview p{margin:0}
+.opened-file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.opened-file button:first-child{text-align:left;min-width:0;overflow-wrap:anywhere}
+.opened-file small{display:block;color:#465b72}
+#outline-list button{width:100%;text-align:left}
+#settings-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#settings-preview::backdrop{background:#17283a55}
+#settings-preview h2,#settings-preview p{margin:0}
+#settings-preview label.inline{display:flex;align-items:center}
+.page-view-controls{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.page-view-controls button{font-size:12px;padding-inline:6px}
+.thumbs button{width:100%;text-align:left}
+.thumb-preview{position:relative;display:block;width:100%;max-width:210px}
+.thumb-preview .thumb-grid{display:block;width:100%;height:auto;aspect-ratio:1/.73;background:#fff;border:1px solid #c7d2df;padding:9% 11%}
+.thumb-document-title,.thumb-document-name{display:block;font-size:7px;line-height:1.4;color:#263a50}
+.thumb-document-title{font-weight:700}
+.thumb-document-table{display:block;height:52%;margin-top:4%;border:1px solid #b8c3ce;background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/33.3% 100%}
+.thumb-number{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:3px;background:#17283ae8;color:#fff;font-variant-numeric:tabular-nums}
+.thumb-list-label{font-size:12px}
+.thumbs:not(.list-view) .thumb-list-label,.list-view .thumb-preview{display:none}
+.list-view button{justify-items:start}
+.list-view .thumb-list-label{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:3px 5px;width:100%;align-items:baseline}
+.thumb-list-label small{grid-column:2;font-size:11px;color:#465b72}
+.paper{padding:0}
+.footer-end{margin-left:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;white-space:nowrap}
+.footer-end select{width:auto}
+.status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#save-location{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:5px;white-space:nowrap;text-align:left;padding:3px 6px}
+#save-location-name{overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.sample-path{overflow-wrap:anywhere}
+#about-dialog,#folder-dialog,#recent-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#about-dialog::backdrop,#folder-dialog::backdrop,#recent-dialog::backdrop{background:#17283a55}
+#about-dialog :is(h2,p),#folder-dialog :is(h2,p),#recent-dialog h2{margin:0}
+@media(max-width:490px){#save-location{display:none}}
+@media(max-width:680px){
+  #search-open .wide-label{display:none}
+  #search-open .compact-label{display:inline}
+  .footer-end [data-zoom]{display:none}
+}
+@media(max-width:490px){
+  main{position:relative}
+  main aside.left-panel,main aside.right-panel{top:0;bottom:0}
+  header{padding-inline:6px}
+  #reading .wide-label{display:none}
+  #reading .compact-label{display:inline}
+  .navigation{gap:2px}
+  .navigation button{padding-inline:3px}
+}
+.search select{width:auto;max-width:100%}
+.recent-list{display:grid;gap:5px;margin-top:5px}
+.recent-list small{display:block;color:#465b72;overflow-wrap:anywhere}
+.recent-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.recent-entry button:first-child{text-align:left;overflow-wrap:anywhere}
+.recent-list p{margin:0;color:#465b72}
+#empty-preview .recent-list{margin:8px auto;max-width:min(320px,100%);text-align:left}
+.icon-library{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.ui-icon{display:inline-block;vertical-align:-.24em;width:1.15em;height:1.15em;flex:none;fill:currentColor;pointer-events:none}
+button .ui-icon:has(+ span),summary .ui-icon,h2 .ui-icon{margin-inline-end:.28em}
+.rail button{padding-inline:2px}
+@media(max-width:490px){#open-settings .wide-label{display:none}}
+html[data-theme=dark]{color-scheme:dark}
+[data-theme=dark] body{color:#e4edf8;background:#232c38}
+[data-theme=dark] :is(header,.navigation,.file-tab,.rail){background:#283444}
+[data-theme=dark] .file-tab:has([aria-current=true]),[data-theme=dark] :is(footer,dialog,#context-actions,.search){background:#202a37;color:#e4edf8}
+[data-theme=dark] :is(header,footer,aside,fieldset,hr,.navigation,.file-tab,dialog,#context-actions,.search){border-color:#526579}
+[data-theme=dark] :is(button,input,select){background:#303e50;color:inherit;border-color:#65788c}
+[data-theme=dark] button:hover,[data-theme=dark] button:is([aria-pressed=true],[aria-selected=true],[aria-current=true]){background:#39577c;border-color:#7a9eca}
+[data-theme=dark] .preview,[data-theme=dark] .preview-pane{background:#161f2a}
+[data-theme=dark] :is(.status,.tab-unsaved,.search span,.thumb-list-label small,.recent-list :is(p,small),.opened-file small,.replacement-badge){color:#b9d2f0}
+[data-theme=dark] :is(.privacy-note,.privacy-summary,.change-note){background:#344967}
+[data-theme=dark] a{color:#a5cbff}
+[data-theme=dark] .paper,[data-theme=dark] .timecard{color-scheme:light;color:#202d3b}
+@media(max-width:490px){[data-theme=dark] aside:is(.left-panel,.right-panel){background:#232c38}}
+</style>
+<!--
+Material Symbols Outlined by Google, https://github.com/google/material-design-icons
+SVGs are embedded as symbols and inherit the control color.
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
+<symbol id="icon-folder_open" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></symbol>
+<symbol id="icon-history" viewBox="0 -960 960 960"><path d="M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z"/></symbol>
+<symbol id="icon-close" viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-search" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></symbol>
+<symbol id="icon-settings" viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/></symbol>
+<symbol id="icon-first_page" viewBox="0 -960 960 960"><path d="M240-240v-480h80v480h-80Zm440 0L440-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-last_page" viewBox="0 -960 960 960"><path d="m280-240-56-56 184-184-184-184 56-56 240 240-240 240Zm360 0v-480h80v480h-80Z"/></symbol>
+<symbol id="icon-chevron_left" viewBox="0 -960 960 960"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-chevron_right" viewBox="0 -960 960 960"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></symbol>
+<symbol id="icon-arrow_upward" viewBox="0 -960 960 960"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></symbol>
+<symbol id="icon-arrow_downward" viewBox="0 -960 960 960"><path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"/></symbol>
+<symbol id="icon-undo" viewBox="0 -960 960 960"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></symbol>
+<symbol id="icon-redo" viewBox="0 -960 960 960"><path d="M396-200q-97 0-166.5-63T160-420q0-94 69.5-157T396-640h252L544-744l56-56 200 200-200 200-56-56 104-104H396q-63 0-109.5 40T240-420q0 60 46.5 100T396-280h284v80H396Z"/></symbol>
+<symbol id="icon-rotate_right" viewBox="0 -960 960 960"><path d="M522-80v-82q34-5 66.5-18t61.5-34l56 58q-42 32-88 51.5T522-80Zm-80 0Q304-98 213-199.5T122-438q0-75 28.5-140.5t77-114q48.5-48.5 114-77T482-798h6l-62-62 56-58 160 160-160 160-56-56 64-64h-8q-117 0-198.5 81.5T202-438q0 104 68 182.5T442-162v82Zm322-134-58-56q21-29 34-61.5t18-66.5h82q-5 50-24.5 96T764-214Zm76-264h-82q-5-34-18-66.5T706-606l58-56q32 39 51 86t25 98Z"/></symbol>
+<symbol id="icon-content_copy" viewBox="0 -960 960 960"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></symbol>
+<symbol id="icon-file_download" viewBox="0 0 24 24"><path d="M6 20q-.825 0-1.412-.587Q4 18.825 4 18v-3h2v3h12v-3h2v3q0 .825-.587 1.413Q18.825 20 18 20Zm6-4-5-5 1.4-1.45 2.6 2.6V4h2v8.15l2.6-2.6L17 11Z"/></symbol>
+<symbol id="icon-call_split" viewBox="0 -960 960 960"><path d="M440-160v-304L240-664v104h-80v-240h240v80H296l224 224v336h-80Zm154-376-58-58 128-126H560v-80h240v240h-80v-104L594-536Z"/></symbol>
+<symbol id="icon-add" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></symbol>
+<symbol id="icon-swap_horiz" viewBox="0 -960 960 960"><path d="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/></symbol>
+<symbol id="icon-delete" viewBox="0 -960 960 960"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></symbol>
+<symbol id="icon-left_panel_open" viewBox="0 -960 960 960"><path d="M500-640v320l160-160-160-160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm120-80v-560H200v560h120Zm80 0h360v-560H400v560Zm-80 0H200h120Z"/></symbol>
+<symbol id="icon-left_panel_close" viewBox="0 -960 960 960"><path d="M660-320v-320L500-480l160 160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm120-80v-560H200v560h120Zm80 0h360v-560H400v560Zm-80 0H200h120Z"/></symbol>
+<symbol id="icon-right_panel_close" viewBox="0 -960 960 960"><path d="M300-640v320l160-160-160-160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm440-80h120v-560H640v560Zm-80 0v-560H200v560h360Zm80 0h120-120Z"/></symbol>
+<symbol id="icon-visibility" viewBox="0 -960 960 960"><path d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-300Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z"/></symbol>
+<symbol id="icon-description" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></symbol>
+<symbol id="icon-draw" viewBox="0 -960 960 960"><path d="M160-120v-170l527-526q12-12 27-18t30-6q16 0 30.5 6t25.5 18l56 56q12 11 18 25.5t6 30.5q0 15-6 30t-18 27L330-120H160Zm80-80h56l393-392-28-29-29-28-392 393v56Zm560-503-57-57 57 57Zm-139 82-29-28 57 57-28-29ZM560-120q74 0 137-37t63-103q0-36-19-62t-51-45l-59 59q23 10 36 22t13 26q0 23-36.5 41.5T560-200q-17 0-28.5 11.5T520-160q0 17 11.5 28.5T560-120ZM183-426l60-60q-20-8-31.5-16.5T200-520q0-12 18-24t76-37q88-38 117-69t29-70q0-55-44-87.5T280-840q-45 0-80.5 16T145-785q-11 13-9 29t15 26q13 11 29 9t27-13q14-14 31-20t42-6q41 0 60.5 12t19.5 28q0 14-17.5 25.5T262-654q-80 35-111 63.5T120-520q0 32 17 54.5t46 39.5Z"/></symbol>
+<symbol id="icon-output" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v80h-80v-80H200v560h560v-80h80v80q0 33-23.5 56.5T760-120H200Zm480-160-56-56 103-104H360v-80h367L624-624l56-56 200 200-200 200Z"/></symbol>
+<symbol id="icon-save_as" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h480l160 160v212q-19-8-39.5-10.5t-40.5.5v-169L647-760H200v560h240v80H200Zm0-640v560-560ZM520-40v-123l221-220q9-9 20-13t22-4q12 0 23 4.5t20 13.5l37 37q8 9 12.5 20t4.5 22q0 11-4 22.5T863-260L643-40H520Zm300-263-37-37 37 37ZM580-100h38l121-122-18-19-19-18-122 121v38Zm141-141-19-18 37 37-18-19ZM240-560h360v-160H240v160Zm240 320h4l116-115v-5q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Z"/></symbol>
+<symbol id="icon-print" viewBox="0 -960 960 960"><path d="M640-640v-120H320v120h-80v-200h480v200h-80Zm-480 80h640-640Zm560 100q17 0 28.5-11.5T760-500q0-17-11.5-28.5T720-540q-17 0-28.5 11.5T680-500q0 17 11.5 28.5T720-460Zm-80 260v-160H320v160h320Zm80 80H240v-160H80v-240q0-51 35-85.5t85-34.5h560q51 0 85.5 34.5T880-520v240H720v160Zm80-240v-160q0-17-11.5-28.5T760-560H200q-17 0-28.5 11.5T160-520v160h80v-80h480v80h80Z"/></symbol>
+<symbol id="icon-merge" viewBox="0 -960 960 960"><path d="m256-120-56-56 193-194q23-23 35-52t12-61v-204l-64 63-56-56 160-160 160 160-56 56-64-63v204q0 32 12 61t35 52l193 194-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-image" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm40-80h480L570-480 450-320l-90-120-120 160Zm-40 80v-560 560Z"/></symbol>
+<symbol id="icon-grid_view" viewBox="0 -960 960 960"><path d="M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z"/></symbol>
+<symbol id="icon-view_list" viewBox="0 -960 960 960"><path d="M360-240h440v-107H360v107ZM160-613h120v-107H160v107Zm0 187h120v-107H160v107Zm0 186h120v-107H160v107Zm200-186h440v-107H360v107Zm0-187h440v-107H360v107ZM160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Z"/></symbol>
+<symbol id="icon-toc" viewBox="0 -960 960 960"><path d="M120-280v-80h560v80H120Zm0-160v-80h560v80H120Zm0-160v-80h560v80H120Zm680 320q-17 0-28.5-11.5T760-320q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280Zm0-160q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440Zm0-160q-17 0-28.5-11.5T760-640q0-17 11.5-28.5T800-680q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600Z"/></symbol>
+<symbol id="icon-fullscreen" viewBox="0 -960 960 960"><path d="M120-120v-200h80v120h120v80H120Zm520 0v-80h120v-120h80v200H640ZM120-640v-200h200v80H200v120h-80Zm640 0v-120H640v-80h200v200h-80Z"/></symbol>
+<symbol id="icon-fullscreen_exit" viewBox="0 -960 960 960"><path d="M240-120v-120H120v-80h200v200h-80Zm400 0v-200h200v80H720v120h-80ZM120-640v-80h120v-120h80v200H120Zm520 0v-200h80v120h120v80H640Z"/></symbol>
+<symbol id="icon-fit_screen" viewBox="0 -960 960 960"><path d="M800-600v-120H680v-80h120q33 0 56.5 23.5T880-720v120h-80Zm-720 0v-120q0-33 23.5-56.5T160-800h120v80H160v120H80Zm600 440v-80h120v-120h80v120q0 33-23.5 56.5T800-160H680Zm-520 0q-33 0-56.5-23.5T80-240v-120h80v120h120v80H160Zm80-160v-320h480v320H240Zm80-80h320v-160H320v160Zm0 0v-160 160Z"/></symbol>
+<symbol id="icon-width_normal" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h160v-480H160v480Zm240 0h160v-480H400v480Zm240 0h160v-480H640v480Zm-240 0v-480 480Z"/></symbol>
+<symbol id="icon-keyboard_arrow_up" viewBox="0 -960 960 960"><path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"/></symbol>
+<symbol id="icon-keyboard_arrow_down" viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></symbol>
+<symbol id="icon-rotate_left" viewBox="0 -960 960 960"><path d="M440-80q-50-5-96-24.5T256-156l56-58q29 21 61.5 34t66.5 18v82Zm80 0v-82q104-15 172-93.5T760-438q0-117-81.5-198.5T480-718h-8l64 64-56 56-160-160 160-160 56 58-62 62h6q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-438q0 137-91 238.5T520-80ZM198-214q-32-42-51.5-88T122-398h82q5 34 18 66.5t34 61.5l-58 56Zm-76-264q6-51 25-98t51-86l58 56q-21 29-34 61.5T204-478h-82Z"/></symbol>
+</svg>
+<header><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード" title="閲覧モード"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fullscreen"></use></svg><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span class="wide-label">設定</span></button></header>
+<main id="workspace">
+  <aside class="left left-panel" aria-label="ファイル・ページ一覧">
+    <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg></button></div>
+    <div class="stack">
+      <button id="open-sample"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button>
+      <button id="open-recent" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
+      <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
+    </div>
+    <fieldset><legend>出力順</legend>
+      <div class="tools"><button id="show-pages" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-description"></use></svg> ページ一覧</button><button id="show-outline" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-toc"></use></svg>PDFの目次</button></div>
+      <div id="outline-list" class="stack" hidden><button id="outline-start">タイムカード</button></div>
+      <div id="page-view-controls" class="page-view-controls" role="group" aria-label="出力順の表示形式">
+        <button data-page-view="thumbnail" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button>
+        <button data-page-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
+      </div>
+      <div id="thumbs" class="thumbs"></div>
+    </fieldset>
+  </aside>
+  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-haspopup="dialog" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
+  <div class="preview-pane">
+  <section class="preview" tabindex="0" aria-label="プレビュー">
+    <form class="search" id="search" hidden>
+      <input id="search-text" type="search" aria-label="検索する文字" placeholder="例：佐藤" autocomplete="off">
+      <select id="search-scope" aria-label="検索範囲">
+        <option value="file">表示中のPDF</option>
+        <option value="all">開いているPDFすべて</option>
+      </select>
+      <button>検索</button>
+      <span id="search-count" aria-live="polite"></span>
+      <button type="button" id="previous-match" aria-label="前の一致" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-keyboard_arrow_up"></use></svg></button>
+      <button type="button" id="next-match" aria-label="次の一致" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-keyboard_arrow_down"></use></svg></button>
+      <button type="button" data-action="search" aria-label="検索バーを閉じる"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg></button>
+    </form>
+    <div class="comparison" id="comparison" hidden aria-label="差し替え前後のプレビュー">
+      <button id="compare-old" aria-pressed="true">差し替え前</button><button id="compare-new" aria-pressed="false">差し替え後</button>
+    </div>
+    <div class="paper"><div id="timecard" class="timecard" hidden>
+      <h2>タイムカード</h2>
+      <p>対象月　2026年11月</p><p>氏名　<span id="card-name"></span></p>
+      <table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th></tr></thead>
+      <tbody><tr><td>11/18</td><td>09:00</td><td>18:00</td></tr>
+      <tr><td>11/19</td><td>09:00</td><td id="card-time"></td></tr>
+      <tr><td>11/20</td><td>09:00</td><td>18:00</td></tr></tbody></table>
+    </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
+    <div id="empty-preview" hidden><button id="open-from-preview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button><h2><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
+  </section>
+  <form id="navigation" class="navigation" aria-label="ページ移動">
+    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
+    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
+    <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
+    <button type="button" data-page="next" title="次のページ" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
+    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
+  </form>
+  </div>
+  <aside class="right right-panel" aria-label="ツールパネル">
+    <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg></button></div>
+    <div class="tabs" aria-label="ツール" id="tabs"></div>
+    <section class="stack" data-panel="表示" hidden>
+      <label>拡大率 <select id="panel-zoom"></select></label>
+      <label><span><input type="checkbox"> 連続表示</span></label>
+      <button id="view-defaults-preview">既定の表示を変更</button>
+    </section>
+    <section class="stack" data-panel="ページ" hidden>
+      <p class="change-note" id="page-selection"></p>
+      <div class="tools" id="page-tools">
+        <button data-edit="add" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-add"></use></svg> 追加</button>
+        <button data-edit="replace" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-swap_horiz"></use></svg> 差し替え</button>
+        <button data-edit="delete" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-delete"></use></svg> 削除</button>
+      </div>
+      <div class="stack" id="page-edit" hidden>
+        <div class="stack" id="incoming-file">
+          <label>ファイル（サンプル）<select id="replacement-file">
+            <option value="">ファイルを選択</option>
+            <option value="single">タイムカード_修正版.pdf（1ページ）</option>
+            <option value="multi">タイムカード_まとめて修正.pdf（2ページ）</option>
+          </select></label>
+          <label id="incoming-page-row" hidden>使うページ<select id="incoming-page">
+            <option value="0">1ページ目 · 山田 花子</option>
+            <option value="1">2ページ目 · 佐藤 太郎</option>
+          </select></label>
+        </div>
+        <label id="insert-row" hidden>挿入位置<select id="insert-position">
+          <option value="before">選択ページの前</option><option value="after">選択ページの後</option><option value="end">末尾</option>
+        </select></label>
+        <p class="change-note" id="page-edit-summary"></p>
+        <button id="return-to-replacement" hidden>差し替え対象に戻る</button>
+        <div class="stack"><button id="apply-page-edit" disabled></button><button id="cancel-page-edit">キャンセル</button></div>
+      </div>
+      <div class="tools"><button id="undo-page-edit" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-undo"></use></svg> 元に戻す</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-redo"></use></svg> やり直す</button></div>
+      <hr>
+      <label>回転角度<select id="rotate-angle"><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
+      <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> 表示中のページを回転</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> このファイルの全ページを回転</button>
+      <fieldset class="stack"><legend>ページの移動・複製</legend>
+        <div class="tools"><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_upward"></use></svg> 上へ</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_downward"></use></svg> 下へ</button></div>
+        <label>移動先のページ番号<input type="number" value="1" min="1"></label>
+        <button disabled>チェックしたページを移動</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> チェックしたページを回転</button>
+        <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-content_copy"></use></svg> 表示中のページを複製</button>
+      </fieldset>
+    </section>
+    <section class="stack" data-panel="書き込み" hidden>
+      <div class="tools" id="writing-tools"></div>
+      <div class="stack" id="properties">
+        <label>配置した要素<select><option>定型文</option><option>矢印</option></select></label>
+        <label>不透明度 <input type="range" min="0" max="100" value="100"></label>
+        <div class="tools"><button disabled>前面へ</button><button disabled>背面へ</button></div>
+        <button disabled>選択した書き込みを更新</button><button disabled>選択した書き込みを削除</button>
+      </div>
+      <div class="stack" id="text-controls" hidden>
+        <label>種類<select><option>定型文</option><option>FAX番号</option><option>チェックマーク</option></select></label>
+        <label>フォント<select><option>Noto Sans JP</option><option>Noto Serif JP</option></select></label>
+        <label>サイズ（pt）<input type="number" value="18" min="6"></label>
+        <label>文字色<input type="color" value="#b42432"></label>
+        <label>文面<input value="確認済み"></label>
+        <button disabled>追加位置を指定</button>
+        <details><summary>プリセット</summary><div class="stack">
+          <label>名前<input placeholder="確認済み"></label><button disabled>このページのスタンプを登録</button>
+          <select aria-label="保存済みプリセット"><option>確認済み</option><option>営業所への連絡</option></select>
+          <button disabled>このページに適用</button><button disabled>プリセットを削除</button>
+        </div></details>
+      </div>
+      <div class="stack" id="shape-controls" hidden><label>図形<select><option>矢印</option><option>線</option><option>四角</option></select></label><label>線の色<input type="color" value="#296abb"></label></div>
+      <fieldset class="stack" id="area-tools" hidden>
+        <legend>範囲のマーク</legend>
+        <div>ハイライト</div>
+        <div class="stack" id="highlight-controls">
+          <label>色<input id="highlight-color" type="color" value="#ffd72a"></label>
+          <label>不透明度 <input id="highlight-opacity" type="range" min="0" max="100" value="45"></label>
+        </div>
+      </fieldset>
+    </section>
+    <section class="stack" data-panel="出力" hidden>
+      <fieldset class="stack"><legend>表示中のファイル</legend>
+        <p class="privacy-source" id="active-save-scope"></p>
+        <button id="save-active-file"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-save_as"></use></svg> このファイルを別名保存</button>
+        <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-print"></use></svg> 印刷用PDFを開く</button>
+      </fieldset>
+      <fieldset class="stack"><legend>結合</legend>
+        <p class="privacy-source" id="merged-save-scope"></p>
+        <button id="save-merged-list"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-merge"></use></svg> 一覧を結合して保存</button>
+      </fieldset>
+      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>指定したページ</option><option>全ページ</option></select></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-file_download"></use></svg>PDFに抽出</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-call_split"></use></svg> ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-image"></use></svg> 画像を出力</button></fieldset>
+      <button id="privacy-open">公開前チェックを開く</button>
+    </section>
+    <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
+      <button id="privacy-back">‹ 出力に戻る</button>
+      <strong>公開前チェック</strong>
+      <p class="privacy-source">元のPDF <span id="privacy-source"></span></p>
+      <p class="privacy-note">選んだ削除は、別名保存するPDFに適用します。元のPDFは変更されません。</p>
+      <fieldset class="stack">
+        <legend>ドキュメント情報</legend>
+        <div class="stack">
+          <p>タイトル スタンプ検証 · 作成者名 検証チーム</p>
+          <label class="choice"><input type="checkbox" data-cleanup="文書情報・XMP">出力PDFから文書情報とXMPを削除</label>
+        </div>
+      </fieldset>
+      <fieldset class="stack">
+        <legend>コメント・添付ファイル</legend>
+        <p>コメント 2件</p>
+        <p>添付ファイル 1件</p>
+      </fieldset>
+      <fieldset class="stack">
+        <legend>しおり・リンク</legend>
+        <p>しおり 2件 · 内部リンク 1件</p>
+        <p>外部リンク 1件 · example.org/guide</p>
+      </fieldset>
+      <fieldset class="stack"><legend>墨消し</legend>
+        <button id="plan-redaction">表示中のページに墨消し予定を追加</button>
+        <button id="remove-redaction" hidden>このページの墨消し予定を取り消す</button>
+      </fieldset>
+      <p class="privacy-summary" id="cleanup-summary" aria-live="polite"></p>
+      <button id="save-clean-copy" disabled>削除を適用して別名保存</button>
+      <small>確認用のサンプルです</small>
+    </section>
+  </aside>
+  <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
+</main>
+<dialog id="settings-preview" aria-labelledby="settings-heading">
+  <form class="stack" method="dialog">
+    <h2 id="settings-heading">閲覧の設定</h2>
+    <label>配色<select id="theme-choice"><option value="system">システムに合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+    <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
+    <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
+    <button type="button" disabled>保存した閲覧位置を消去</button>
+    <hr>
+    <label class="inline"><input id="record-recent" type="checkbox"> 最近開いたPDFを記録する</label>
+    <button type="button" id="clear-recent">履歴をすべて消去</button>
+    <hr>
+    <button type="button" id="open-about">PDF DeskToolsについて</button>
+    <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
+  </form>
+</dialog>
+<dialog id="recent-dialog" aria-labelledby="recent-title">
+  <form class="stack" method="dialog">
+    <h2 id="recent-title">最近開いたPDF</h2>
+    <div id="recent-files" class="recent-list"></div>
+    <button autofocus>閉じる</button>
+  </form>
+</dialog>
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <form class="stack" method="dialog">
+    <h2 id="about-title">PDF DeskTools</h2>
+    <p>バージョン <span id="about-version">画面モック（開発版）</span></p>
+    <button type="button" id="copy-version">バージョンをコピー</button>
+    <span id="copy-version-result" aria-live="polite"></span>
+    <a href="https://github.com/ineko0402/pdf-desktools" target="_blank" rel="noopener">GitHubでプロジェクトを開く</a>
+    <button>閉じる</button>
+  </form>
+</dialog>
+<dialog id="folder-dialog" aria-labelledby="folder-title">
+  <form class="stack" method="dialog">
+    <h2 id="folder-title">保存先フォルダー</h2>
+    <p class="sample-path" id="folder-path"></p>
+    <small>画面モックのサンプルパスです。</small>
+    <button>閉じる</button>
+  </form>
+</dialog>
+<dialog id="save-preview" aria-labelledby="save-preview-title">
+  <form class="stack" method="dialog">
+    <h2 id="save-preview-title"></h2>
+    <p id="save-preview-scope"></p>
+    <p class="sample-path" id="save-preview-folder"></p>
+    <label>保存名<input id="save-preview-filename" type="text" required></label>
+    <small>確認用のサンプルです</small>
+    <div class="tools"><button value="cancel" formnovalidate autofocus>キャンセル</button><button value="save">保存</button></div>
+  </form>
+</dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-heading">
+  <form id="rename-form" class="stack">
+    <h2 id="rename-heading">名前を変更</h2>
+    <label>PDF名（拡張子なし）<input id="rename-preview" required autofocus></label>
+    <div class="tools"><button type="button" id="cancel-rename">キャンセル</button><button>変更</button></div>
+  </form>
+</dialog>
+<div id="context-actions" role="menu" aria-label="操作" hidden></div>
+<footer>
+  <button id="save-location" hidden><span id="save-location-label"></span><span id="save-location-name"><bdi id="save-location-tail" dir="ltr"></bdi></span></button>
+  <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
+  <div class="footer-end">
+    <button data-zoom="width" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-width_normal"></use></svg> 幅に合わせる</button>
+    <button data-zoom="page" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fit_screen"></use></svg>1ページ全体</button>
+    <select id="footer-zoom" aria-label="拡大率"></select>
+    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open" aria-label="検索" title="検索（Ctrl+F）"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span class="wide-label">検索</span></button>
+  </div>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+function iconMarkup(name) {
+  return '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' + name + '"></use></svg>';
+}
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+let theme = 'system';
+try { theme = localStorage.getItem('pdf-desktools-mock-theme') || 'system'; } catch {}
+function applyTheme() {
+  document.documentElement.dataset.theme = theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme;
+}
+systemTheme.addEventListener('change', applyTheme);
+applyTheme();
+const workspace = byId('workspace');
+if (matchMedia('(max-width:490px)').matches) workspace.classList.add('left-closed', 'right-folded');
+const search = byId('search');
+const preview = document.querySelector('.preview');
+const paper = document.querySelector('.paper');
+const searchScope = byId('search-scope');
+const searchText = byId('search-text');
+let matches = [];
+let matchIndex = 0;
+function resetMatches() {
+  matches = [];
+  byId('search-count').textContent = '';
+  byId('previous-match').disabled = byId('next-match').disabled = true;
+}
+let zoom = 'page';
+const zoomSteps = [50, 75, 100, 125, 150, 200];
+const zoomSelects = [byId('panel-zoom'), byId('footer-zoom')];
+const fitButtons = [...document.querySelectorAll('[data-zoom]')];
+for (const select of zoomSelects) {
+  select.add(new Option('幅に合わせて表示', 'width'));
+  select.add(new Option('1ページ全体を表示', 'page'));
+  for (const step of zoomSteps) select.add(new Option(step + '%', step));
+  select.onchange = () => setZoom(select.value);
+}
+function fitWidths() {
+  const style = getComputedStyle(preview);
+  const width = preview.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const controls = [search, byId('comparison')];
+  const controlsHeight = controls.reduce((height, control) =>
+    height + (control.hidden ? 0 : control.offsetHeight + parseFloat(getComputedStyle(control).marginBottom)), 0);
+  const height = preview.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - controlsHeight;
+  return { width, page: Math.min(width, height / .82) };
+}
+function resizePaper() {
+  const fitted = fitWidths();
+  const width = zoom === 'width' ? fitted.width : zoom === 'page' ? fitted.page : 5.5 * Number(zoom);
+  paper.style.width = Math.floor(Math.max(1, width)) + 'px';
+}
+function setZoom(value) {
+  zoom = String(value);
+  for (const select of zoomSelects) select.value = zoom;
+  for (const button of fitButtons) button.setAttribute('aria-pressed', String(button.dataset.zoom === zoom));
+  resizePaper();
+}
+function stepZoom(increase) {
+  const current = zoom === 'width' || zoom === 'page' ? fitWidths()[zoom] / 5.5 : Number(zoom);
+  const tolerance = 1 / 5.5;
+  const step = increase ? zoomSteps.find(value => value > current + tolerance)
+    : zoomSteps.findLast(value => value < current - tolerance);
+  if (step !== undefined) setZoom(step);
+}
+for (const button of fitButtons) button.onclick = () => setZoom(button.dataset.zoom);
+const paperObserver = new ResizeObserver(resizePaper);
+for (const element of [preview, search, byId('comparison')]) paperObserver.observe(element);
+setZoom(zoom);
+for (const button of document.querySelectorAll('[data-page-view]')) {
+  button.onclick = () => {
+    byId('thumbs').classList.toggle('list-view', button.dataset.pageView === 'list');
+    for (const option of document.querySelectorAll('[data-page-view]')) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+  };
+}
+const files = [
+  { name:'スタンプ検証', folder:'ドキュメント / 11月', unsaved:true },
+  { name:'スタンプ検証2', folder:'ドキュメント / 修正版', destination:'スタンプ検証2_編集.pdf' },
+];
+const recentKey = 'pdf-desktools-mock-recent';
+let history = { enabled:true, indices:[1, 0] };
+try {
+  const saved = JSON.parse(localStorage.getItem(recentKey));
+  if (saved) history = saved;
+} catch {}
+function saveRecent() {
+  try { localStorage.setItem(recentKey, JSON.stringify(history)); } catch {}
+  renderRecent();
+}
+function renderRecent() {
+  for (const list of [byId('recent-files'), byId('recent-empty')]) {
+    list.replaceChildren();
+    for (const index of history.indices) {
+      const file = files[index];
+      const row = document.createElement('div');
+      row.className = 'recent-entry';
+      const open = document.createElement('button');
+      open.textContent = file.name + '.pdf';
+      const folder = document.createElement('small');
+      folder.textContent = file.folder;
+      open.append(folder);
+      open.type = 'button';
+      open.onclick = () => {
+        if (byId('recent-dialog').open) byId('recent-dialog').close();
+        openSample(index);
+      };
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.innerHTML = iconMarkup('close');
+      remove.setAttribute('aria-label', file.name + '.pdf を履歴から削除');
+      remove.title = '履歴から削除';
+      remove.onclick = () => {
+        history.indices = history.indices.filter(item => item !== index);
+        saveRecent();
+      };
+      row.append(open, remove);
+      list.append(row);
+    }
+    if (!history.indices.length) {
+      const empty = document.createElement('p');
+      empty.textContent = history.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
+      list.append(empty);
+    }
+  }
+  byId('clear-recent').disabled = !history.indices.length;
+}
+renderRecent();
+let pages = [
+  { file:0, index:1, name:'山田 花子', time:'18:00' }, { file:0, index:2, name:'佐藤 太郎', time:'17:00' },
+  { file:1, index:1, name:'山田 花子', time:'18:00' }, { file:1, index:2, name:'佐藤 太郎', time:'18:00' },
+];
+let page = 2;
+let currentFile = -1;
+let privacyOpen = false;
+let pageEdit = '';
+let showReplacement = false;
+let replacementTarget;
+let undoEdit;
+const cleanupByFile = new Map();
+const plannedRedactions = new Set();
+const checkedPages = new Set();
+function jumpFile(index) {
+  const first = pages.findIndex(item => item.file === index);
+  if (first >= 0) displayPage(first + 1);
+}
+const menu = byId('context-actions');
+let menuTarget;
+function dismissMenu(restoreFocus = false) {
+  if (!menuTarget) return;
+  menuTarget.classList.remove('context-target');
+  if (restoreFocus) menuTarget.focus();
+  menuTarget = undefined;
+  menu.hidden = true;
+}
+function bindMenu(target, actions) {
+  target.oncontextmenu = event => {
+    event.preventDefault();
+    dismissMenu();
+    menuTarget = target;
+    target.classList.add('context-target');
+    menu.replaceChildren();
+    for (const [label, action] of actions) {
+      const button = document.createElement('button');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = label;
+      button.onclick = () => { dismissMenu(true); action(); };
+      menu.append(button);
+    }
+    menu.hidden = false;
+    const anchor = target.getBoundingClientRect();
+    const x = event.clientX || anchor.left;
+    const y = event.clientY || anchor.bottom;
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px';
+    menu.firstElementChild.focus();
+  };
+}
+document.addEventListener('pointerdown', event => {
+  if (!menu.contains(event.target)) dismissMenu();
+});
+window.addEventListener('resize', () => dismissMenu());
+menu.onkeydown = event => {
+  const buttons = [...menu.children];
+  const index = buttons.indexOf(document.activeElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
+    if (event.key === 'Escape') event.preventDefault();
+    dismissMenu(true);
+  }
+};
+const renameDialog = byId('rename-dialog');
+const renameInput = byId('rename-preview');
+let renameFile;
+function showRename(index) {
+  renameFile = index;
+  renameInput.value = files[index].name;
+  renameDialog.showModal();
+  renameInput.select();
+}
+byId('cancel-rename').onclick = () => renameDialog.close();
+byId('rename-form').onsubmit = event => {
+  event.preventDefault();
+  const name = renameInput.value.trim();
+  if (!name) return;
+  files[renameFile].name = name;
+  renderRecent();
+  renameDialog.close();
+  renderThumbs();
+  displayPage(page);
+};
+function closeFiles(indices) {
+  cancelPageEdit();
+  undoEdit = { pages: pages.slice(), page };
+  const previous = activePage();
+  pages = pages.filter(item => !indices.includes(item.file));
+  renderThumbs();
+  displayPage(Math.max(0, pages.indexOf(previous)) + 1);
+  byId('status').textContent = indices.length === 1 ? files[indices[0]].name + '.pdf を閉じました。' : 'ほかのPDFを閉じました。';
+}
+function fileActions(index, includeOthers = false) {
+  const actions = [['名前を変更', () => showRename(index)], ['このPDFを閉じる', () => closeFiles([index])]];
+  const others = [...new Set(pages.map(item => item.file))].filter(file => file !== index);
+  if (includeOthers && others.length) actions.push(['ほかのPDFを閉じる', () => closeFiles(others)]);
+  return actions;
+}
+function closeButton(index) {
+  const close = document.createElement('button');
+  close.innerHTML = iconMarkup('close');
+  close.title = files[index].name + '.pdf を閉じる';
+  close.setAttribute('aria-label', close.title);
+  close.onclick = () => closeFiles([index]);
+  return close;
+}
+function renderFileTabs() {
+  const tabs = byId('file-tabs');
+  tabs.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    if (!pages.some(item => item.file === index)) continue;
+    const tab = document.createElement('div');
+    tab.className = 'file-tab';
+    const button = document.createElement('button');
+    const suffixLength = file.name.length > 12 ? 5 : 0;
+    const start = document.createElement('span');
+    start.className = 'tab-name-start';
+    start.textContent = suffixLength ? file.name.slice(0, -suffixLength) : file.name;
+    const end = document.createElement('span');
+    end.className = 'tab-name-end';
+    end.textContent = (suffixLength ? file.name.slice(-suffixLength) : '') + '.pdf';
+    button.append(start, end);
+    button.title = file.name + '.pdf';
+    button.setAttribute('aria-current', String(index === currentFile));
+    button.onclick = () => jumpFile(index);
+    bindMenu(button, fileActions(index, true));
+    tab.append(button);
+    if (file.unsaved) {
+      const marker = document.createElement('span');
+      marker.className = 'tab-unsaved';
+      marker.textContent = '●';
+      marker.title = '未保存の変更あり';
+      marker.setAttribute('aria-hidden', 'true');
+      button.setAttribute('aria-label', file.name + '.pdf、未保存の変更あり');
+      tab.append(marker);
+    }
+    tab.append(closeButton(index));
+    tabs.append(tab);
+    if (index === currentFile) tab.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+}
+const settings = byId('settings-preview');
+const recordRecent = byId('record-recent');
+const about = byId('about-dialog');
+byId('open-about').onclick = () => {
+  byId('copy-version-result').textContent = '';
+  about.showModal();
+};
+byId('copy-version').onclick = async () => {
+  const version = byId('about-version').textContent;
+  byId('copy-version-result').textContent = await copyText('PDF DeskTools ' + version)
+    ? 'コピーしました。' : 'コピーできませんでした。';
+};
+const showSettings = () => {
+  settings.returnValue = '';
+  recordRecent.checked = history.enabled;
+  byId('theme-choice').value = theme;
+  settings.showModal();
+};
+settings.addEventListener('close', () => {
+  if (settings.returnValue !== 'save') return;
+  theme = byId('theme-choice').value;
+  try { localStorage.setItem('pdf-desktools-mock-theme', theme); } catch {}
+  applyTheme();
+  history.enabled = recordRecent.checked;
+  if (!history.enabled) history.indices = [];
+  saveRecent();
+});
+byId('clear-recent').onclick = () => {
+  history.indices = [];
+  saveRecent();
+};
+byId('open-settings').onclick = byId('view-defaults-preview').onclick = showSettings;
+byId('outline-start').onclick = () => jumpFile(currentFile);
+for (const [id, outline] of [['show-pages', false], ['show-outline', true]]) {
+  byId(id).onclick = () => {
+    byId('outline-list').hidden = !outline;
+    byId('thumbs').hidden = outline;
+    byId('page-view-controls').hidden = outline;
+    byId('show-pages').setAttribute('aria-pressed', String(!outline));
+    byId('show-outline').setAttribute('aria-pressed', String(outline));
+  };
+}
+function openSample(index) {
+  if (!pages.some(item => item.file === index)) {
+    pages.push({ file:index, index:1, name:'山田 花子', time:'18:00' },
+      { file:index, index:2, name:'佐藤 太郎', time:index === 0 ? '17:00' : '18:00' });
+    undoEdit = undefined;
+    renderThumbs();
+  }
+  if (history.enabled) {
+    history.indices = [index, ...history.indices.filter(item => item !== index)];
+    saveRecent();
+  }
+  jumpFile(index);
+}
+byId('open-sample').onclick = () => {
+  const missing = files.findIndex((_, index) => !pages.some(item => item.file === index));
+  if (missing >= 0) openSample(missing);
+  else byId('status').textContent = 'サンプルの2ファイルが開いています。';
+};
+byId('open-from-preview').onclick = byId('rail-open').onclick = () => byId('open-sample').click();
+byId('open-recent').onclick = byId('rail-recent').onclick = () => byId('recent-dialog').showModal();
+const activePage = () => pages[page - 1];
+function displayPage(number) {
+  preview.scrollTo(0, 0);
+  page = Math.min(pages.length, Math.max(1, Math.trunc(Number(number)) || 1));
+  showReplacement = false;
+  byId('page').value = page;
+  byId('page').max = pages.length;
+  byId('page-total').textContent = '/ ' + pages.length;
+  const fileIndex = activePage()?.file ?? -1;
+  const empty = fileIndex < 0;
+  workspace.classList.toggle('no-document', empty);
+  paper.hidden = empty;
+  byId('empty-preview').hidden = !empty;
+  byId('navigation').hidden = empty;
+  byId('search-open').disabled = empty;
+  if (empty) {
+    search.hidden = true;
+    byId('search-open').setAttribute('aria-expanded', 'false');
+  }
+  if (fileIndex !== currentFile) {
+    if (searchScope.value === 'file') resetMatches();
+    if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
+    currentFile = fileIndex;
+    for (const box of document.querySelectorAll('[data-cleanup]')) {
+      box.checked = cleanupByFile.get(fileIndex)?.includes(box.dataset.cleanup) ?? false;
+    }
+  }
+  renderFileTabs();
+  updateSaveLocation();
+  renderOpenedFiles();
+  if (empty) {
+    byId('open-from-preview').focus();
+    return;
+  }
+  byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
+  refreshSaveScopes();
+  refreshCleanup();
+  for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === page));
+  refreshPageEdit();
+}
+function renderOpenedFiles() {
+  const list = byId('opened-files');
+  list.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    const count = pages.filter(item => item.file === index).length;
+    if (!count) continue;
+    const row = document.createElement('div');
+    row.className = 'opened-file';
+    const select = document.createElement('button');
+    select.setAttribute('aria-current', String(index === currentFile));
+    select.textContent = file.name + '.pdf';
+    select.onclick = () => jumpFile(index);
+    const size = document.createElement('small');
+    size.textContent = count + 'ページ';
+    select.append(size);
+    bindMenu(select, fileActions(index));
+    row.append(select, closeButton(index));
+    list.append(row);
+  }
+}
+function activeSaveScope() {
+  const count = pages.filter(item => item.file === currentFile).length;
+  return files[currentFile].name + '.pdf · ' + count + 'ページ';
+}
+function mergedSaveScope() {
+  return '一覧順で ' + new Set(pages.map(item => item.file)).size + 'ファイル・' + pages.length + 'ページ';
+}
+function refreshSaveScopes() {
+  byId('active-save-scope').textContent = activeSaveScope();
+  byId('merged-save-scope').textContent = mergedSaveScope();
+}
+const saveDialog = byId('save-preview');
+const saveLocation = byId('save-location');
+let savingFile;
+const demoFolder = file => ['C:', 'Users', 'Sample', ...file.folder.split(' / ')].join('\\');
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function updateSaveLocation() {
+  const file = files[currentFile];
+  saveLocation.hidden = !file;
+  if (!file) return;
+  const label = byId('save-location-label');
+  const name = byId('save-location-tail');
+  label.textContent = file.destination ? '前回の保存先' : '保存先未指定';
+  name.textContent = file.destination ? ['…', file.folder.split(' / ').at(-1), file.destination].join('\\') : '';
+  const folder = demoFolder(file);
+  const fullPath = file.destination ? folder + '\\' + file.destination : '';
+  saveLocation.title = fullPath || label.textContent;
+  saveLocation.setAttribute('aria-label', fullPath ? '保存先 ' + fullPath : label.textContent);
+  saveLocation.onclick = () => saveLocation.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true}));
+  if (fullPath) {
+    bindMenu(saveLocation, [
+      ['パスをコピー', async () => {
+        byId('status').textContent = await copyText(fullPath) ? 'パスをコピーしました。' : 'パスをコピーできませんでした。';
+      }],
+      ['保存先フォルダーを開く', () => {
+        byId('folder-path').textContent = folder;
+        byId('folder-dialog').showModal();
+      }],
+    ]);
+  } else {
+    bindMenu(saveLocation, [['別名保存', () => byId('save-active-file').click()]]);
+  }
+}
+function openSavePreview(title, scope, name, fileIndex) {
+  savingFile = fileIndex;
+  byId('save-preview-title').textContent = title;
+  byId('save-preview-scope').textContent = scope;
+  byId('save-preview-filename').value = name;
+  byId('save-preview-folder').textContent = fileIndex === undefined ? '' : demoFolder(files[fileIndex]);
+  saveDialog.returnValue = '';
+  saveDialog.showModal();
+}
+saveDialog.querySelector('form').onsubmit = event => {
+  if (event.submitter?.value !== 'save') return;
+  const name = byId('save-preview-filename').value.trim();
+  if (!name) {
+    event.preventDefault();
+    return;
+  }
+  if (savingFile !== undefined) {
+    const file = files[savingFile];
+    file.destination = /\.pdf$/i.test(name) ? name : name + '.pdf';
+    file.unsaved = false;
+    if (undoEdit?.unsaved) {
+      const oldPages = undoEdit.pages.filter(item => item.file === savingFile);
+      const newPages = pages.filter(item => item.file === savingFile);
+      undoEdit.unsaved[savingFile] = oldPages.length !== newPages.length
+        || oldPages.some((item, index) => item !== newPages[index]);
+    }
+    renderFileTabs();
+    updateSaveLocation();
+  }
+  byId('status').textContent = '保存しました（サンプル）。';
+};
+byId('save-active-file').onclick = () =>
+  openSavePreview('このファイルを別名保存', activeSaveScope(), files[currentFile].name + '_編集.pdf', currentFile);
+byId('save-merged-list').onclick = () =>
+  openSavePreview('一覧を結合して保存', mergedSaveScope(), '結合.pdf');
+
+function renderThumbs() {
+  resetMatches();
+  byId('thumbs').replaceChildren();
+  for (const [index, item] of pages.entries()) {
+    const button = document.createElement('button');
+    const thumbnail = document.createElement('span');
+    thumbnail.className = 'thumb-grid';
+    thumbnail.setAttribute('aria-hidden', 'true');
+    const miniTitle = document.createElement('span');
+    miniTitle.className = 'thumb-document-title';
+    miniTitle.textContent = 'タイムカード';
+    const miniName = document.createElement('span');
+    miniName.className = 'thumb-document-name';
+    miniName.textContent = item.name;
+    const miniTable = document.createElement('span');
+    miniTable.className = 'thumb-document-table';
+    thumbnail.append(miniTitle, miniName, miniTable);
+    const row = document.createElement('div');
+    row.className = 'thumb-row';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = checkedPages.has(item);
+    check.setAttribute('aria-label', (index + 1) + 'ページ目 ' + item.name + 'を削除対象にする');
+    check.onchange = () => {
+      if (check.checked) checkedPages.add(item);
+      else checkedPages.delete(item);
+      refreshPageEdit();
+    };
+    const number = document.createElement('span');
+    number.className = 'thumb-number';
+    number.textContent = index + 1;
+    const previewLabel = document.createElement('span');
+    previewLabel.className = 'thumb-preview';
+    previewLabel.append(thumbnail, number);
+    const listLabel = document.createElement('span');
+    listLabel.className = 'thumb-list-label';
+    const order = document.createElement('span');
+    order.textContent = index + 1;
+    const filename = document.createElement('span');
+    filename.textContent = item.source ?? files[item.file].name + '.pdf';
+    const source = document.createElement('small');
+    source.textContent = '元の ' + item.index + ' ページ目';
+    listLabel.append(order, filename, source);
+    button.setAttribute('aria-label', '出力順 ' + (index + 1) + '、' + filename.textContent + '、' + source.textContent);
+    const badge = document.createElement('small');
+    badge.className = 'replacement-badge';
+    badge.innerHTML = iconMarkup('swap_horiz') + '差し替え予定';
+    badge.hidden = true;
+    button.append(previewLabel, listLabel, badge);
+    button.onclick = () => displayPage(index + 1);
+    bindMenu(button, [['このページを差し替える', () => startPageAction('replace', index)], ['このページを削除', () => startPageAction('delete', index)]]);
+    row.append(check, button);
+    byId('thumbs').append(row);
+  }
+}
+function startPageAction(action, index) {
+  chooseTab('ページ');
+  checkedPages.clear();
+  displayPage(index + 1);
+  if (action === 'delete') checkedPages.add(activePage());
+  document.querySelector('[data-edit="' + action + '"]').click();
+  byId('page-edit-summary').scrollIntoView({block:'nearest'});
+}
+function incomingPage() {
+  const file = byId('replacement-file').value;
+  if (!file) return undefined;
+  const index = file === 'multi' ? Number(byId('incoming-page').value) : 0;
+  return { file: currentFile, name: file === 'multi' && index === 0 ? '山田 花子' : '佐藤 太郎',
+    time: '18:30', source: file === 'multi' ? 'タイムカード_まとめて修正.pdf' : 'タイムカード_修正版.pdf',
+    index: index + 1 };
+}
+function deletionTargets() {
+  return checkedPages.size ? pages.filter(item => checkedPages.has(item)) : [activePage()];
+}
+function refreshPageEdit() {
+  const deleting = pageEdit === 'delete';
+  if (!deleting) checkedPages.clear();
+  byId('thumbs').classList.toggle('deleting', deleting);
+  byId('thumbs').querySelectorAll('input').forEach((input, index) => {
+    input.hidden = !deleting;
+    input.checked = checkedPages.has(pages[index]);
+  });
+  const incoming = incomingPage();
+  const targets = deletionTargets();
+  const replacing = pageEdit === 'replace';
+  const viewingTarget = replacementTarget === activePage();
+  const comparing = replacing && viewingTarget && Boolean(incoming);
+  const targetPage = pages.indexOf(replacementTarget) + 1;
+  const badges = byId('thumbs').querySelectorAll('.replacement-badge');
+  badges.forEach((badge, index) => { badge.hidden = !replacing || index + 1 !== targetPage; });
+  byId('return-to-replacement').hidden = !replacing || viewingTarget;
+  byId('page-selection').textContent = '選択中 ' + page + 'ページ目 · ' + activePage().name;
+  byId('page-edit').hidden = !pageEdit;
+  byId('incoming-file').hidden = pageEdit === 'delete';
+  byId('incoming-page-row').hidden = byId('replacement-file').value !== 'multi';
+  byId('insert-row').hidden = pageEdit !== 'add';
+  byId('comparison').hidden = !comparing;
+  byId('compare-old').setAttribute('aria-pressed', String(!showReplacement));
+  byId('compare-new').setAttribute('aria-pressed', String(showReplacement));
+  byId('apply-page-edit').textContent =
+    { add:'ページを追加', replace:'差し替えを適用', delete:targets.length + 'ページを削除' }[pageEdit] ?? '';
+  byId('apply-page-edit').disabled = pageEdit === 'delete' ? targets.length === pages.length : !incoming || (replacing && !viewingTarget);
+  byId('undo-page-edit').disabled = !undoEdit;
+  const source = incoming ? incoming.source + ' の ' + incoming.index + 'ページ目（' + incoming.name + '）' : '';
+  byId('page-edit-summary').textContent = pageEdit === 'delete'
+    ? (targets.length === pages.length ? '少なくとも1ページ残してください。'
+      : (checkedPages.size ? 'チェックした ' + targets.length + 'ページを' : '表示中の ' + page + 'ページ目を')
+        + '編集中の一覧から削除します。')
+    : replacing && !viewingTarget ? '差し替え対象は ' + targetPage + 'ページ目（' + replacementTarget.name + '）です。'
+    : replacing && incoming ? '差し替え前　' + targetPage + 'ページ目 → 差し替え後　' + source
+    : source || 'PDFを選んでください。';
+  const card = comparing && showReplacement ? incoming : activePage();
+  byId('timecard').hidden = currentTab !== 'ページ';
+  byId('card-name').textContent = card.name;
+  byId('card-time').textContent = card.time;
+  byId('sample-label').textContent = page + '. ' + activePage().name;
+}
+let currentTab;
+for (const button of document.querySelectorAll('[data-edit]')) button.onclick = () => {
+  pageEdit = button.dataset.edit;
+  replacementTarget = pageEdit === 'replace' ? activePage() : undefined;
+  showReplacement = false;
+  byId('replacement-file').value = '';
+  for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', String(option === button));
+  refreshPageEdit();
+};
+for (const id of ['replacement-file', 'incoming-page', 'insert-position']) byId(id).onchange = () => {
+  showReplacement = false;
+  refreshPageEdit();
+};
+for (const id of ['compare-old', 'compare-new']) byId(id).onclick = () => {
+  showReplacement = id === 'compare-new';
+  refreshPageEdit();
+};
+function cancelPageEdit() {
+  pageEdit = '';
+  replacementTarget = undefined;
+  showReplacement = false;
+  for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', 'false');
+  refreshPageEdit();
+}
+byId('cancel-page-edit').onclick = cancelPageEdit;
+byId('return-to-replacement').onclick = () => {
+  displayPage(pages.indexOf(replacementTarget) + 1);
+  byId('replacement-file').focus();
+};
+byId('apply-page-edit').onclick = () => {
+  if (byId('apply-page-edit').disabled) return;
+  const incoming = incomingPage();
+  undoEdit = { pages: pages.slice(), page, unsaved: files.map(file => file.unsaved) };
+  const editedFiles = pageEdit === 'delete' ? deletionTargets().map(item => item.file) : [currentFile];
+  for (const index of editedFiles) files[index].unsaved = true;
+  let target = page - 1;
+  if (pageEdit === 'add') {
+    const position = byId('insert-position').value;
+    target = position === 'end' ? pages.length : target + Number(position === 'after');
+    pages.splice(target, 0, incoming);
+  } else if (pageEdit === 'replace') {
+    if (checkedPages.delete(activePage())) checkedPages.add(incoming);
+    pages.splice(target, 1, incoming);
+    replacementTarget = incoming;
+  } else {
+    const removed = new Set(deletionTargets());
+    const visible = activePage();
+    const remainingBefore = pages.slice(0, target).filter(item => !removed.has(item)).length;
+    pages = pages.filter(item => !removed.has(item));
+    target = removed.has(visible) ? remainingBefore : pages.indexOf(visible);
+    checkedPages.clear();
+  }
+  renderThumbs();
+  displayPage(target + 1);
+  byId('status').textContent = 'ページ一覧に反映しました（サンプル）。';
+  cancelPageEdit();
+};
+byId('undo-page-edit').onclick = () => {
+  cancelPageEdit();
+  pages = undoEdit.pages;
+  const target = undoEdit.page;
+  undoEdit.unsaved?.forEach((unsaved, index) => { files[index].unsaved = unsaved; });
+  undoEdit = undefined;
+  renderThumbs();
+  displayPage(target);
+  byId('status').textContent = 'ページ一覧を元に戻しました。';
+};
+renderThumbs();
+displayPage(page);
+const tabs = { 表示:'visibility', ページ:'description', 書き込み:'draw', 出力:'output' };
+function chooseTab(name) {
+  if (currentTab === 'ページ' && name !== 'ページ' && pageEdit) cancelPageEdit();
+  currentTab = name;
+  refreshPageEdit();
+  privacyOpen = name === '公開前チェック';
+  refreshCleanup();
+  workspace.classList.remove('right-folded');
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
+  for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === (privacyOpen ? '出力' : name)));
+}
+for (const [name, icon] of Object.entries(tabs)) {
+  for (const parent of [byId('tabs'), byId('rail')]) {
+    const button = document.createElement('button');
+    button.innerHTML = iconMarkup(icon) + (parent === byId('tabs') ? ' ' + name : '');
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.dataset.name = name;
+    button.onclick = () => {
+      chooseTab(name);
+      [...byId('tabs').children].find(tab => tab.dataset.name === name)?.focus();
+    };
+    parent.append(button);
+  }
+}
+chooseTab('ページ');
+byId('rotate-angle').onchange = event => {
+  const icon = ['rotate_right', 'rotate_left', 'rotate_right'][event.target.selectedIndex];
+  for (const rotation of document.querySelectorAll('[data-panel="ページ"] button use')) {
+    if (['#icon-rotate_right', '#icon-rotate_left'].includes(rotation.getAttribute('href'))) {
+      rotation.setAttribute('href', '#icon-' + icon);
+    }
+  }
+};
+const tools = { '選択・移動':'properties', テキスト:'text-controls', 図形:'shape-controls', 'ハイライト':'area-tools' };
+for (const [name, target] of Object.entries(tools)) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.setAttribute('aria-pressed', String(target === 'properties'));
+  button.onclick = () => {
+    for (const id of Object.values(tools)) byId(id).hidden = id !== target;
+    byId('area-mark').hidden = target !== 'area-tools';
+    if (target === 'area-tools') updateAreaMark();
+    for (const option of byId('writing-tools').children) option.setAttribute('aria-pressed', String(option === button));
+  };
+  byId('writing-tools').append(button);
+}
+function updateAreaMark() {
+  byId('area-mark').style.background =
+    'color-mix(in srgb, ' + byId('highlight-color').value + ' ' + byId('highlight-opacity').value + '%, transparent)';
+}
+byId('highlight-opacity').oninput = byId('highlight-color').oninput = updateAreaMark;
+
+function checkedCleanup() {
+  return [...document.querySelectorAll('[data-cleanup]:checked')];
+}
+function refreshCleanup() {
+  const selected = checkedCleanup();
+  const filePages = pages.filter(item => item.file === currentFile && plannedRedactions.has(item)).length;
+  const count = selected.length + filePages;
+  const onPage = plannedRedactions.has(activePage());
+  byId('redaction-preview').hidden = !privacyOpen || !onPage;
+  byId('plan-redaction').hidden = onPage;
+  byId('remove-redaction').hidden = !onPage;
+  byId('save-clean-copy').disabled = !count;
+  byId('cleanup-summary').textContent = count
+    ? (selected.length ? '文書情報とXMPを削除 · ' : '') + '墨消し予定 ' + filePages + 'ページ'
+    : '出力PDFから削除する項目を選んでください。';
+}
+byId('privacy-open').onclick = () => {
+  chooseTab('公開前チェック');
+  byId('privacy-back').focus();
+};
+byId('privacy-back').onclick = () => {
+  chooseTab('出力');
+  byId('privacy-open').focus();
+};
+for (const checkbox of document.querySelectorAll('[data-cleanup]')) checkbox.onchange = refreshCleanup;
+byId('plan-redaction').onclick = () => {
+  plannedRedactions.add(activePage());
+  refreshCleanup();
+  byId('remove-redaction').focus();
+};
+byId('remove-redaction').onclick = () => {
+  plannedRedactions.delete(activePage());
+  refreshCleanup();
+  byId('plan-redaction').focus();
+};
+byId('save-clean-copy').onclick = () => {
+  byId('cleanup-summary').textContent = 'この設定で公開用のPDFを別名保存します（保存画面のイメージ）。';
+};
+function toggleSearch() {
+  search.hidden = !search.hidden;
+  resetMatches();
+  if (!search.hidden) searchScope.value = 'file';
+  else searchText.value = '';
+  byId('search-open').setAttribute('aria-expanded', String(!search.hidden));
+  byId(search.hidden ? 'search-open' : 'search-text').focus();
+}
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.onclick = () => {
+    if (button.dataset.action === 'search') return toggleSearch();
+    workspace.classList.toggle(button.dataset.action === 'left' ? 'left-closed' : 'right-folded');
+  };
+}
+byId('reading').onclick = () => {
+  const enabled = workspace.classList.toggle('reading');
+  byId('reading').setAttribute('aria-pressed', String(enabled));
+  const label = enabled ? '閲覧モードを終了' : '閲覧モード';
+  byId('reading').setAttribute('aria-label', label);
+  byId('reading').title = label;
+  byId('reading').querySelector('use').setAttribute('href', enabled ? '#icon-fullscreen_exit' : '#icon-fullscreen');
+  byId('reading').querySelector('.wide-label').textContent = label;
+  byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
+};
+byId('navigation').onsubmit = event => { event.preventDefault(); displayPage(byId('page').value); };
+for (const button of document.querySelectorAll('[data-page]')) {
+  button.onclick = () => displayPage({first:1,previous:page-1,next:page+1,last:pages.length}[button.dataset.page]);
+}
+function showMatch(index) {
+  matchIndex = (index + matches.length) % matches.length;
+  displayPage(pages.indexOf(matches[matchIndex]) + 1);
+  byId('search-count').textContent = (matchIndex + 1) + ' / ' + matches.length;
+}
+searchScope.onchange = searchText.oninput = resetMatches;
+search.onsubmit = event => {
+  event.preventDefault();
+  resetMatches();
+  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const query = normalize(searchText.value);
+  if (!query) return;
+  matches = pages.filter(item => (searchScope.value === 'all' || item.file === currentFile)
+    && normalize('タイムカード ' + item.name + ' ' + item.time).includes(query));
+  if (!matches.length) {
+    byId('search-count').textContent = '一致なし';
+    return;
+  }
+  byId('previous-match').disabled = byId('next-match').disabled = matches.length < 2;
+  showMatch(0);
+};
+byId('previous-match').onclick = () => showMatch(matchIndex - 1);
+byId('next-match').onclick = () => showMatch(matchIndex + 1);
+document.addEventListener('keydown', event => {
+  const commandKey = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (event.defaultPrevented || event.isComposing || !pages.length || !menu.hidden || document.querySelector('dialog[open]')) return;
+  if (commandKey && key === 's') {
+    event.preventDefault();
+    byId('save-active-file').click();
+  } else if (commandKey && ['+', '=', '-'].includes(key)) {
+    event.preventDefault();
+    stepZoom(key !== '-');
+  } else if (commandKey && key === 'f') {
+    event.preventDefault();
+    if (search.hidden) toggleSearch();
+    else byId('search-text').focus();
+  } else if (event.key === 'Escape' && !search.hidden) toggleSearch();
+  else if (!commandKey && !event.altKey && !event.target.closest('input, textarea, select, [contenteditable]')) {
+    if (key === 'pageup' || key === 'pagedown') {
+      event.preventDefault();
+      displayPage(page + (key === 'pageup' ? -1 : 1));
+    } else if (key === ' ' && !event.target.closest('a, summary, button:focus-visible')) {
+      event.preventDefault();
+      const direction = event.shiftKey ? -1 : 1;
+      const bottom = preview.scrollHeight - preview.clientHeight;
+      if (direction > 0 && preview.scrollTop >= bottom - 1 && page < pages.length) displayPage(page + 1);
+      else if (direction < 0 && preview.scrollTop < 1 && page > 1) {
+        displayPage(page - 1);
+        preview.scrollTop = preview.scrollHeight;
+      } else preview.scrollTop += direction * Math.round(preview.clientHeight * .9);
+    }
+  }
+});
+</script>
+</html>

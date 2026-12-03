@@ -9,13 +9,26 @@ namespace PdfDeskTools;
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("PdfDeskTools.ApplicationIcon.ico")!;
-        using var icon = new Icon(iconStream);
-        using var form = new DeskForm(args) { Icon = icon };
-        Application.Run(form);
+        if (args is ["--update"]) return PortableUpdate.Show();
+        StartupOptions startup;
+        try { startup = StartupOptions.Parse(args); }
+        catch (ArgumentException error)
+        {
+            StartupOptions.ShowHelp(error: error.Message);
+            return 2;
+        }
+        if (startup.Help) StartupOptions.ShowHelp();
+        else
+        {
+            using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("PdfDeskTools.ApplicationIcon.ico")!;
+            using var icon = new Icon(iconStream);
+            using var form = new DeskForm(startup) { Icon = icon };
+            Application.Run(form);
+        }
+        return 0;
     }
 }
 
@@ -26,26 +39,40 @@ internal sealed class DeskForm : Form
     private CoreWebView2Environment? environment;
     private bool handlingOutput;
     private bool hasUnsavedEdits;
+    private readonly StartupOptions startup;
     private readonly Queue<string> startupFiles;
     private readonly Dictionary<string, string> sources = new();
     private string? imageFolder;
+    private readonly HashSet<string> savedFolders = new(StringComparer.OrdinalIgnoreCase);
     private static string PresetPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfDeskTools", "presets.json");
 
-    public DeskForm(IEnumerable<string> startupPaths)
+    public DeskForm(StartupOptions startup)
     {
-        startupFiles = new Queue<string>(startupPaths);
+        this.startup = startup;
+        startupFiles = new Queue<string>(startup.Paths);
         Text = "PDF DeskTools";
         Width = 1150;
         Height = 850;
         Controls.Add(editor);
         Shown += InitializeEditor;
+        editor.KeyDown += HandleEditorKeyDown;
         FormClosing += (_, args) =>
         {
             if (args.CloseReason == CloseReason.UserClosing && hasUnsavedEdits)
                 args.Cancel = MessageBox.Show(this, "未保存の編集があります。編集中の変更を破棄して終了しますか？",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes;
         };
+    }
+
+    private void HandleEditorKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.KeyData != Keys.F12) return;
+        args.SuppressKeyPress = true;
+        if (handlingOutput) return;
+
+        // The browser is blocked during the WebView2 accelerator callback.
+        BeginInvoke(() => editor.CoreWebView2?.PostWebMessageAsJson("""{ "command": "save-as" }"""));
     }
 
     private async void InitializeEditor(object? sender, EventArgs args)
@@ -119,7 +146,8 @@ internal sealed class DeskForm : Form
         {
             case "save":
                 return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
-                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null);
+                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null,
+                    request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean());
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
@@ -132,6 +160,44 @@ internal sealed class DeskForm : Form
                 return ids.Where(sources.ContainsKey).ToArray();
             case "rename":
                 return Rename(request.GetProperty("id").GetString()!, request.GetProperty("name").GetString()!);
+            case "startup-options":
+                return new { view = startup.View, zoom = startup.Zoom, page = startup.Page,
+                    noHistory = startup.NoHistory, noRestore = startup.NoRestore };
+            case "build-version":
+                return ((System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(
+                    typeof(Program).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion;
+            case "copy-text":
+                Clipboard.SetText(request.GetProperty("text").GetString()!);
+                return null;
+            case "saved-folder":
+                var folder = Path.GetDirectoryName(request.GetProperty("path").GetString()!);
+                if (folder is null || !savedFolders.Contains(folder) || !Directory.Exists(folder))
+                    throw new IOException("保存先フォルダーが見つかりません。");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+                return null;
+            case "project-link":
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "https://github.com/ineko0402/pdf-desktools") { UseShellExecute = true });
+                return null;
+            case "trial-builds":
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml") { UseShellExecute = true });
+                return null;
+            case "startup-help":
+                StartupOptions.ShowHelp(this);
+                return null;
+            case "source-paths":
+                return request.GetProperty("ids").EnumerateArray()
+                    .Select(id => sources.GetValueOrDefault(id.GetString()!)).ToArray();
+            case "open-recent":
+                var recentPath = request.GetProperty("path").GetString()!;
+                foreach (var document in request.GetProperty("openIds").EnumerateArray())
+                {
+                    var id = document.GetString()!;
+                    if (sources.TryGetValue(id, out var openPath) && StringComparer.OrdinalIgnoreCase.Equals(openPath, recentPath))
+                        return new { existingId = id };
+                }
+                return ReadPdf(recentPath);
             case "startup-next":
                 return NextStartupFile();
             case "register-open-with":
@@ -167,14 +233,17 @@ internal sealed class DeskForm : Form
 
     private object? NextStartupFile()
     {
-        if (!startupFiles.TryDequeue(out var argument))
-            return null;
+        return startupFiles.TryDequeue(out var argument) ? ReadPdf(argument) : null;
+    }
+
+    private object ReadPdf(string argument)
+    {
         var name = Path.GetFileName(argument);
         try
         {
             var path = Path.GetFullPath(argument);
             if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("起動時に指定できるのはPDFです。");
+                throw new IOException("ここから開けるのはPDFです。");
             var bytes = File.ReadAllBytes(path);
             var id = Guid.NewGuid().ToString();
             sources[id] = path;
@@ -241,7 +310,7 @@ internal sealed class DeskForm : Form
             .Select(entry => entry.Key).ToArray();
         foreach (var key in matching)
             sources[key] = destination;
-        return new { filename, ids = matching };
+        return new { filename, ids = matching, original, destination };
     }
 
     private string ImagePath(string name)
@@ -271,7 +340,7 @@ internal sealed class DeskForm : Form
     private void Respond(string requestId, object? result, string? error) =>
         editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
 
-    private string? Save(byte[] data, string originalName, string? suggestedFilename)
+    private object? Save(byte[] data, string originalName, string? suggestedFilename, bool returnPath)
     {
         using var dialog = new SaveFileDialog
         {
@@ -285,7 +354,10 @@ internal sealed class DeskForm : Form
             try
             {
                 WriteNewFile(dialog.FileName, data);
-                return $"保存しました。{dialog.FileName}";
+                var message = $"保存しました。{dialog.FileName}";
+                if (!returnPath) return message;
+                savedFolders.Add(Path.GetDirectoryName(dialog.FileName)!);
+                return new { message, path = dialog.FileName };
             }
             catch (IOException error) when (NameCollision(error, dialog.FileName))
             {
