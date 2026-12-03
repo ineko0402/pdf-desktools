@@ -179,7 +179,6 @@ function refreshControls() {
   }
   ui.openSearch.disabled = !current();
   ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
-  ui.pageNumber.max = edits.length;
   ui.pageTotal.textContent = edits.length ? `/ ${edits.length}` : '';
   const checked = edits.filter(page => exportSelection.has(page.id)).length;
   if (pageEdit) for (const name of ['rotate', 'up', 'down', 'duplicate', 'moveTarget']) ui[name].disabled = true;
@@ -429,6 +428,7 @@ function publishDirty() {
     const name = sources.get(id).name;
     button.setAttribute('aria-label', unsaved ? `${name}、未保存の変更あり` : name);
   }
+  refreshSaveLocation();
   if (dirty === announcedDirty) return;
   announcedDirty = dirty;
   host?.postMessage({ action: 'dirty-state', dirty });
@@ -1451,9 +1451,9 @@ async function outputDocument(action, id, merged = false) {
 
 function refreshSaveLocation() {
   const id = owner(current());
-  ui.saveLocation.hidden = !id;
-  if (!id) return;
   const path = savedLocations.get(id);
+  ui.saveLocation.hidden = !id || (!path && !documentNeedsSave(id, edits.filter(page => owner(page) === id)));
+  if (ui.saveLocation.hidden) return;
   const fields = path?.split(/[\\/]/);
   ui.saveLocation.textContent = path ? '前回の保存先 ' + ['…', ...fields.slice(-2)].join('\\') : '保存先未指定';
   ui.saveLocation.title = path ?? '保存先未指定';
@@ -1824,8 +1824,9 @@ for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
 ui.pageForm.onsubmit = event => {
   event.preventDefault();
   operation(async () => {
-    const index = Number(ui.pageNumber.value) - 1;
-    if (!Number.isInteger(index) || !edits[index]) throw new Error('一覧にあるページ番号を入力してください。');
+    const input = ui.pageNumber.value.trim().normalize('NFKC');
+    const index = Number(input) - 1;
+    if (!/^\d+$/.test(input) || !edits[index]) throw new Error('一覧にあるページ番号を入力してください。');
     await choosePage(edits[index].id);
   });
 };

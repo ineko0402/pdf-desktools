@@ -157,7 +157,7 @@ main.tools-hidden:not(.reading-mode){--tools-width:44px}
 #preview-pane { grid-column: 3; grid-row: 1; min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #dde5ee; }
 #preview { grid-column: auto; min-height: 0; min-width: 0; }
 #page-form { display: flex; justify-content: center; align-items: center; gap: 4px; padding: 5px 2px; border-top: 1px solid #d4dee8; background: #eaf0f6; white-space: nowrap; overflow-x: auto; }
-#page-number { width: 3.2em; }
+#page-number { width: 3.2em; text-align: center; }
 #page-form button { padding-inline: 5px; }
 footer { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; padding: 6px 10px; }
 .footer-controls { margin-left: auto; display: flex; align-items: center; flex: none; gap: 5px; white-space: nowrap; }
