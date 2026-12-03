@@ -333,7 +333,11 @@ main.reading { grid-template-columns: minmax(0, 1fr); }
 .open-panel::after { content:"›"; float:inline-end; margin-inline-start:8px; }
 .page-editor-layout { display:grid; gap:12px; align-items:start; }
 .page-editor-layout:has(#page-edit:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(180px,.65fr); }
-@container (max-width:640px) { .page-editor-layout:has(#page-edit:not([hidden])) { grid-template-columns:minmax(0,1fr); } }
+@container (max-width:640px) {
+  .page-editor-layout:has(#page-edit:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+  #page-edit { order:-1; position:sticky; top:0; z-index:3; max-height:45dvh; overflow:auto; }
+  #page-edit .stack { gap:4px; }
+}
 .page-editor-layout > div { min-width:0; }
 #page-edit { background:var(--floating); border:1px solid var(--control-border); padding:12px; border-radius:10px; }
 #page-tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
@@ -346,6 +350,13 @@ main.reading { grid-template-columns: minmax(0, 1fr); }
 .nav-zoom select { width:auto; max-width:10em; }
 .properties-group { padding:8px; }
 
+#continuous-pages { display:grid; gap:12px; }
+#continuous-pages .paper { min-height:0; }
+#continuous-pages .paper[aria-current=true] { outline:2px solid var(--highlight); }
+.continuous-toggle { white-space:nowrap; }
+.output-pick-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px; align-items:center; }
+#output-targets { margin:0; padding-inline-start:1.2em; max-height:9em; overflow:auto; overflow-wrap:anywhere; }
+#output-summary { margin:0; }
 </style>
 <!--
 Material Symbols Outlined by Google, https://github.com/google/material-design-icons
@@ -701,6 +712,7 @@ SVGs are embedded as symbols and inherit the control color.
         </section>
       </div>
     </section>
+    <div id="continuous-pages" aria-label="連続表示のページ" hidden></div>
     <div class="paper"><div id="timecard" class="timecard" hidden>
       <h2>タイムカード</h2>
       <p>対象月　2026年11月</p><p>氏名　<span id="card-name"></span></p>
@@ -723,6 +735,7 @@ SVGs are embedded as symbols and inherit the control color.
     <div class="page-count"><input id="page" type="text" inputmode="numeric" autocomplete="off" value="2" aria-label="ページ番号"><span id="page-total">/ 2</span></div>
     <button type="button" data-page="next" title="次のページ" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
     <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
+    <label class="continuous-toggle"><input id="continuous-toggle" type="checkbox"> 連続表示</label>
     <div class="nav-zoom" role="group" aria-label="表示倍率">
       <button type="button" id="zoom-out" aria-label="縮小" title="縮小">−</button>
       <select id="footer-zoom" aria-label="拡大率"></select>
@@ -734,6 +747,10 @@ SVGs are embedded as symbols and inherit the control color.
     <div class="side-heading"><h2 id="tool-heading">書き込み</h2><button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg></button></div>
     <section class="stack" data-panel="書き込み" hidden>
       <div class="segmented" id="writing-tools" role="group" aria-label="書き込みツール"></div>
+      <label>種類<select id="writing-kind">
+        <option value="properties">選択・移動</option><option value="text-controls">テキスト</option>
+        <option value="shape-controls">図形</option><option value="area-tools">ハイライト</option>
+      </select></label>
       <fieldset class="stack properties-group" id="properties"><legend>選択した書き込み</legend>
         <label>配置した要素<select><option>定型文</option><option>矢印</option></select></label>
         <label>不透明度 <output id="object-opacity-value" for="object-opacity">100%</output><input id="object-opacity" type="range" min="0" max="100" value="100"></label>
@@ -741,7 +758,7 @@ SVGs are embedded as symbols and inherit the control color.
         <button disabled>選択した書き込みを更新</button><button disabled>選択した書き込みを削除</button>
       </fieldset>
       <div class="stack" id="text-controls" hidden>
-        <label>種類<select><option>定型文</option><option>FAX番号</option><option>チェックマーク</option></select></label>
+        <label>スタンプの種類<select><option>定型文</option><option>FAX番号</option><option>チェックマーク</option></select></label>
         <label>フォント<select><option>Noto Sans JP</option><option>Noto Serif JP</option></select></label>
         <label>サイズ（pt）<input type="number" value="18" min="6"></label>
         <label>文字色<input type="color" value="#b42432"></label>
@@ -770,7 +787,22 @@ SVGs are embedded as symbols and inherit the control color.
         <button id="save-active-file"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-save_as"></use></svg> 名前を付けて保存</button>
         <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-print"></use></svg> 印刷用PDFを開く</button>
       </fieldset>
-      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>ページ範囲<select id="export-scope"><option value="current">表示中のページ</option><option value="all">表示中のPDFの全ページ</option><option value="range">ページ番号で指定</option></select></label><label id="export-range-row" hidden>ページ番号<input type="text" placeholder="例：1, 3–5"></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-file_download"></use></svg>PDFに抽出</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-call_split"></use></svg> ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-image"></use></svg> 画像を出力</button></fieldset>
+      <fieldset class="stack"><legend>範囲を指定して出力</legend>
+        <label>ページ範囲<select id="export-scope">
+          <option value="selected">チェックしたページ</option>
+          <option value="current">表示中のページ</option>
+          <option value="all">表示中のPDFの全ページ</option>
+          <option value="range">ページ番号で指定</option>
+        </select></label>
+        <button id="pick-output" type="button" aria-pressed="false">出力するページを選ぶ</button>
+        <label id="export-range-row" hidden>ページ番号<input id="export-range" type="text" placeholder="例：1, 3–5"></label>
+        <p id="output-summary" role="status"></p>
+        <ul id="output-targets" aria-label="チェックした出力対象" hidden></ul>
+        <button data-export="PDFに抽出"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file_download"></use></svg> PDFに抽出</button>
+        <button data-export="ページごとに分割"><svg class="ui-icon" aria-hidden="true"><use href="#icon-call_split"></use></svg> ページごとに分割</button>
+        <label>画像形式<select id="export-format"><option>PNG</option><option>JPEG</option></select></label>
+        <button data-export="画像を出力"><svg class="ui-icon" aria-hidden="true"><use href="#icon-image"></use></svg> 画像を出力</button>
+      </fieldset>
       <button class="open-panel" id="privacy-open" aria-controls="privacy-panel">公開前チェックを開く</button>
     </section>
     <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
@@ -978,7 +1010,12 @@ function fitWidths() {
 function resizePaper() {
   const fitted = fitWidths();
   const width = zoom === 'width' ? fitted.width : zoom === 'page' ? fitted.page : 5.5 * Number(zoom);
-  paper.style.width = Math.floor(Math.max(1, width)) + 'px';
+  const pixels = Math.floor(Math.max(1, width)) + 'px';
+  paper.style.width = pixels;
+  const container = byId('continuous-pages');
+  const changed = [...container.children].some(sheet => sheet.style.width !== pixels);
+  for (const sheet of container.children) sheet.style.width = pixels;
+  if (changed && !container.hidden) scrollToContinuousPage();
 }
 function setZoom(value) {
   zoom = String(value);
@@ -1059,10 +1096,13 @@ function renderRecent() {
   byId('clear-recent').disabled = !history.indices.length;
 }
 renderRecent();
-let pages = [
-  { file:0, index:1, name:'山田 花子', time:'18:00' }, { file:0, index:2, name:'佐藤 太郎', time:'17:00' },
-  { file:1, index:1, name:'山田 花子', time:'18:00' }, { file:1, index:2, name:'佐藤 太郎', time:'18:00' },
-];
+const sampleNames = ['山田 花子','佐藤 太郎','鈴木 美咲','高橋 健','田中 葵','伊藤 直樹',
+  '渡辺 優子','山本 翔','中村 結衣','小林 智也','加藤 彩','吉田 悠','松本 玲奈','井上 大輔',
+  '木村 舞','林 直人','清水 梨沙','森 翔平','池田 美穂','橋本 蓮'];
+const samplePages = (file, names) => names.map((name, index) => ({
+  file, index:index + 1, name, time:file === 0 && index === 1 ? '17:00' : '18:00',
+}));
+let pages = [...samplePages(0, sampleNames.slice(0, 12)), ...samplePages(1, [...sampleNames.slice(0, 2), ...sampleNames.slice(12, 18)])];
 const diskPages = new Map(files.map((_, index) => [index, pages.filter(item => item.file === index)]));
 const bulkSample = files.length;
 files.push({ name:'タイムカード_全員分', originalName:'タイムカード_全員分', folder:'ドキュメント / サンプル' });
@@ -1076,6 +1116,10 @@ for (const department of ['総務課','経理課','営業一課','営業二課',
   diskPages.set(index, [{ file:index, index:1, name:'山田 花子', time:'18:00' }]);
 }
 let page = 2;
+let pickingOutput = false;
+const outputSelection = new Set();
+let continuousItems = [];
+let continuousScrollFrame = 0;
 let currentFile = -1;
 let organizing = false;
 let organizerPanelWasFolded = false;
@@ -1307,14 +1351,55 @@ function navigateDocument(number) {
   const item = list[Math.min(list.length, Math.max(1, Number(number) || 1)) - 1];
   if (item) displayPage(pages.indexOf(item) + 1);
 }
-function displayPage(number) {
-  preview.scrollTo(0, 0);
+function refreshContinuous(preserveScroll) {
+  const container = byId('continuous-pages');
+  const enabled = byId('continuous-toggle').checked && !organizing && Boolean(activePage());
+  container.hidden = !enabled;
+  if (!enabled) return;
+  const list = pages.filter(item => item.file === activePage().file);
+  if (list.length !== continuousItems.length || list.some((item, index) => item !== continuousItems[index])) {
+    continuousItems = list;
+    container.replaceChildren(...list.map((item, index) => {
+      const sheet = document.createElement('article');
+      sheet.className = 'paper';
+      const grid = document.createElement('div');
+      grid.className = 'sheet-grid';
+      const title = document.createElement('strong');
+      title.textContent = 'タイムカード';
+      const name = document.createElement('p');
+      name.textContent = item.name + ' · 11/19 退勤 ' + item.time;
+      const number = document.createElement('span');
+      number.className = 'page-label';
+      number.textContent = (index + 1) + 'ページ';
+      sheet.append(title, name, grid, number);
+      return sheet;
+    }));
+    resizePaper();
+  }
+  const selected = list.indexOf(activePage());
+  for (const [index, sheet] of [...container.children].entries()) sheet.setAttribute('aria-current', String(index === selected));
+  if (!preserveScroll) scrollToContinuousPage();
+}
+function scrollToContinuousPage() {
+  const sheet = byId('continuous-pages').children[continuousItems.indexOf(activePage())];
+  if (!sheet) return;
+  cancelAnimationFrame(continuousScrollFrame);
+  const top = sheet.getBoundingClientRect().top - preview.getBoundingClientRect().top;
+  preview.scrollTop += top - 12;
+  continuousScrollFrame = requestAnimationFrame(() => {
+    continuousScrollFrame = requestAnimationFrame(() => { continuousScrollFrame = 0; });
+  });
+}
+
+function displayPage(number, preserveScroll = false) {
+  if (!preserveScroll && !organizing) preview.scrollTo(0, 0);
   page = Math.min(pages.length, Math.max(1, Math.trunc(Number(number)) || 1));
   const fileIndex = activePage()?.file ?? -1;
   const empty = fileIndex < 0;
   workspace.classList.toggle('no-document', empty);
   if (empty) leaveOrganizer();
-  paper.hidden = empty || organizing;
+  paper.hidden = empty || organizing || byId('continuous-toggle').checked;
+  refreshContinuous(preserveScroll);
   byId('organizer').hidden = !organizing;
   byId('organize-pages').disabled = empty;
   byId('save-merged-list').disabled = empty;
@@ -1353,6 +1438,7 @@ function displayPage(number) {
     button.disabled = ['first','previous'].includes(button.dataset.page) ? index <= 1 : index >= count;
   }
   renderThumbs();
+  refreshOutput();
   renderFileTabs();
   updateSaveLocation();
   renderOpenedFiles();
@@ -1364,7 +1450,6 @@ function displayPage(number) {
   byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
   refreshSaveScopes();
   refreshCleanup();
-  for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === documentPage()));
   refreshPageEdit();
 }
 const sidebarTabs = [byId('sidebar-files-tab'), byId('sidebar-pages-tab')];
@@ -1773,8 +1858,10 @@ function renderOrganizer() {
     open.onclick = () => {
       if (pageEdit) {
         replacementTarget = item;
-        displayPage(pages.indexOf(item) + 1);
+        const scroll = preview.scrollTop;
+        displayPage(pages.indexOf(item) + 1, true);
         grid.children[index].querySelector('.organizer-view').focus({preventScroll:true});
+        preview.scrollTop = scroll;
         return;
       }
       leaveOrganizer();
@@ -1866,6 +1953,8 @@ function leaveOrganizer() {
 }
 byId('organize-pages').onclick = () => {
   if (organizing) return byId('organizer-back').click();
+  pickingOutput = false;
+  preview.scrollTop = 0;
   cancelPageEdit();
   organizerPanelWasFolded = workspace.classList.contains('right-folded');
   organizing = true;
@@ -1936,7 +2025,9 @@ for (const button of byId('organizer-actions').querySelectorAll('[data-batch]'))
 
 function renderThumbs() {
   byId('thumbs').replaceChildren();
-  for (const [index, item] of documentPages().entries()) {
+  const list = pickingOutput ? pages : documentPages();
+  for (const [index, item] of list.entries()) {
+    const numberInFile = pickingOutput ? pages.filter(candidate => candidate.file === item.file).indexOf(item) + 1 : index + 1;
     const button = document.createElement('button');
     const thumbnail = document.createElement('span');
     thumbnail.className = 'thumb-grid';
@@ -1954,7 +2045,7 @@ function renderThumbs() {
     row.className = 'thumb-row';
     const number = document.createElement('span');
     number.className = 'thumb-number';
-    number.textContent = index + 1;
+    number.textContent = numberInFile;
     const previewLabel = document.createElement('span');
     previewLabel.className = 'thumb-preview';
     button.ondragstart = event => event.preventDefault();
@@ -1962,16 +2053,34 @@ function renderThumbs() {
     const listLabel = document.createElement('span');
     listLabel.className = 'thumb-list-label';
     const order = document.createElement('span');
-    order.textContent = index + 1;
+    order.textContent = numberInFile;
     const filename = document.createElement('span');
     filename.textContent = item.source ?? files[item.file].name + '.pdf';
     const source = document.createElement('small');
     source.textContent = '元の ' + item.index + ' ページ目';
     listLabel.append(order, filename, source);
-    button.setAttribute('aria-label', 'ページ ' + (index + 1) + '、' + filename.textContent + '、' + source.textContent);
+    button.setAttribute('aria-label', 'ページ ' + numberInFile + '、' + filename.textContent + '、' + source.textContent);
     button.append(previewLabel, listLabel);
     button.onclick = () => displayPage(pages.indexOf(item) + 1);
     bindMenu(button, [['このページを差し替える', () => startPageAction('replace', pages.indexOf(item))], ['このページを削除', () => startPageAction('delete', pages.indexOf(item))]]);
+    button.setAttribute('aria-current', String(item === activePage()));
+    if (pickingOutput) {
+      row.classList.add('output-pick-row');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = outputSelection.has(item);
+      check.setAttribute('aria-label', files[item.file].name + '.pdf の ' + numberInFile + 'ページ目を出力');
+      check.onchange = () => {
+        if (check.checked) outputSelection.add(item);
+        else outputSelection.delete(item);
+        refreshOutput();
+      };
+      row.append(check);
+      const label = document.createElement('span');
+      label.textContent = files[item.file].name + '.pdf';
+      label.className = 'output-file-label';
+      button.append(label);
+    }
     row.append(button);
     byId('thumbs').append(row);
   }
@@ -2075,6 +2184,18 @@ function undoPageEdit() {
   byId('status').textContent = 'ページ編集を元に戻しました。';
 }
 displayPage(page);
+byId('continuous-toggle').onchange = () => displayPage(page);
+preview.addEventListener('scroll', () => {
+  const container = byId('continuous-pages');
+  if (container.hidden || continuousScrollFrame || !continuousItems.length) return;
+  const line = preview.getBoundingClientRect().top + 24;
+  let chosen = 0;
+  for (const [index, sheet] of [...container.children].entries()) {
+    if (sheet.getBoundingClientRect().top <= line) chosen = index;
+    else break;
+  }
+  if (continuousItems[chosen] !== activePage()) displayPage(pages.indexOf(continuousItems[chosen]) + 1, true);
+});
 const tabs = { 書き込み:'draw', 出力:'output' };
 function refreshToolSelection() {
   const expanded = !workspace.classList.contains('right-folded');
@@ -2114,13 +2235,19 @@ for (const [name, target] of Object.entries(tools)) {
   const button = document.createElement('button');
   button.textContent = name;
   button.setAttribute('aria-pressed', String(target === 'properties'));
-  button.onclick = () => {
-    for (const id of Object.values(tools)) byId(id).hidden = id !== target;
-    byId('area-mark').hidden = target !== 'area-tools';
-    if (target === 'area-tools') updateAreaMark();
-    for (const option of byId('writing-tools').children) option.setAttribute('aria-pressed', String(option === button));
-  };
+  button.dataset.writing = target;
+  button.onclick = () => selectWriting(target);
   byId('writing-tools').append(button);
+}
+byId('writing-kind').onchange = event => selectWriting(event.target.value);
+function selectWriting(target) {
+  byId('writing-kind').value = target;
+  for (const id of Object.values(tools)) byId(id).hidden = id !== target;
+  byId('area-mark').hidden = target !== 'area-tools';
+  if (target === 'area-tools') updateAreaMark();
+  for (const option of byId('writing-tools').children) {
+    option.setAttribute('aria-pressed', String(option.dataset.writing === target));
+  }
 }
 function updateAreaMark() {
   byId('highlight-opacity-value').value = byId('highlight-opacity').value + '%';
@@ -2148,8 +2275,68 @@ function refreshCleanup() {
     ? (selected.length ? '文書情報とXMPを削除 · ' : '') + '墨消し予定 ' + filePages + 'ページ'
     : '出力PDFから削除する項目を選んでください。';
 }
-byId('export-scope').onchange = event => {
-  byId('export-range-row').hidden = event.target.value !== 'range';
+function exportPages() {
+  const scope = byId('export-scope').value;
+  if (scope === 'selected') return [...outputSelection].filter(item => pages.includes(item));
+  if (scope === 'current') return activePage() ? [activePage()] : [];
+  const list = documentPages();
+  if (scope === 'all') return list;
+  const selected = new Set();
+  for (const token of byId('export-range').value.normalize('NFKC').split(',')) {
+    const match = token.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    const start = Number(match?.[1]);
+    const end = Number(match?.[2] ?? match?.[1]);
+    if (!match || start < 1 || end < start || end > list.length) return [];
+    for (let position = start; position <= end; position++) selected.add(list[position - 1]);
+  }
+  return [...selected];
+}
+function refreshOutput() {
+  const scope = byId('export-scope').value;
+  const selection = scope === 'selected';
+  const targets = exportPages();
+  const details = byId('output-targets');
+  const toggle = byId('pick-output');
+  toggle.hidden = !selection;
+  toggle.setAttribute('aria-pressed', String(pickingOutput));
+  toggle.textContent = pickingOutput ? '出力ページの選択を閉じる' : '出力するページを選ぶ';
+  toggle.disabled = !pages.length;
+  byId('export-range-row').hidden = scope !== 'range';
+  details.hidden = !selection || !targets.length;
+  details.replaceChildren(...(selection ? targets.map(item => {
+    const row = document.createElement('li');
+    const number = pages.filter(page => page.file === item.file).indexOf(item) + 1;
+    row.textContent = files[item.file].name + '.pdf の ' + number + 'ページ目';
+    return row;
+  }) : []));
+  byId('output-summary').textContent = targets.length ? targets.length + 'ページを出力します。'
+    : selection ? '出力するページをチェックしてください。' : scope === 'range' ? '有効なページ番号を入力してください。' : '出力するPDFを開いてください。';
+  for (const button of document.querySelectorAll('[data-export]')) button.disabled = !targets.length;
+}
+byId('pick-output').onclick = () => {
+  pickingOutput = !pickingOutput;
+  if (pickingOutput) {
+    workspace.classList.remove('left-closed');
+    selectSidebarTab(byId('sidebar-pages-tab'));
+    byId('show-pages').click();
+  }
+  renderThumbs();
+  refreshOutput();
+};
+byId('export-scope').onchange = () => {
+  if (byId('export-scope').value !== 'selected' && pickingOutput) {
+    pickingOutput = false;
+    renderThumbs();
+  }
+  refreshOutput();
+};
+byId('export-range').oninput = refreshOutput;
+for (const button of document.querySelectorAll('[data-export]')) button.onclick = () => {
+  const targets = exportPages();
+  if (!targets.length) return;
+  const action = button.dataset.export;
+  const extension = action === '画像を出力' ? '.' + byId('export-format').value.toLowerCase() : '.pdf';
+  openSavePreview(action, targets.length + 'ページ · サンプル出力', '出力サンプル' + extension);
 };
 byId('privacy-open').onclick = () => {
   chooseTab('公開前チェック');
