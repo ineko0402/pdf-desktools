@@ -98,6 +98,13 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
   .navigation{gap:2px}
   .navigation button{padding-inline:3px}
 }
+.search select{width:auto;max-width:100%}
+.recent-list{display:grid;gap:5px;margin-top:5px}
+.recent-list small{display:block;color:#465b72;overflow-wrap:anywhere}
+.recent-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.recent-entry button:first-child{text-align:left;overflow-wrap:anywhere}
+.recent-list p{margin:0;color:#465b72}
+#empty-preview .recent-list{margin:8px auto;max-width:min(320px,100%);text-align:left}
 </style>
 <header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
 <main id="workspace">
@@ -105,6 +112,10 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
     <div class="stack">
       <button id="open-sample">PDFを開く</button>
+      <details>
+        <summary>最近開いたPDF</summary>
+        <div id="recent-files" class="recent-list"></div>
+      </details>
       <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
     </div>
     <fieldset><legend>出力順</legend>
@@ -121,8 +132,15 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
   <div class="preview-pane">
   <section class="preview" tabindex="0" aria-label="プレビュー">
     <form class="search" id="search" hidden>
-      <input id="search-text" type="search" aria-label="文書内検索" value="原稿">
-      <span>1 / 3</span><button type="button" title="前の一致" disabled>↑</button><button type="button" title="次の一致" disabled>↓</button>
+      <input id="search-text" type="search" aria-label="検索する文字" placeholder="例：佐藤" autocomplete="off">
+      <select id="search-scope" aria-label="検索範囲">
+        <option value="file">表示中のPDF</option>
+        <option value="all">開いているPDFすべて</option>
+      </select>
+      <button>検索</button>
+      <span id="search-count" aria-live="polite"></span>
+      <button type="button" id="previous-match" aria-label="前の一致" disabled>↑</button>
+      <button type="button" id="next-match" aria-label="次の一致" disabled>↓</button>
       <button type="button" data-action="search" aria-label="検索バーを閉じる">×</button>
     </form>
     <div class="comparison" id="comparison" hidden aria-label="差し替え前後のプレビュー">
@@ -136,7 +154,7 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
       <tr><td>11/19</td><td>09:00</td><td id="card-time"></td></tr>
       <tr><td>11/20</td><td>09:00</td><td>18:00</td></tr></tbody></table>
     </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
-    <div id="empty-preview" hidden><button id="open-from-preview">PDFを開く</button></div>
+    <div id="empty-preview" hidden><button id="open-from-preview">PDFを開く</button><h2>最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
   </section>
   <form id="navigation" class="navigation" aria-label="ページ移動">
     <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ">|‹</button>
@@ -276,7 +294,10 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
     <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
     <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
     <button type="button" disabled>保存した閲覧位置を消去</button>
-    <div class="tools"><button>キャンセル</button><button>設定を保存</button></div>
+    <hr>
+    <label class="inline"><input id="record-recent" type="checkbox"> 最近開いたPDFを記録する</label>
+    <button type="button" id="clear-recent">履歴をすべて消去</button>
+    <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
   </form>
 </dialog>
 <dialog id="save-preview" aria-labelledby="save-preview-title">
@@ -312,6 +333,15 @@ if (matchMedia('(max-width:490px)').matches) workspace.classList.add('left-close
 const search = byId('search');
 const preview = document.querySelector('.preview');
 const paper = document.querySelector('.paper');
+const searchScope = byId('search-scope');
+const searchText = byId('search-text');
+let matches = [];
+let matchIndex = 0;
+function resetMatches() {
+  matches = [];
+  byId('search-count').textContent = '';
+  byId('previous-match').disabled = byId('next-match').disabled = true;
+}
 let zoom = 'page';
 const zoomSteps = [50, 75, 100, 125, 150, 200];
 const zoomSelects = [byId('panel-zoom'), byId('footer-zoom')];
@@ -361,7 +391,53 @@ for (const button of document.querySelectorAll('[data-page-view]')) {
     }
   };
 }
-const files = [{ name:'スタンプ検証' }, { name:'スタンプ検証2' }];
+const files = [
+  { name:'スタンプ検証', folder:'ドキュメント / 11月' },
+  { name:'スタンプ検証2', folder:'ドキュメント / 修正版' },
+];
+const recentKey = 'pdf-desktools-mock-recent';
+let history = { enabled:true, indices:[1, 0] };
+try {
+  const saved = JSON.parse(localStorage.getItem(recentKey));
+  if (saved) history = saved;
+} catch {}
+function saveRecent() {
+  try { localStorage.setItem(recentKey, JSON.stringify(history)); } catch {}
+  renderRecent();
+}
+function renderRecent() {
+  for (const list of [byId('recent-files'), byId('recent-empty')]) {
+    list.replaceChildren();
+    for (const index of history.indices) {
+      const file = files[index];
+      const row = document.createElement('div');
+      row.className = 'recent-entry';
+      const open = document.createElement('button');
+      open.textContent = file.name + '.pdf';
+      const folder = document.createElement('small');
+      folder.textContent = file.folder;
+      open.append(folder);
+      open.onclick = () => openSample(index);
+      const remove = document.createElement('button');
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', file.name + '.pdf を履歴から削除');
+      remove.title = '履歴から削除';
+      remove.onclick = () => {
+        history.indices = history.indices.filter(item => item !== index);
+        saveRecent();
+      };
+      row.append(open, remove);
+      list.append(row);
+    }
+    if (!history.indices.length) {
+      const empty = document.createElement('p');
+      empty.textContent = history.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
+      list.append(empty);
+    }
+  }
+  byId('clear-recent').disabled = !history.indices.length;
+}
+renderRecent();
 let pages = [
   { file:0, index:1, name:'山田 花子', time:'18:00' }, { file:0, index:2, name:'佐藤 太郎', time:'17:00' },
   { file:1, index:1, name:'山田 花子', time:'18:00' }, { file:1, index:2, name:'佐藤 太郎', time:'18:00' },
@@ -442,6 +518,7 @@ byId('rename-form').onsubmit = event => {
   const name = renameInput.value.trim();
   if (!name) return;
   files[renameFile].name = name;
+  renderRecent();
   renameDialog.close();
   renderThumbs();
   displayPage(page);
@@ -487,7 +564,23 @@ function renderFileTabs() {
     if (index === currentFile) tab.scrollIntoView({block:'nearest', inline:'nearest'});
   }
 }
-const showSettings = () => byId('settings-preview').showModal();
+const settings = byId('settings-preview');
+const recordRecent = byId('record-recent');
+const showSettings = () => {
+  settings.returnValue = '';
+  recordRecent.checked = history.enabled;
+  settings.showModal();
+};
+settings.addEventListener('close', () => {
+  if (settings.returnValue !== 'save') return;
+  history.enabled = recordRecent.checked;
+  if (!history.enabled) history.indices = [];
+  saveRecent();
+});
+byId('clear-recent').onclick = () => {
+  history.indices = [];
+  saveRecent();
+};
 byId('open-settings').onclick = byId('view-defaults-preview').onclick = showSettings;
 byId('outline-start').onclick = () => jumpFile(currentFile);
 for (const [id, outline] of [['show-pages', false], ['show-outline', true]]) {
@@ -499,16 +592,23 @@ for (const [id, outline] of [['show-pages', false], ['show-outline', true]]) {
     byId('show-outline').setAttribute('aria-pressed', String(outline));
   };
 }
+function openSample(index) {
+  if (!pages.some(item => item.file === index)) {
+    pages.push({ file:index, index:1, name:'山田 花子', time:'18:00' },
+      { file:index, index:2, name:'佐藤 太郎', time:index === 0 ? '17:00' : '18:00' });
+    undoEdit = undefined;
+    renderThumbs();
+  }
+  if (history.enabled) {
+    history.indices = [index, ...history.indices.filter(item => item !== index)];
+    saveRecent();
+  }
+  jumpFile(index);
+}
 byId('open-sample').onclick = () => {
   const missing = files.findIndex((_, index) => !pages.some(item => item.file === index));
-  if (missing < 0) {
-    byId('status').textContent = 'サンプルの2ファイルが開いています。';
-    return;
-  }
-  pages.push({ file:missing, index:1, name:'山田 花子', time:'18:00' }, { file:missing, index:2, name:'佐藤 太郎', time:'18:00' });
-  undoEdit = undefined;
-  renderThumbs();
-  jumpFile(missing);
+  if (missing >= 0) openSample(missing);
+  else byId('status').textContent = 'サンプルの2ファイルが開いています。';
 };
 byId('open-from-preview').onclick = () => byId('open-sample').click();
 const activePage = () => pages[page - 1];
@@ -531,6 +631,7 @@ function displayPage(number) {
     byId('search-open').setAttribute('aria-expanded', 'false');
   }
   if (fileIndex !== currentFile) {
+    if (searchScope.value === 'file') resetMatches();
     if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
     currentFile = fileIndex;
     for (const box of document.querySelectorAll('[data-cleanup]')) {
@@ -592,6 +693,7 @@ byId('save-merged-list').onclick = () =>
   openSavePreview('一覧を結合して保存', mergedSaveScope(), '結合.pdf');
 
 function renderThumbs() {
+  resetMatches();
   byId('thumbs').replaceChildren();
   for (const [index, item] of pages.entries()) {
     const button = document.createElement('button');
@@ -858,6 +960,9 @@ byId('save-clean-copy').onclick = () => {
 };
 function toggleSearch() {
   search.hidden = !search.hidden;
+  resetMatches();
+  if (!search.hidden) searchScope.value = 'file';
+  else searchText.value = '';
   byId('search-open').setAttribute('aria-expanded', String(!search.hidden));
   byId(search.hidden ? 'search-open' : 'search-text').focus();
 }
@@ -879,7 +984,29 @@ byId('navigation').onsubmit = event => { event.preventDefault(); displayPage(byI
 for (const button of document.querySelectorAll('[data-page]')) {
   button.onclick = () => displayPage({first:1,previous:page-1,next:page+1,last:pages.length}[button.dataset.page]);
 }
-search.onsubmit = event => event.preventDefault();
+function showMatch(index) {
+  matchIndex = (index + matches.length) % matches.length;
+  displayPage(pages.indexOf(matches[matchIndex]) + 1);
+  byId('search-count').textContent = (matchIndex + 1) + ' / ' + matches.length;
+}
+searchScope.onchange = searchText.oninput = resetMatches;
+search.onsubmit = event => {
+  event.preventDefault();
+  resetMatches();
+  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const query = normalize(searchText.value);
+  if (!query) return;
+  matches = pages.filter(item => (searchScope.value === 'all' || item.file === currentFile)
+    && normalize('タイムカード ' + item.name + ' ' + item.time).includes(query));
+  if (!matches.length) {
+    byId('search-count').textContent = '一致なし';
+    return;
+  }
+  byId('previous-match').disabled = byId('next-match').disabled = matches.length < 2;
+  showMatch(0);
+};
+byId('previous-match').onclick = () => showMatch(matchIndex - 1);
+byId('next-match').onclick = () => showMatch(matchIndex + 1);
 document.addEventListener('keydown', event => {
   const commandKey = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
