@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"
+     shape-rendering="crispEdges">
+  <title>PDF DeskTools — 机の上の紙</title>
+  <rect width="16" height="16" rx="2" fill="#17283a"/>
+  <path d="M5 2H9L11 4V9H5Z" fill="#fff"/>
+  <path d="M9 2V4H11Z" fill="#9bafc4"/>
+  <path d="M6 5H10V6H6ZM6 7H9V8H6Z" fill="#627a93"/>
+  <path d="M2 10H14V12H2ZM3 12H5V15H3ZM11 12H13V15H11Z" fill="#fff"/>
+</svg>

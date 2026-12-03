@@ -12,7 +12,10 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new DeskForm(args));
+        using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("PdfDeskTools.ApplicationIcon.ico")!;
+        using var icon = new Icon(iconStream);
+        using var form = new DeskForm(args) { Icon = icon };
+        Application.Run(form);
     }
 }
 
@@ -118,7 +121,7 @@ internal sealed class DeskForm : Form
                 return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
                     request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null);
             case "print":
-                using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
+                using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
                 return "印刷用ウィンドウを閉じました。FAXの送信状況はPC-FAX側で確認してください。";
             case "register":
