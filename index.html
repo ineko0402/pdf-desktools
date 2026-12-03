@@ -448,7 +448,7 @@ SVGs are embedded as symbols and inherit the control color.
   <form id="navigation" class="navigation" aria-label="ページ移動">
     <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
     <button type="button" data-page="previous" title="前のページ" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
-    <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
+    <input id="page" type="text" inputmode="numeric" autocomplete="off" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
     <button type="button" data-page="next" title="次のページ" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
     <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
   </form>
@@ -776,7 +776,7 @@ for (const button of document.querySelectorAll('[data-page-view]')) {
 }
 const files = [
   { name:'スタンプ検証', originalName:'スタンプ検証', folder:'ドキュメント / 11月', destination:'スタンプ検証.pdf', unsaved:true },
-  { name:'スタンプ検証2', originalName:'スタンプ検証2', folder:'ドキュメント / 修正版', destination:'スタンプ検証2.pdf' },
+  { name:'スタンプ検証2', originalName:'スタンプ検証2', folder:'ドキュメント / 修正版' },
 ];
 const originalSampleCount = files.length;
 const recentKey = 'pdf-desktools-mock-recent';
@@ -1088,7 +1088,6 @@ function displayPage(number) {
     }
   }
   byId('page').value = documentPage();
-  byId('page').max = documentPages().length;
   byId('page-total').textContent = '/ ' + documentPages().length;
   renderThumbs();
   renderFileTabs();
@@ -1146,8 +1145,8 @@ async function copyText(value) {
 }
 function updateSaveLocation() {
   const file = files[currentFile];
-  saveLocation.hidden = !file;
-  if (!file) return;
+  saveLocation.hidden = !file || (!file.destination && !file.unsaved);
+  if (saveLocation.hidden) return;
   const label = byId('save-location-label');
   const name = byId('save-location-tail');
   label.textContent = file.destination ? '保存先' : '保存先未指定';
@@ -1182,8 +1181,9 @@ function openSavePreview(title, scope, name, fileIndex) {
 function commitSampleSave(index, filename) {
   const file = files[index];
   const destination = /\.pdf$/i.test(filename) ? filename : filename + '.pdf';
-  if (file.destination && file.destination !== destination) {
-    const old = { ...file, unsaved:false };
+  const previous = file.destination ?? (file.originalName ? file.name + '.pdf' : undefined);
+  if (previous && previous !== destination) {
+    const old = { ...file, destination:previous, unsaved:false };
     const archive = files.length;
     files.push(old);
     diskPages.set(archive, (diskPages.get(index) ?? []).map(item => ({ ...item, file:archive })));
@@ -1214,12 +1214,13 @@ function saveAs(index) {
 async function saveCurrent(index) {
   const file = files[index];
   if (!canSave(index)) return false;
-  if (!file.destination) return saveAs(index);
+  const destination = file.destination ?? (file.originalName ? file.name + '.pdf' : undefined);
+  if (!destination) return saveAs(index);
   if (file.name === file.originalName) {
-    byId('replace-save-path').textContent = demoFolder(file) + '\\' + file.destination;
+    byId('replace-save-path').textContent = demoFolder(file) + '\\' + destination;
     if (await dialogChoice(byId('replace-save-preview')) !== 'save') return false;
   }
-  commitSampleSave(index, file.destination);
+  commitSampleSave(index, destination);
   return true;
 }
 saveDialog.querySelector('form').onsubmit = event => {
@@ -1667,7 +1668,16 @@ byId('reading').onclick = () => {
   byId('reading').querySelector('.wide-label').textContent = label;
   byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
 };
-byId('navigation').onsubmit = event => { event.preventDefault(); navigateDocument(byId('page').value); };
+byId('navigation').onsubmit = event => {
+  event.preventDefault();
+  const input = byId('page').value.trim().normalize('NFKC');
+  const number = Number(input);
+  if (!/^\d+$/.test(input) || number < 1 || number > documentPages().length) {
+    byId('status').textContent = '1〜' + documentPages().length + 'のページ番号を入力してください。';
+    return;
+  }
+  navigateDocument(number);
+};
 for (const button of document.querySelectorAll('[data-page]')) {
   button.onclick = () => navigateDocument({first:1,previous:documentPage()-1,next:documentPage()+1,last:documentPages().length}[button.dataset.page]);
 }
