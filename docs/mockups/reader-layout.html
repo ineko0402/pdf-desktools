@@ -4,19 +4,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PDF DeskTools — レイアウト確認</title>
 <style>
-*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}header strong{margin-right:auto}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
 main{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;min-height:0}main.left-closed{grid-template-columns:34px minmax(0,1fr) 245px}main.right-folded{grid-template-columns:205px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}
 aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
 footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
 header{min-width:0;flex-wrap:nowrap;background:#eaf0f6;padding-bottom:0;gap:6px}
-header strong{margin-right:0;white-space:nowrap}
+
 header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 .file-tabs{align-self:stretch;display:flex;align-items:end;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
 .file-tab{display:flex;align-items:center;flex:0 0 auto;max-width:100%;min-width:0;border:1px solid #c1ccda;border-bottom:0;border-radius:7px 7px 0 0;background:#e0e8f1}
 .file-tab:has([aria-current=true]){background:#fff;border-color:#849fbe}
 .file-tab button{background:none;border:0;border-radius:0;white-space:nowrap}
 .file-tab button[aria-current=true]{font-weight:600}
-.file-tab button:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.file-tab button:first-child{display:flex;min-width:0}
+.tab-name-start{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tab-name-end,.tab-unsaved{flex:none}
+.tab-unsaved{font-size:10px;color:#245b94;margin-inline:3px}
 .file-tab button:last-child{flex:none;padding-inline:6px}
 .file-tab button:hover{background:#d7e7f9}
 .preview-pane{grid-column:2;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dce5ef}
@@ -83,6 +86,13 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 .footer-end{margin-left:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;white-space:nowrap}
 .footer-end select{width:auto}
 .status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#save-location{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:5px;white-space:nowrap;text-align:left;padding:3px 6px}
+#save-location-name{overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.sample-path{overflow-wrap:anywhere}
+#about-dialog,#folder-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#about-dialog::backdrop,#folder-dialog::backdrop{background:#17283a55}
+#about-dialog :is(h2,p),#folder-dialog :is(h2,p){margin:0}
+@media(max-width:490px){#save-location{display:none}}
 @media(max-width:680px){
   #search-open .wide-label{display:none}
   #search-open .compact-label{display:inline}
@@ -92,7 +102,6 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
   main{position:relative}
   main aside.left-panel,main aside.right-panel{top:0;bottom:0}
   header{padding-inline:6px}
-  header strong{font-size:12px}
   #reading .wide-label{display:none}
   #reading .compact-label{display:inline}
   .navigation{gap:2px}
@@ -106,7 +115,7 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 .recent-list p{margin:0;color:#465b72}
 #empty-preview .recent-list{margin:8px auto;max-width:min(320px,100%);text-align:left}
 </style>
-<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
+<header><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
@@ -297,16 +306,37 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
     <hr>
     <label class="inline"><input id="record-recent" type="checkbox"> 最近開いたPDFを記録する</label>
     <button type="button" id="clear-recent">履歴をすべて消去</button>
+    <hr>
+    <button type="button" id="open-about">PDF DeskToolsについて</button>
     <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
+  </form>
+</dialog>
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <form class="stack" method="dialog">
+    <h2 id="about-title">PDF DeskTools</h2>
+    <p>バージョン <span id="about-version">画面モック（開発版）</span></p>
+    <button type="button" id="copy-version">バージョンをコピー</button>
+    <span id="copy-version-result" aria-live="polite"></span>
+    <a href="https://github.com/ineko0402/pdf-desktools" target="_blank" rel="noopener">GitHubでプロジェクトを開く</a>
+    <button>閉じる</button>
+  </form>
+</dialog>
+<dialog id="folder-dialog" aria-labelledby="folder-title">
+  <form class="stack" method="dialog">
+    <h2 id="folder-title">保存先フォルダー</h2>
+    <p class="sample-path" id="folder-path"></p>
+    <small>画面モックのサンプルパスです。</small>
+    <button>閉じる</button>
   </form>
 </dialog>
 <dialog id="save-preview" aria-labelledby="save-preview-title">
   <form class="stack" method="dialog">
     <h2 id="save-preview-title"></h2>
     <p id="save-preview-scope"></p>
-    <label>保存名<input id="save-preview-filename" type="text"></label>
+    <p class="sample-path" id="save-preview-folder"></p>
+    <label>保存名<input id="save-preview-filename" type="text" required></label>
     <small>確認用のサンプルです</small>
-    <button autofocus>閉じる</button>
+    <div class="tools"><button value="cancel" formnovalidate autofocus>キャンセル</button><button value="save">保存</button></div>
   </form>
 </dialog>
 <dialog id="rename-dialog" aria-labelledby="rename-heading">
@@ -318,6 +348,7 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 </dialog>
 <div id="context-actions" role="menu" aria-label="操作" hidden></div>
 <footer>
+  <button id="save-location" hidden><span id="save-location-label"></span><span id="save-location-name"><bdi id="save-location-tail" dir="ltr"></bdi></span></button>
   <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
   <div class="footer-end">
     <button data-zoom="width" aria-pressed="false">幅に合わせる</button>
@@ -392,8 +423,8 @@ for (const button of document.querySelectorAll('[data-page-view]')) {
   };
 }
 const files = [
-  { name:'スタンプ検証', folder:'ドキュメント / 11月' },
-  { name:'スタンプ検証2', folder:'ドキュメント / 修正版' },
+  { name:'スタンプ検証', folder:'ドキュメント / 11月', unsaved:true },
+  { name:'スタンプ検証2', folder:'ドキュメント / 修正版', destination:'スタンプ検証2_編集.pdf' },
 ];
 const recentKey = 'pdf-desktools-mock-recent';
 let history = { enabled:true, indices:[1, 0] };
@@ -554,18 +585,45 @@ function renderFileTabs() {
     const tab = document.createElement('div');
     tab.className = 'file-tab';
     const button = document.createElement('button');
-    button.textContent = file.name;
+    const suffixLength = file.name.length > 12 ? 5 : 0;
+    const start = document.createElement('span');
+    start.className = 'tab-name-start';
+    start.textContent = suffixLength ? file.name.slice(0, -suffixLength) : file.name;
+    const end = document.createElement('span');
+    end.className = 'tab-name-end';
+    end.textContent = (suffixLength ? file.name.slice(-suffixLength) : '') + '.pdf';
+    button.append(start, end);
     button.title = file.name + '.pdf';
     button.setAttribute('aria-current', String(index === currentFile));
     button.onclick = () => jumpFile(index);
     bindMenu(button, fileActions(index, true));
-    tab.append(button, closeButton(index));
+    tab.append(button);
+    if (file.unsaved) {
+      const marker = document.createElement('span');
+      marker.className = 'tab-unsaved';
+      marker.textContent = '●';
+      marker.title = '未保存の変更あり';
+      marker.setAttribute('aria-hidden', 'true');
+      button.setAttribute('aria-label', file.name + '.pdf、未保存の変更あり');
+      tab.append(marker);
+    }
+    tab.append(closeButton(index));
     tabs.append(tab);
     if (index === currentFile) tab.scrollIntoView({block:'nearest', inline:'nearest'});
   }
 }
 const settings = byId('settings-preview');
 const recordRecent = byId('record-recent');
+const about = byId('about-dialog');
+byId('open-about').onclick = () => {
+  byId('copy-version-result').textContent = '';
+  about.showModal();
+};
+byId('copy-version').onclick = async () => {
+  const version = byId('about-version').textContent;
+  byId('copy-version-result').textContent = await copyText('PDF DeskTools ' + version)
+    ? 'コピーしました。' : 'コピーできませんでした。';
+};
 const showSettings = () => {
   settings.returnValue = '';
   recordRecent.checked = history.enabled;
@@ -639,6 +697,7 @@ function displayPage(number) {
     }
   }
   renderFileTabs();
+  updateSaveLocation();
   renderOpenedFiles();
   if (empty) {
     byId('open-from-preview').focus();
@@ -681,14 +740,78 @@ function refreshSaveScopes() {
   byId('active-save-scope').textContent = activeSaveScope();
   byId('merged-save-scope').textContent = mergedSaveScope();
 }
-function openSavePreview(title, scope, name) {
+const saveDialog = byId('save-preview');
+const saveLocation = byId('save-location');
+let savingFile;
+const demoFolder = file => ['C:', 'Users', 'Sample', ...file.folder.split(' / ')].join('\\');
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function updateSaveLocation() {
+  const file = files[currentFile];
+  saveLocation.hidden = !file;
+  if (!file) return;
+  const label = byId('save-location-label');
+  const name = byId('save-location-tail');
+  label.textContent = file.destination ? '保存先' : '保存先未指定';
+  name.textContent = file.destination ? ['…', file.folder.split(' / ').at(-1), file.destination].join('\\') : '';
+  const folder = demoFolder(file);
+  const fullPath = file.destination ? folder + '\\' + file.destination : '';
+  saveLocation.title = fullPath || label.textContent;
+  saveLocation.setAttribute('aria-label', fullPath ? '保存先 ' + fullPath : label.textContent);
+  saveLocation.onclick = () => saveLocation.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true}));
+  if (fullPath) {
+    bindMenu(saveLocation, [
+      ['パスをコピー', async () => {
+        byId('status').textContent = await copyText(fullPath) ? 'パスをコピーしました。' : 'パスをコピーできませんでした。';
+      }],
+      ['保存先フォルダーを開く', () => {
+        byId('folder-path').textContent = folder;
+        byId('folder-dialog').showModal();
+      }],
+    ]);
+  } else {
+    bindMenu(saveLocation, [['別名保存', () => byId('save-active-file').click()]]);
+  }
+}
+function openSavePreview(title, scope, name, fileIndex) {
+  savingFile = fileIndex;
   byId('save-preview-title').textContent = title;
   byId('save-preview-scope').textContent = scope;
   byId('save-preview-filename').value = name;
-  byId('save-preview').showModal();
+  byId('save-preview-folder').textContent = fileIndex === undefined ? '' : demoFolder(files[fileIndex]);
+  saveDialog.returnValue = '';
+  saveDialog.showModal();
 }
+saveDialog.querySelector('form').onsubmit = event => {
+  if (event.submitter?.value !== 'save') return;
+  const name = byId('save-preview-filename').value.trim();
+  if (!name) {
+    event.preventDefault();
+    return;
+  }
+  if (savingFile !== undefined) {
+    const file = files[savingFile];
+    file.destination = /\.pdf$/i.test(name) ? name : name + '.pdf';
+    file.unsaved = false;
+    if (undoEdit?.unsaved) {
+      const oldPages = undoEdit.pages.filter(item => item.file === savingFile);
+      const newPages = pages.filter(item => item.file === savingFile);
+      undoEdit.unsaved[savingFile] = oldPages.length !== newPages.length
+        || oldPages.some((item, index) => item !== newPages[index]);
+    }
+    renderFileTabs();
+    updateSaveLocation();
+  }
+  byId('status').textContent = '保存しました（サンプル）。';
+};
 byId('save-active-file').onclick = () =>
-  openSavePreview('このファイルを別名保存', activeSaveScope(), files[currentFile].name + '_編集.pdf');
+  openSavePreview('このファイルを別名保存', activeSaveScope(), files[currentFile].name + '_編集.pdf', currentFile);
 byId('save-merged-list').onclick = () =>
   openSavePreview('一覧を結合して保存', mergedSaveScope(), '結合.pdf');
 
@@ -841,7 +964,9 @@ byId('return-to-replacement').onclick = () => {
 byId('apply-page-edit').onclick = () => {
   if (byId('apply-page-edit').disabled) return;
   const incoming = incomingPage();
-  undoEdit = { pages: pages.slice(), page };
+  undoEdit = { pages: pages.slice(), page, unsaved: files.map(file => file.unsaved) };
+  const editedFiles = pageEdit === 'delete' ? deletionTargets().map(item => item.file) : [currentFile];
+  for (const index of editedFiles) files[index].unsaved = true;
   let target = page - 1;
   if (pageEdit === 'add') {
     const position = byId('insert-position').value;
@@ -868,6 +993,7 @@ byId('undo-page-edit').onclick = () => {
   cancelPageEdit();
   pages = undoEdit.pages;
   const target = undoEdit.page;
+  undoEdit.unsaved?.forEach((unsaved, index) => { files[index].unsaved = unsaved; });
   undoEdit = undefined;
   renderThumbs();
   displayPage(target);
@@ -1014,7 +1140,9 @@ document.addEventListener('keydown', event => {
   if (commandKey && key === 's') {
     event.preventDefault();
     if (event.shiftKey) byId('save-active-file').click();
-    else openSavePreview('このファイルを上書き保存', activeSaveScope(), files[currentFile].name + '.pdf');
+    else if (files[currentFile].destination) {
+      openSavePreview('このファイルを上書き保存', activeSaveScope(), files[currentFile].destination, currentFile);
+    } else byId('save-active-file').click();
   } else if (commandKey && ['+', '=', '-'].includes(key)) {
     event.preventDefault();
     stepZoom(key !== '-');
