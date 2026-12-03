@@ -37,6 +37,7 @@ internal sealed class DeskForm : Form
     private readonly Queue<string> startupFiles;
     private readonly Dictionary<string, string> sources = new();
     private string? imageFolder;
+    private readonly HashSet<string> savedFolders = new(StringComparer.OrdinalIgnoreCase);
     private static string PresetPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfDeskTools", "presets.json");
 
@@ -128,7 +129,8 @@ internal sealed class DeskForm : Form
         {
             case "save":
                 return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
-                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null);
+                    request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null,
+                    request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean());
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()))
                     preview.ShowDialog(this);
@@ -144,6 +146,22 @@ internal sealed class DeskForm : Form
             case "startup-options":
                 return new { view = startup.View, zoom = startup.Zoom, page = startup.Page,
                     noHistory = startup.NoHistory, noRestore = startup.NoRestore };
+            case "build-version":
+                return ((System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(
+                    typeof(Program).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion;
+            case "copy-text":
+                Clipboard.SetText(request.GetProperty("text").GetString()!);
+                return null;
+            case "saved-folder":
+                var folder = Path.GetDirectoryName(request.GetProperty("path").GetString()!);
+                if (folder is null || !savedFolders.Contains(folder) || !Directory.Exists(folder))
+                    throw new IOException("保存先フォルダーが見つかりません。");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+                return null;
+            case "project-link":
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "https://github.com/ineko0402/pdf-desktools") { UseShellExecute = true });
+                return null;
             case "trial-builds":
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
                     "https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml") { UseShellExecute = true });
@@ -305,7 +323,7 @@ internal sealed class DeskForm : Form
     private void Respond(string requestId, object? result, string? error) =>
         editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
 
-    private string? Save(byte[] data, string originalName, string? suggestedFilename)
+    private object? Save(byte[] data, string originalName, string? suggestedFilename, bool returnPath)
     {
         using var dialog = new SaveFileDialog
         {
@@ -319,7 +337,10 @@ internal sealed class DeskForm : Form
             try
             {
                 WriteNewFile(dialog.FileName, data);
-                return $"保存しました。{dialog.FileName}";
+                var message = $"保存しました。{dialog.FileName}";
+                if (!returnPath) return message;
+                savedFolders.Add(Path.GetDirectoryName(dialog.FileName)!);
+                return new { message, path = dialog.FileName };
             }
             catch (IOException error) when (NameCollision(error, dialog.FileName))
             {
