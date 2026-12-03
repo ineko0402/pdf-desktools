@@ -19,6 +19,18 @@
   <button id="view-mode" aria-pressed="false">閲覧モード</button>
   <button id="settings-open" type="button">設定</button>
 </header>
+<dialog id="close-document-dialog" aria-labelledby="close-document-title">
+  <form method="dialog">
+    <h2 id="close-document-title">PDFを閉じる</h2>
+    <p id="close-document-name"></p>
+    <p id="close-document-note"></p>
+    <div class="row">
+      <button id="save-before-close" value="save">別名保存</button>
+      <button value="discard">破棄して閉じる</button>
+      <button value="cancel" autofocus>キャンセル</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="privacy-dialog" aria-labelledby="privacy-title">
   <form method="dialog">
     <h2 id="privacy-title">公開前チェック</h2>
@@ -78,7 +90,7 @@
   <section id="preview" aria-label="PDFプレビュー">
     <p id="empty">PDF・PNG・JPEGをここにドロップ</p>
     <div id="search-bar" hidden>
-      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><button id="find" type="submit">検索</button></form>
+      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><select id="search-scope" aria-label="検索範囲"><option value="document">表示中のPDF</option><option value="all">開いているPDFすべて</option></select><button id="find" type="submit">検索</button></form>
       <button id="previous-match">前の一致</button><button id="next-match">次の一致</button>
       <span id="match-count" aria-live="polite"></span><button id="close-search" aria-label="検索を閉じる">×</button>
     </div>
