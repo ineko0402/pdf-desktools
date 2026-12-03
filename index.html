@@ -89,9 +89,9 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 #save-location{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:5px;white-space:nowrap;text-align:left;padding:3px 6px}
 #save-location-name{overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 .sample-path{overflow-wrap:anywhere}
-#about-dialog,#folder-dialog,#recent-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
-#about-dialog::backdrop,#folder-dialog::backdrop,#recent-dialog::backdrop{background:#17283a55}
-#about-dialog :is(h2,p),#folder-dialog :is(h2,p),#recent-dialog h2{margin:0}
+#folder-dialog,#recent-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#folder-dialog::backdrop,#recent-dialog::backdrop{background:#17283a55}
+#folder-dialog :is(h2,p),#recent-dialog h2{margin:0}
 @media(max-width:490px){#save-location{display:none}}
 @media(max-width:680px){
   #search-open .wide-label{display:none}
@@ -840,18 +840,30 @@ SVGs are embedded as symbols and inherit the control color.
   <form class="stack" method="dialog">
     <h2 id="settings-heading">閲覧の設定</h2>
     <label>配色<select id="theme-choice"><option value="system">システムに合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
-    <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
-    <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
-    <button type="button" disabled>保存した閲覧位置を消去</button>
-    <hr>
+    <label class="inline"><input id="restore-position" type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
+    <label>既定の拡大率<select id="default-zoom"></select></label>
+    <label class="inline"><input id="default-continuous" type="checkbox"> 起動時に連続表示を使う</label>
+    <label class="inline"><input id="external-open-view" type="checkbox"> 外部からPDFを開くときは閲覧モードで起動する</label>
+    <button id="clear-positions" type="button">保存した閲覧位置を消去</button>
+    <button id="register-open-with" type="button" aria-describedby="windows-settings-note" disabled>PDFの「プログラムから開く」に登録</button>
+    <small id="windows-settings-note">Windows版で登録できます。</small>
     <label class="inline"><input id="record-recent" type="checkbox"> 最近開いたPDFを記録する</label>
-    <button type="button" id="clear-recent">履歴をすべて消去</button>
-    <hr>
-    <label class="inline"><input id="enable-recovery" type="checkbox" checked> 異常終了に備えて編集状態を記録する</label>
-    <button type="button" id="show-recovery">復元画面を試す</button>
-    <button type="button" id="try-exit">終了確認を試す</button>
-    <p id="settings-recovery-note" role="status"></p>
-    <button type="button" id="open-about">PDF DeskToolsについて</button>
+    <button type="button" id="clear-recent">最近開いたPDFの履歴をすべて消去</button>
+    <fieldset class="stack"><legend>PDF DeskToolsについて</legend>
+      <p>バージョン <span id="about-version">画面モック（開発版）</span></p>
+      <button type="button" id="copy-version">バージョンをコピー</button>
+      <span id="copy-version-result" aria-live="polite"></span>
+      <a href="https://github.com/ineko0402/pdf-desktools" target="_blank" rel="noopener">GitHubでプロジェクトを開く</a>
+      <a href="https://github.com/ineko0402/pdf-desktools/blob/codex/review-editor-interactions/README.md" target="_blank" rel="noopener">起動オプション</a>
+      <a href="https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml" target="_blank" rel="noopener">試用版のダウンロード</a>
+    </fieldset>
+    <p id="settings-position-note" role="status"></p>
+    <details><summary>モック専用の操作サンプル</summary><div class="stack">
+      <label class="inline"><input id="enable-recovery" type="checkbox" checked> 異常終了に備えて編集状態を記録する</label>
+      <button type="button" id="show-recovery">復元画面を試す</button>
+      <button type="button" id="try-exit">終了確認を試す</button>
+      <p id="settings-recovery-note" role="status"></p>
+    </div></details>
     <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
   </form>
 </dialog>
@@ -860,16 +872,6 @@ SVGs are embedded as symbols and inherit the control color.
     <h2 id="recent-title">最近開いたPDF</h2>
     <div id="recent-files" class="recent-list"></div>
     <button autofocus>閉じる</button>
-  </form>
-</dialog>
-<dialog id="about-dialog" aria-labelledby="about-title">
-  <form class="stack" method="dialog">
-    <h2 id="about-title">PDF DeskTools</h2>
-    <p>バージョン <span id="about-version">画面モック（開発版）</span></p>
-    <button type="button" id="copy-version">バージョンをコピー</button>
-    <span id="copy-version-result" aria-live="polite"></span>
-    <a href="https://github.com/ineko0402/pdf-desktools" target="_blank" rel="noopener">GitHubでプロジェクトを開く</a>
-    <button>閉じる</button>
   </form>
 </dialog>
 <dialog id="folder-dialog" aria-labelledby="folder-title">
@@ -989,7 +991,17 @@ function resetMatches() {
   byId('search-count').textContent = '';
   byId('previous-match').disabled = byId('next-match').disabled = true;
 }
-let zoom = 'page';
+const mockViewKey = 'pdf-desktools-mock-view-settings';
+const mockPositionsKey = 'pdf-desktools-mock-view-positions';
+function readMockSetting(key) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? {}; } catch { return {}; }
+}
+function writeMockSetting(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+let viewSettings = readMockSetting(mockViewKey);
+let mockPositions = readMockSetting(mockPositionsKey);
+let zoom = viewSettings.zoom ?? '100';
 const zoomSteps = [50, 75, 100, 125, 150, 200];
 const zoomSelects = [byId('footer-zoom')];
 for (const select of zoomSelects) {
@@ -1017,10 +1029,11 @@ function resizePaper() {
   for (const sheet of container.children) sheet.style.width = pixels;
   if (changed && !container.hidden) scrollToContinuousPage();
 }
-function setZoom(value) {
+function setZoom(value, remember = true) {
   zoom = String(value);
   for (const select of zoomSelects) select.value = zoom;
   resizePaper();
+  if (remember) rememberMockPosition();
 }
 function stepZoom(increase) {
   const current = zoom === 'width' || zoom === 'page' ? fitWidths()[zoom] / 5.5 : Number(zoom);
@@ -1033,7 +1046,10 @@ byId('zoom-out').onclick = () => stepZoom(false);
 byId('zoom-in').onclick = () => stepZoom(true);
 const paperObserver = new ResizeObserver(resizePaper);
 for (const element of [preview, search]) paperObserver.observe(element);
-setZoom(zoom);
+setZoom(zoom, false);
+for (const option of byId('footer-zoom').options) {
+  if (option.value !== '50') byId('default-zoom').add(new Option(option.text, option.value));
+}
 for (const button of document.querySelectorAll('[data-page-view]')) {
   button.onclick = () => {
     byId('thumbs').classList.toggle('list-view', button.dataset.pageView === 'list');
@@ -1133,7 +1149,11 @@ const cleanupByFile = new Map();
 const plannedRedactions = new Set();
 function jumpFile(index) {
   const first = pages.findIndex(item => item.file === index);
-  if (first >= 0) displayPage(first + 1);
+  if (first < 0) return;
+  const saved = viewSettings.restore && mockPositions[files[index].originalName ?? files[index].name];
+  const list = pages.filter(item => item.file === index);
+  if (saved) setZoom(saved.zoom, false);
+  displayPage(pages.indexOf(list[saved?.page - 1] ?? list[0]) + 1);
 }
 const menu = byId('context-actions');
 let menuTarget;
@@ -1282,11 +1302,6 @@ function renderFileTabs() {
 }
 const settings = byId('settings-preview');
 const recordRecent = byId('record-recent');
-const about = byId('about-dialog');
-byId('open-about').onclick = () => {
-  byId('copy-version-result').textContent = '';
-  about.showModal();
-};
 byId('copy-version').onclick = async () => {
   const version = byId('about-version').textContent;
   byId('copy-version-result').textContent = await copyText('PDF DeskTools ' + version)
@@ -1298,6 +1313,11 @@ const showSettings = () => {
   recordRecent.checked = history.enabled;
   byId('enable-recovery').checked = recoveryEnabled;
   byId('theme-choice').value = theme;
+  byId('restore-position').checked = viewSettings.restore === true;
+  byId('default-zoom').value = viewSettings.zoom ?? '100';
+  byId('default-continuous').checked = viewSettings.continuous === true;
+  byId('external-open-view').checked = viewSettings.externalOpenView === true;
+  byId('settings-position-note').textContent = '';
   settings.showModal();
 };
 settings.addEventListener('close', () => {
@@ -1305,11 +1325,33 @@ settings.addEventListener('close', () => {
   theme = byId('theme-choice').value;
   try { localStorage.setItem('pdf-desktools-mock-theme', theme); } catch {}
   applyTheme();
+  viewSettings = {
+    restore: byId('restore-position').checked,
+    zoom: byId('default-zoom').value,
+    continuous: byId('default-continuous').checked,
+    externalOpenView: byId('external-open-view').checked,
+  };
+  writeMockSetting(mockViewKey, viewSettings);
+  if (viewSettings.restore) rememberMockPosition();
+  else clearMockPositions();
   history.enabled = recordRecent.checked;
   recoveryEnabled = byId('enable-recovery').checked;
   if (!history.enabled) history.indices = [];
   saveRecent();
 });
+function clearMockPositions() {
+  mockPositions = {};
+  writeMockSetting(mockPositionsKey, mockPositions);
+}
+function rememberMockPosition() {
+  if (!viewSettings.restore || !activePage() || organizing) return;
+  mockPositions[files[currentFile].originalName ?? files[currentFile].name] = { page:documentPage(), zoom };
+  writeMockSetting(mockPositionsKey, mockPositions);
+}
+byId('clear-positions').onclick = () => {
+  clearMockPositions();
+  byId('settings-position-note').textContent = '保存した閲覧位置を消去しました。';
+};
 byId('clear-recent').onclick = () => {
   history.indices = [];
   saveRecent();
@@ -1451,6 +1493,7 @@ function displayPage(number, preserveScroll = false) {
   refreshSaveScopes();
   refreshCleanup();
   refreshPageEdit();
+  rememberMockPosition();
 }
 const sidebarTabs = [byId('sidebar-files-tab'), byId('sidebar-pages-tab')];
 function selectSidebarTab(selected) {
@@ -2183,7 +2226,10 @@ function undoPageEdit() {
   displayPage(target);
   byId('status').textContent = 'ページ編集を元に戻しました。';
 }
-displayPage(page);
+byId('continuous-toggle').checked = viewSettings.continuous === true;
+const initialPosition = viewSettings.restore && mockPositions[files[0].originalName ?? files[0].name];
+if (initialPosition) jumpFile(0);
+else displayPage(page);
 byId('continuous-toggle').onchange = () => displayPage(page);
 preview.addEventListener('scroll', () => {
   const container = byId('continuous-pages');
@@ -2396,6 +2442,9 @@ byId('reading').onclick = () => {
   byId('reading').querySelector('.wide-label').textContent = label;
   byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
 };
+if (viewSettings.externalOpenView && new URLSearchParams(location.search).get('open') === 'external') {
+  byId('reading').click();
+}
 byId('page-slider').oninput = event => navigateDocument(event.target.value);
 byId('navigation').onsubmit = event => {
   event.preventDefault();
