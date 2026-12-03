@@ -12,6 +12,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args is ["--update"]) return PortableUpdate.Show();
         StartupOptions startup;
         try { startup = StartupOptions.Parse(args); }
         catch (ArgumentException error)
@@ -143,6 +144,10 @@ internal sealed class DeskForm : Form
             case "startup-options":
                 return new { view = startup.View, zoom = startup.Zoom, page = startup.Page,
                     noHistory = startup.NoHistory, noRestore = startup.NoRestore };
+            case "trial-builds":
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "https://github.com/ineko0402/pdf-desktools/actions/workflows/windows.yml") { UseShellExecute = true });
+                return null;
             case "startup-help":
                 StartupOptions.ShowHelp(this);
                 return null;

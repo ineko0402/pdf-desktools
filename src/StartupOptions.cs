@@ -84,6 +84,7 @@ internal sealed record StartupOptions(bool View, string? Zoom, int? Page, bool N
             --no-history 起動時に指定したPDFを最近開いたPDFに記録・更新しない。
             --no-restore 起動時に指定したPDFの閲覧位置と拡大率の読み込み・保存を省略する。
             --help       この画面を開く。
+            --update     新しい試用版で、既存のアプリフォルダーを更新する（単独で指定）。
             --           以降の引数をすべてファイル名として扱う。
 
             ページ・拡大率の指定は保存済みの表示より優先します。
