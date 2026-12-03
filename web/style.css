@@ -79,7 +79,8 @@ main.tools-hidden { --tools-width: 0px; }
 #preview { grid-column: 3; }
 #tools { grid-column: 4; min-width: 0; overflow-x: hidden; }
 #files-panel[hidden], #tools[hidden] { display: none; }
-.file-button input { width: 100%; min-width: 0; }
+#open-files { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.open-folder-icon { width: 1.15em; height: 1.15em; flex: none; fill: currentColor; }
 #collapse { width: 100%; }
 .preset-fields { display: grid; gap: 8px; padding-top: 8px; }
 details summary { cursor: pointer; }

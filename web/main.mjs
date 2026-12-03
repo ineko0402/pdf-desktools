@@ -93,7 +93,7 @@ function refreshControls() {
     'rotateFile', 'rotation', 'mergeSave', 'startInsert', 'startReplace', 'startDelete', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current();
   }
-  ui.open.disabled = busy;
+  ui.openFiles.disabled = ui.open.disabled = busy;
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   ui.pageNumber.disabled = busy || !current();
@@ -128,7 +128,7 @@ function refreshControls() {
   ui.privacyOpen.disabled = busy || !current() || redactionMode;
   if (redactionMode) {
     ui.pages.inert = ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = true;
-    ui.open.disabled = ui.openSearch.disabled = true;
+    ui.openFiles.disabled = ui.open.disabled = ui.openSearch.disabled = true;
   } else {
     ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = false;
   }
@@ -715,6 +715,7 @@ function reorder(from, to, after) {
   });
 }
 
+ui.openFiles.onclick = () => ui.open.click();
 ui.open.onchange = () => {
   const files = [...ui.open.files];
   ui.open.value = '';

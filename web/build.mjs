@@ -21,5 +21,6 @@ await Promise.all([
     cp(`${pdfjs}/LICENSE`, 'dist/licenses/PDF.js.txt'),
     cp('node_modules/pdf-lib/LICENSE.md', 'dist/licenses/pdf-lib.txt'),
     cp('web/licenses/fontkit.txt', 'dist/licenses/fontkit.txt'),
+    cp('web/licenses/material-symbols.txt', 'dist/licenses/MaterialSymbols.txt'),
   ])),
 ]);
