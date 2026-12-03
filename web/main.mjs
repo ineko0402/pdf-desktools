@@ -13,6 +13,66 @@ import { clearPositions, getPosition, loadSettings, pdfKey, savePosition, saveSe
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')]
   .map(element => [element.id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), element]));
+const svgNamespace = 'http://www.w3.org/2000/svg';
+function icon(name) {
+  const svg = document.createElementNS(svgNamespace, 'svg');
+  svg.classList.add('ui-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = document.createElementNS(svgNamespace, 'use');
+  shape.setAttribute('href', `#icon-${name}`);
+  svg.append(shape);
+  return svg;
+}
+
+let contextTarget;
+function dismissContext(refocus = false) {
+  contextTarget?.classList.remove('context-target');
+  if (refocus) contextTarget?.focus();
+  contextTarget = undefined;
+  ui.contextActions.hidden = true;
+}
+
+function bindContext(target, actions) {
+  target.oncontextmenu = event => {
+    if (busy || redactionMode || target.disabled) return;
+    event.preventDefault();
+    dismissContext();
+    contextTarget = target;
+    target.classList.add('context-target');
+    ui.contextActions.replaceChildren();
+    for (const [label, action] of actions()) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.setAttribute('role', 'menuitem');
+      button.onclick = () => { dismissContext(true); action(); };
+      ui.contextActions.append(button);
+    }
+    if (!ui.contextActions.children.length) return dismissContext();
+    ui.contextActions.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const x = event.clientX || rect.left;
+    const y = event.clientY || rect.bottom;
+    ui.contextActions.style.left = Math.max(4, Math.min(x, innerWidth - ui.contextActions.offsetWidth - 4)) + 'px';
+    ui.contextActions.style.top = Math.max(4, Math.min(y, innerHeight - ui.contextActions.offsetHeight - 4)) + 'px';
+    ui.contextActions.firstElementChild.focus();
+  };
+}
+document.addEventListener('pointerdown', event => {
+  if (!ui.contextActions.contains(event.target)) dismissContext();
+});
+window.addEventListener('resize', () => dismissContext());
+ui.contextActions.onkeydown = event => {
+  const choices = [...ui.contextActions.children];
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    const index = choices.indexOf(document.activeElement);
+    choices[(index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
+    event.preventDefault();
+    dismissContext(true);
+  }
+};
+
 const labels = { check: 'チェックマーク', fax: 'FAX番号', note: '定型文', line: '線', arrow: '矢印', rectangle: '四角', highlight: 'ハイライト' };
 const examples = { check: '', fax: 'FAX 000-0000-0000', note: '営業所の皆さまへ\n月次資料をご確認ください。\n確認後、ご返信をお願いします。' };
 let viewport;
@@ -38,6 +98,14 @@ const host = window.chrome?.webview;
 const requests = new Map();
 let draggedPage;
 let viewSettings = loadSettings();
+const savedLocations = new Map();
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  document.documentElement.dataset.theme = viewSettings.theme === 'system'
+    ? (systemTheme.matches ? 'dark' : 'light') : viewSettings.theme;
+}
+systemTheme.addEventListener('change', applyTheme);
+applyTheme();
 const undoStack = [];
 const redoStack = [];
 let savedOrder = [];
@@ -62,6 +130,7 @@ const redactions = new Map();
 let redactionMode = false;
 let redactionDrag;
 let savingPublicCopy = false;
+let privacyOwner;
 const owner = page => page?.documentId ?? page?.sourceId;
 const current = () => edits[pageIndex];
 const status = message => { ui.status.textContent = message; };
@@ -93,7 +162,13 @@ function refreshControls() {
     'rotateFile', 'rotation', 'mergeSave', 'startInsert', 'startReplace', 'startDelete', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current();
   }
-  ui.openFiles.disabled = ui.open.disabled = busy;
+  ui.openFiles.disabled = ui.railOpen.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
+  ui.fitWidth.disabled = ui.fitPage.disabled = busy || !current() || redactionMode;
+  ui.fitWidth.setAttribute('aria-pressed', String(ui.zoom.value === 'fit'));
+  ui.fitPage.setAttribute('aria-pressed', String(ui.zoom.value === 'whole'));
+  ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
+  ui.pageForm.hidden = !current();
+  ui.privacyBack.disabled = busy || redactionMode;
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   ui.pageNumber.disabled = busy || !current();
@@ -104,7 +179,6 @@ function refreshControls() {
   }
   ui.openSearch.disabled = !current();
   ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
-  ui.pageNumber.max = edits.length;
   ui.pageTotal.textContent = edits.length ? `/ ${edits.length}` : '';
   const checked = edits.filter(page => exportSelection.has(page.id)).length;
   if (pageEdit) for (const name of ['rotate', 'up', 'down', 'duplicate', 'moveTarget']) ui[name].disabled = true;
@@ -354,6 +428,7 @@ function publishDirty() {
     const name = sources.get(id).name;
     button.setAttribute('aria-label', unsaved ? `${name}、未保存の変更あり` : name);
   }
+  refreshSaveLocation();
   if (dirty === announcedDirty) return;
   announcedDirty = dirty;
   host?.postMessage({ action: 'dirty-state', dirty });
@@ -543,6 +618,10 @@ function refreshFiles() {
       const button = document.createElement('button');
       button.textContent = text;
       button.title = source.name;
+      bindContext(button, () => [
+        ...(source.renameable ? [['名前を変更', () => showRename(id)]] : []),
+        ['このPDFを閉じる', () => operation(() => closeDocument(id))],
+      ]);
       button.setAttribute('aria-current', String(id === owner(current())));
       button.onclick = () => operation(() => choosePage(edits.find(page => owner(page) === id).id));
       return button;
@@ -559,11 +638,31 @@ function refreshFiles() {
     const row = document.createElement('div');
     row.className = 'file-row';
     const close = document.createElement('button');
-    close.textContent = '×';
+    close.append(icon('close'));
     close.setAttribute('aria-label', `${source.name} を一覧から外す`);
     close.title = close.getAttribute('aria-label');
     close.onclick = () => operation(() => closeDocument(id));
-    tab.append(makeButton(source.name), marker, close.cloneNode(true));
+    const tabName = makeButton(source.name);
+    const split = source.name.length > 14 ? Math.max(1, source.name.lastIndexOf('.') - 4)
+      : Math.max(1, source.name.lastIndexOf('.'));
+    const first = document.createElement('span');
+    first.className = 'tab-name-start';
+    first.textContent = source.name.slice(0, split);
+    const end = document.createElement('span');
+    end.className = 'tab-name-end';
+    end.textContent = source.name.slice(split);
+    tabName.replaceChildren(first, end);
+    bindContext(tabName, () => {
+      const others = [...new Set(edits.map(owner))].filter(other => other !== id);
+      return [
+        ...(source.renameable ? [['名前を変更', () => showRename(id)]] : []),
+        ['このPDFを閉じる', () => operation(() => closeDocument(id))],
+        ...(others.length ? [['ほかのPDFを閉じる', () => operation(async () => {
+          for (const other of others) if (!await closeDocument(other)) break;
+        })]] : []),
+      ];
+    });
+    tab.append(tabName, marker, close.cloneNode(true));
     tab.lastElementChild.onclick = close.onclick;
     tabs.append(tab);
     row.append(makeButton(`${source.name} · ${count}ページ`), close);
@@ -574,8 +673,7 @@ function refreshFiles() {
   ui.activeSaveScope.textContent = current()
     ? `${sources.get(owner(current())).name} · ${counts.get(owner(current()))}ページ` : '';
   ui.mergeScope.textContent = current() ? `${counts.size}ファイル · 一覧順で${edits.length}ページ` : '';
-  fieldError('filename');
-  ui.filename.value = (sources.get(owner(current()))?.name ?? '').replace(/\.[^.]+$/, '');
+  refreshSaveLocation();
   refreshControls();
 }
 
@@ -583,7 +681,10 @@ async function choosePage(id) {
   const index = edits.findIndex(page => page.id === id);
   if (ui.reading.checked) {
     document.getElementById(`reading-${id}`)?.scrollIntoView({ block: 'start' });
-  } else await render(edits[index]);
+  } else {
+    await render(edits[index]);
+    ui.preview.scrollTo(0, 0);
+  }
   pageIndex = index;
   comparisonIsNew = false;
   refreshFiles();
@@ -602,7 +703,7 @@ async function drawThumbnail(edit, target) {
   const page = await sourcePage(edit);
   const rotation = normalizeAngle(page.rotate + edit.rotation);
   const natural = page.getViewport({ scale: 1, rotation });
-  const view = page.getViewport({ scale: 84 / Math.max(natural.width, natural.height), rotation });
+  const view = page.getViewport({ scale: 168 / Math.max(natural.width, natural.height), rotation });
   let canvas = target.querySelector('canvas');
   if (target.dataset.rotation !== `${edit.sourceId}/${edit.sourceIndex}/${rotation}`) {
     canvas = document.createElement('canvas');
@@ -613,9 +714,9 @@ async function drawThumbnail(edit, target) {
   const layer = await stampLayer(edit.stamps, view, previewFont);
   if (thumbnailEdits.get(target) !== edit || !target.isConnected) return;
   target.dataset.rotation = `${edit.sourceId}/${edit.sourceIndex}/${rotation}`;
-  target.style.width = `${view.width}px`;
-  target.style.height = `${view.height}px`;
-  target.replaceChildren(canvas, layer);
+  target.style.width = `min(100%, ${view.width}px)`;
+  target.style.aspectRatio = `${view.width} / ${view.height}`;
+  target.replaceChildren(canvas, layer, target.querySelector('.thumbnail-number'));
 }
 
 const thumbnailEdits = new WeakMap();
@@ -642,16 +743,33 @@ function createThumbnailRow(page) {
   button.className = 'page-button';
   button.dataset.id = page.id;
   const title = document.createElement('span');
+  title.className = 'thumbnail-title';
+  const number = document.createElement('span');
+  number.className = 'thumbnail-number';
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 84;
   const thumbnail = document.createElement('div');
   thumbnail.className = 'thumbnail';
-  thumbnail.append(canvas);
+  thumbnail.append(canvas, number);
   const badge = document.createElement('small');
   badge.textContent = '⇄ 差し替え予定';
   badge.hidden = true;
   button.append(thumbnail, title, badge);
   button.onclick = () => operation(() => choosePage(page.id));
+  bindContext(button, () => {
+    const start = mode => operation(async () => {
+      await resetPageEdit();
+      await choosePage(page.id);
+      if (panelStateBeforeReading) toggleViewMode();
+      setPanels(!ui.filesPanel.hidden, true);
+      selectTab('page');
+      await activatePageEdit(mode);
+    });
+    return [
+      ['このページを差し替える', () => start('replace')],
+      ['このページを削除', () => start('delete')],
+    ];
+  });
   button.draggable = true;
   button.ondragstart = event => {
     draggedPage = page.id;
@@ -668,7 +786,7 @@ function createThumbnailRow(page) {
     reorder(draggedPage, page.id, after);
   };
   row.append(included, button);
-  return { row, button, included, title, thumbnail, badge };
+  return { row, button, included, title, thumbnail, number, badge };
 }
 
 function refreshPages() {
@@ -683,7 +801,9 @@ function refreshPages() {
     if (!thumbnailRows.has(page.id)) thumbnailRows.set(page.id, createThumbnailRow(page));
     const entry = thumbnailRows.get(page.id);
     entry.title.textContent = `${index + 1}. ${sources.get(owner(page)).name} / ${page.sourceIndex + 1}`;
+    entry.number.textContent = index + 1;
     entry.button.title = entry.title.textContent;
+    entry.button.setAttribute('aria-label', entry.title.textContent);
     entry.included.checked = exportSelection.has(page.id);
     entry.included.setAttribute('aria-label', `${index + 1}ページを出力する`);
     const old = thumbnailEdits.get(entry.thumbnail);
@@ -715,7 +835,14 @@ function reorder(from, to, after) {
   });
 }
 
-ui.openFiles.onclick = () => ui.open.click();
+function setPageListStyle(list) {
+  ui.pages.classList.toggle('list-view', list);
+  ui.thumbnailView.setAttribute('aria-pressed', String(!list));
+  ui.listView.setAttribute('aria-pressed', String(list));
+}
+ui.thumbnailView.onclick = () => setPageListStyle(false);
+ui.listView.onclick = () => setPageListStyle(true);
+ui.openFiles.onclick = ui.railOpen.onclick = ui.emptyOpen.onclick = () => ui.open.click();
 ui.open.onchange = () => {
   const files = [...ui.open.files];
   ui.open.value = '';
@@ -739,14 +866,27 @@ document.addEventListener('drop', event => {
 });
 ui.up.onclick = () => reorder(current().id, edits[pageIndex - 1].id, false);
 ui.down.onclick = () => reorder(current().id, edits[pageIndex + 1].id, true);
-ui.rename.onclick = () => operation(async () => {
-  const { filename, ids, original, destination } = await askHost('rename', { id: owner(current()), name: ui.filename.value });
-  for (const id of ids) if (sources.has(id)) sources.get(id).name = filename;
-  refreshFiles();
-  refreshPages();
-  status(`名前を変更しました。 ${filename}`);
-  if (original && destination) renameRecentFile(original, destination);
-}, 'filename');
+let renameId;
+function showRename(id) {
+  renameId = id;
+  fieldError('filename');
+  ui.filename.value = sources.get(id).name.replace(/\.[^.]+$/, '');
+  ui.renameDialog.showModal();
+  ui.filename.select();
+}
+ui.cancelRename.onclick = () => ui.renameDialog.close();
+ui.renameForm.onsubmit = event => {
+  event.preventDefault();
+  operation(async () => {
+    const { filename, ids, original, destination } = await askHost('rename', { id: renameId, name: ui.filename.value });
+    for (const id of ids) if (sources.has(id)) sources.get(id).name = filename;
+    refreshFiles();
+    refreshPages();
+    status(`名前を変更しました。 ${filename}`);
+    ui.renameDialog.close();
+    if (original && destination) renameRecentFile(original, destination);
+  }, 'filename');
+};
 async function closeDocument(id) {
   const documentPages = edits.filter(page => owner(page) === id);
   if (documentNeedsSave(id, documentPages) || orderNeedsSave()) {
@@ -764,8 +904,8 @@ async function closeDocument(id) {
       dialog.showModal();
     });
     if (choice === 'save') {
-      if (!await outputDocument('save', id)) return;
-    } else if (choice !== 'discard') return;
+      if (!await outputDocument('save', id)) return false;
+    } else if (choice !== 'discard') return false;
   }
   await resetPageEdit();
   const previous = current();
@@ -776,6 +916,7 @@ async function closeDocument(id) {
   if (next.length) {
     await commit(next, nextSources, next.includes(previous) ? previous.id : next[Math.min(pageIndex, next.length - 1)].id);
     savedDocuments.delete(id);
+    savedLocations.delete(id);
     savedOrder = savedOrder.filter(page => owner(page) !== id);
     for (const page of removed) {
       exportSelection.delete(page.id);
@@ -783,7 +924,7 @@ async function closeDocument(id) {
     }
     resetHistory();
     await releaseClosedSources();
-    return;
+    return true;
   }
   readerObserver?.disconnect();
   ui.reader.replaceChildren();
@@ -800,12 +941,14 @@ async function closeDocument(id) {
   ui.empty.hidden = false;
   chooseStamp();
   savedDocuments.clear();
+  savedLocations.clear();
   savedOrder = [];
   redactions.clear();
   resetHistory();
   await releaseClosedSources();
   refreshNavigation();
   status('PDF・PNG・JPEGを追加してください。');
+  return true;
 }
 async function releaseClosedSources() {
   for (const [key, task] of sourceTasks) {
@@ -885,15 +1028,19 @@ async function resetPageEdit() {
   setSelectionMode(undefined);
 }
 
+async function activatePageEdit(mode) {
+  if (ui.reading.checked && mode === 'replace') {
+    ui.reading.checked = false;
+    await changeReading(false);
+  }
+  pageEdit = { mode, id: current().id };
+  if (mode === 'delete') setSelectionMode('delete');
+}
+
 function startPageEdit(mode) {
   operation(async () => {
     await resetPageEdit();
-    if (ui.reading.checked && mode === 'replace') {
-      ui.reading.checked = false;
-      await changeReading(false);
-    }
-    pageEdit = { mode, id: current().id };
-    if (mode === 'delete') setSelectionMode('delete');
+    await activatePageEdit(mode);
   });
 }
 
@@ -962,6 +1109,13 @@ ui.applyPageEdit.onclick = () => operation(async () => {
   await resetPageEdit();
 });
 
+ui.rotation.onchange = () => {
+  const name = ui.rotation.value === '-90' ? 'rotate_left' : 'rotate_right';
+  for (const control of [ui.rotate, ui.rotateFile, ui.rotateChecked]) {
+    control.querySelector('use').setAttribute('href', `#icon-${name}`);
+  }
+};
+
 ui.rotateFile.onclick = () => operation(() => {
   const angle = Number(ui.rotation.value);
   const next = edits.map(page => owner(page) === owner(current())
@@ -1010,7 +1164,7 @@ ui.exclude.onclick = () => operation(async () => {
 });
 
 document.addEventListener('keydown', event => {
-  if (busy || redactionMode || event.defaultPrevented || event.isComposing || ui.settings.open || ui.recentDialog.open || ui.privacyDialog.open ||
+  if (busy || redactionMode || event.defaultPrevented || event.isComposing || ui.settings.open || ui.recentDialog.open || ui.renameDialog.open || !ui.contextActions.hidden ||
       event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])')) return;
   const key = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -1125,14 +1279,17 @@ async function inspectPublicContent() {
       } else if (annotation.subtype !== 'Widget') comments++;
     }
   }
-  const doc = await sourceTasks.get(current().sourceId).promise;
+  const id = owner(current());
+  if (!sourceTasks.has(id)) sourceTasks.set(id, loadPdf(sources.get(id).data));
+  const doc = await sourceTasks.get(id).promise;
   const attachments = Object.keys(await doc.getAttachments() ?? {}).length;
   const outline = await doc.getOutline() ?? [];
   ui.privacyContent.textContent = `元のページの注釈 ${comments}件、外部リンク ${external}件、その他のリンク ${links - external}件。現在の原稿にある文書添付 ${attachments}件、最上位のしおり ${outline.length}件。`;
 }
 
 async function openPrivacy() {
-  const source = sources.get(owner(current()));
+  privacyOwner = owner(current());
+  const source = sources.get(privacyOwner);
   const properties = await documentProperties(source.data);
   ui.privacyFile.textContent = source.name;
   ui.privacyProperties.replaceChildren();
@@ -1147,13 +1304,15 @@ async function openPrivacy() {
   ui.privacyStatus.textContent = '';
   await inspectPublicContent();
   refreshPrivacyControls();
-  ui.privacyDialog.showModal();
+  selectTab('privacy');
 }
 
 ui.privacyOpen.onclick = () => operation(async () => {
   ui.removeMetadata.checked = false;
+  await resetPageEdit();
   await openPrivacy();
 });
+ui.privacyBack.onclick = () => selectTab('output');
 ui.removeMetadata.onchange = refreshPrivacyControls;
 ui.clearRedaction.onclick = () => {
   redactions.delete(current().id);
@@ -1187,11 +1346,11 @@ function finishRedaction() {
   renderRedactions(current().id);
   refreshControls();
   refreshPrivacyControls();
-  ui.privacyDialog.showModal();
+  ui.privacyPanel.hidden = false;
 }
 
 ui.planRedaction.onclick = () => {
-  ui.privacyDialog.close();
+  ui.privacyPanel.hidden = true;
   operation(async () => {
     if (ui.reading.checked) {
       ui.reading.checked = false;
@@ -1233,14 +1392,9 @@ ui.sheet.addEventListener('pointercancel', () => {
   renderRedactions(current().id);
 });
 
-ui.privacyDialog.addEventListener('cancel', event => {
-  if (savingPublicCopy) event.preventDefault();
-});
-ui.savePublicCopy.onclick = async () => {
+ui.savePublicCopy.onclick = () => operation(async () => {
   if (savingPublicCopy) return;
   savingPublicCopy = true;
-  const close = ui.privacyDialog.querySelector('button:not([type])');
-  close.disabled = true;
   ui.savePublicCopy.disabled = ui.removeMetadata.disabled = ui.planRedaction.disabled = ui.clearRedaction.disabled = true;
   try {
     const id = owner(current());
@@ -1264,10 +1418,10 @@ ui.savePublicCopy.onclick = async () => {
     ui.privacyStatus.textContent = error.message;
   } finally {
     savingPublicCopy = false;
-    close.disabled = ui.removeMetadata.disabled = ui.planRedaction.disabled = false;
+    ui.removeMetadata.disabled = ui.planRedaction.disabled = false;
     refreshPrivacyControls();
   }
-};
+});
 
 function requireNormalOutput(pages) {
   if (pages.some(page => redactions.get(page.id)?.length)) {
@@ -1281,15 +1435,34 @@ async function outputDocument(action, id, merged = false) {
   const filename = merged ? '結合.pdf' : sources.get(id).name;
   const data = merged || documentPages.length === edits.length
     ? await editedOutput() : await composePdf(sources, documentPages, fontData);
-  const result = await askHost(action, { filename, data: data.toBase64() });
+  const result = await askHost(action, { filename, data: data.toBase64(), ...(action === 'save' && !merged ? { returnPath: true } : {}) });
   if (!result) return false;
   if (action === 'save') {
     if (merged) savedOrder = edits.slice();
-    else savedDocuments.set(id, documentPages);
+    else {
+      savedDocuments.set(id, documentPages);
+      if (result.path) savedLocations.set(id, result.path);
+      refreshSaveLocation();
+    }
   }
-  status(result);
+  status(result.message ?? result);
   return true;
 }
+
+function refreshSaveLocation() {
+  const id = owner(current());
+  const path = savedLocations.get(id);
+  ui.saveLocation.hidden = !id || (!path && !documentNeedsSave(id, edits.filter(page => owner(page) === id)));
+  if (ui.saveLocation.hidden) return;
+  const fields = path?.split(/[\\/]/);
+  ui.saveLocation.textContent = path ? '前回の保存先 ' + ['…', ...fields.slice(-2)].join('\\') : '保存先未指定';
+  ui.saveLocation.title = path ?? '保存先未指定';
+  bindContext(ui.saveLocation, () => path ? [
+    ['パスをコピー', () => operation(() => askHost('copy-text', { text: path }))],
+    ['保存先フォルダーを開く', () => operation(() => askHost('saved-folder', { path }))],
+  ] : [['別名保存', () => ui.save.click()]]);
+}
+ui.saveLocation.onclick = () => ui.saveLocation.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
 
 ui.save.onclick = () => operation(() => outputDocument('save', owner(current())));
 ui.mergeSave.onclick = () => operation(() => outputDocument('save', owner(current()), true));
@@ -1297,6 +1470,12 @@ ui.print.onclick = () => operation(() => outputDocument('print', owner(current()
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
     status(event.data);
+    return;
+  }
+  if (event.data.command === 'save-as') {
+    if (!busy && current() && !redactionMode && ui.contextActions.hidden && !document.querySelector('dialog[open]')) {
+      ui.save.click();
+    }
     return;
   }
   const { requestId, result, error } = event.data;
@@ -1586,7 +1765,7 @@ ui.searchScope.onchange = () => {
 ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
-  if (!current() || ui.settings.open || ui.recentDialog.open || ui.privacyDialog.open || event.isComposing) return;
+  if (!current() || ui.settings.open || ui.recentDialog.open || ui.renameDialog.open || !ui.contextActions.hidden || event.isComposing) return;
   if (redactionMode) {
     if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
     return;
@@ -1600,7 +1779,41 @@ document.addEventListener('keydown', event => {
     if (ui.searchBar.hidden) setSearch(true);
     else ui.query.focus();
   } else if (event.key === 'Escape' && !ui.searchBar.hidden) setSearch(false);
+  else if ((event.ctrlKey || event.metaKey) && ['+', '=', '-'].includes(event.key)) {
+    event.preventDefault();
+    const steps = ['0.75', '1', '1.5', '2'];
+    const position = steps.indexOf(ui.zoom.value);
+    setZoom(steps[position < 0 ? 1 : Math.max(0, Math.min(steps.length - 1, position + (event.key === '-' ? -1 : 1)))]);
+  } else if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+      !event.target.closest('input,textarea,select,[contenteditable]')) {
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault();
+      navigateRelative(event.key === 'PageDown' ? 1 : -1);
+    } else if (event.key === ' ' && !event.target.closest('button,a,summary')) {
+      event.preventDefault();
+      const direction = event.shiftKey ? -1 : 1;
+      const maxScroll = ui.preview.scrollHeight - ui.preview.clientHeight;
+      const edge = direction > 0 ? ui.preview.scrollTop >= maxScroll - 1 : ui.preview.scrollTop <= 1;
+      if (edge && !ui.reading.checked) navigateRelative(direction, direction < 0);
+      else ui.preview.scrollTop += direction * Math.round(ui.preview.clientHeight * .9);
+    }
+  }
 });
+function navigateRelative(direction, bottom = false) {
+  const target = edits[pageIndex + direction];
+  if (!target) return;
+  operation(async () => {
+    await choosePage(target.id);
+    if (!ui.reading.checked) ui.preview.scrollTop = bottom ? ui.preview.scrollHeight : 0;
+  });
+}
+function setZoom(value) {
+  if (ui.zoom.disabled || !value || ui.zoom.value === value) return;
+  ui.zoom.value = value;
+  ui.zoom.onchange();
+}
+ui.fitWidth.onclick = () => setZoom('fit');
+ui.fitPage.onclick = () => setZoom('whole');
 for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
   button.onclick = () => operation(() => {
     const index = { first: 0, previous: pageIndex - 1, next: pageIndex + 1, last: edits.length - 1 }[button.dataset.jump];
@@ -1611,8 +1824,9 @@ for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
 ui.pageForm.onsubmit = event => {
   event.preventDefault();
   operation(async () => {
-    const index = Number(ui.pageNumber.value) - 1;
-    if (!Number.isInteger(index) || !edits[index]) throw new Error('一覧にあるページ番号を入力してください。');
+    const input = ui.pageNumber.value.trim().normalize('NFKC');
+    const index = Number(input) - 1;
+    if (!/^\d+$/.test(input) || !edits[index]) throw new Error('一覧にあるページ番号を入力してください。');
     await choosePage(edits[index].id);
   });
 };
@@ -1654,6 +1868,20 @@ async function renderOutline() {
       const button = document.createElement('button');
       button.textContent = entry.title;
       button.onclick = () => operation(() => choosePage(page.id));
+  bindContext(button, () => {
+    const start = mode => operation(async () => {
+      await resetPageEdit();
+      await choosePage(page.id);
+      if (panelStateBeforeReading) toggleViewMode();
+      setPanels(!ui.filesPanel.hidden, true);
+      selectTab('page');
+      await activatePageEdit(mode);
+    });
+    return [
+      ['このページを差し替える', () => start('replace')],
+      ['このページを削除', () => start('delete')],
+    ];
+  });
       row.append(button);
       entries.push(row);
     }
@@ -1675,6 +1903,7 @@ ui.listMode.onchange = () => {
 };
 
 function refreshNavigation() {
+  if (activeTab === 'privacy' && privacyOwner !== owner(current())) selectTab('output');
   if (searchedDocument && searchedDocument !== owner(current())) clearSearch();
   if (document.activeElement !== ui.pageNumber) ui.pageNumber.value = current() ? pageIndex + 1 : '';
   if (!current()) ui.outline.textContent = 'PDFを追加してください。';
@@ -1713,6 +1942,7 @@ function openSettings(focusZoom = false) {
   ui.restorePosition.checked = viewSettings.restore;
   ui.recordRecent.checked = loadRecentFiles().enabled;
   ui.defaultZoom.value = viewSettings.zoom;
+  ui.themeChoice.value = viewSettings.theme;
   ui.settingsStatus.textContent = '';
   ui.settings.returnValue = '';
   ui.settings.showModal();
@@ -1722,6 +1952,11 @@ function openSettings(focusZoom = false) {
 ui.defaultZoom.replaceChildren(...[...ui.zoom.options].map(option => new Option(option.text, option.value)));
 ui.settingsOpen.onclick = () => openSettings();
 ui.startupHelp.disabled = ui.trialBuilds.disabled = ui.recentOpen.disabled = !host;
+ui.projectLink.disabled = ui.copyVersion.disabled = !host;
+ui.projectLink.onclick = () => askHost('project-link').catch(error => { ui.settingsStatus.textContent = error.message; });
+ui.copyVersion.onclick = () => askHost('copy-text', { text: ui.buildVersion.textContent }).then(() => {
+  ui.settingsStatus.textContent = 'バージョンをコピーしました。';
+}).catch(error => { ui.settingsStatus.textContent = error.message; });
 ui.trialBuilds.onclick = async () => {
   try { await askHost('trial-builds'); }
   catch (error) { ui.settingsStatus.textContent = error.message; }
@@ -1783,7 +2018,7 @@ function renderRecentFiles() {
   ui.recentList.replaceChildren(...elements);
   if (!elements.length) ui.recentList.textContent = recent.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
 }
-ui.recentOpen.onclick = () => {
+ui.recentOpen.onclick = ui.railRecent.onclick = ui.emptyRecent.onclick = () => {
   ui.recentStatus.textContent = '';
   renderRecentFiles();
   ui.recentDialog.showModal();
@@ -1813,11 +2048,12 @@ ui.clearPositions.onclick = () => {
 ui.settings.onclose = () => {
   if (ui.settings.returnValue !== 'save') return;
   try {
-    const next = { restore: ui.restorePosition.checked, zoom: ui.defaultZoom.value };
+    const next = { restore: ui.restorePosition.checked, zoom: ui.defaultZoom.value, theme: ui.themeChoice.value };
     const enabling = next.restore && !viewSettings.restore;
     saveRecentFiles(ui.recordRecent.checked, loadRecentFiles().paths);
     saveSettings(next);
     viewSettings = next;
+    applyTheme();
     if (!next.restore) { clearTimeout(positionTimer); positionGeneration++; }
     if (enabling) rememberPosition();
   } catch (error) {
@@ -1827,9 +2063,10 @@ ui.settings.onclose = () => {
 
 function selectTab(name) {
   activeTab = name;
+  ui.privacyPanel.hidden = name !== 'privacy';
   for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
     const active = tab.dataset.panel === name;
-    tab.setAttribute('aria-selected', String(active));
+    tab.setAttribute('aria-selected', String(active || (name === 'privacy' && tab.dataset.panel === 'output')));
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
 }
@@ -1853,10 +2090,14 @@ function setPanels(files, tools) {
   ui.workspace.classList.toggle('tools-hidden', !tools);
   ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
   ui.tools.hidden = !tools;
-  ui.filesRail.hidden = files || reading;
+  ui.filesRailPanel.hidden = files || reading;
   ui.toolsRail.hidden = tools || reading;
   ui.viewMode.setAttribute('aria-pressed', String(reading));
-  ui.viewMode.textContent = reading ? '閲覧モードを終了' : '閲覧モード';
+  const label = reading ? '閲覧モードを終了' : '閲覧モード';
+  ui.viewMode.querySelector('span').textContent = label;
+  ui.viewMode.setAttribute('aria-label', label);
+  ui.viewMode.title = label;
+  ui.viewMode.querySelector('use').setAttribute('href', reading ? '#icon-fullscreen_exit' : '#icon-fullscreen');
 }
 
 ui.toggleFiles.onclick = () => {
@@ -1869,7 +2110,7 @@ ui.filesRail.onclick = () => {
 };
 for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
   const button = document.createElement('button');
-  button.textContent = tab.querySelector('span').textContent;
+  button.append(tab.querySelector('svg').cloneNode(true));
   button.title = tab.title;
   button.setAttribute('aria-label', tab.title);
   button.onclick = () => {
@@ -1941,6 +2182,7 @@ function startupFile(entry) {
 refreshPresets();
 if (host) operation(async () => {
   const errors = [];
+  ui.buildVersion.textContent = await askHost('build-version').catch(() => '') ?? '';
   try {
     presets = JSON.parse(await askHost('load-presets'));
     refreshPresets();
