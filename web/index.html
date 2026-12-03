@@ -19,6 +19,18 @@
   <button id="view-mode" aria-pressed="false">閲覧モード</button>
   <button id="settings-open" type="button">設定</button>
 </header>
+<dialog id="close-document-dialog" aria-labelledby="close-document-title">
+  <form method="dialog">
+    <h2 id="close-document-title">PDFを閉じる</h2>
+    <p id="close-document-name"></p>
+    <p id="close-document-note"></p>
+    <div class="row">
+      <button id="save-before-close" value="save">別名保存</button>
+      <button value="discard">破棄して閉じる</button>
+      <button value="cancel" autofocus>キャンセル</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="privacy-dialog" aria-labelledby="privacy-title">
   <form method="dialog">
     <h2 id="privacy-title">公開前チェック</h2>
@@ -61,7 +73,11 @@
 <main id="workspace">
   <aside id="files-panel" aria-label="ファイルとページ">
     <button id="toggle-files" type="button" aria-controls="files-panel">‹ ファイル一覧を折りたたむ</button>
-    <label class="file-button">ファイルを開く <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"></label>
+    <button id="open-files" type="button" title="PDF・PNG・JPEGを開く">
+      <svg class="open-folder-icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></svg>
+      PDFを開く
+    </button>
+    <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" hidden>
     <button id="recent-open" type="button" aria-haspopup="dialog">最近開いたPDF</button>
     <div id="files" aria-label="開いているファイル"></div>
     <div class="row"><input id="filename" type="text" aria-label="新しいファイル名（拡張子なし）" aria-describedby="filename-error"><button id="rename">改名</button></div>
@@ -78,7 +94,7 @@
   <section id="preview" aria-label="PDFプレビュー">
     <p id="empty">PDF・PNG・JPEGをここにドロップ</p>
     <div id="search-bar" hidden>
-      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><button id="find" type="submit">検索</button></form>
+      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><select id="search-scope" aria-label="検索範囲"><option value="document">表示中のPDF</option><option value="all">開いているPDFすべて</option></select><button id="find" type="submit">検索</button></form>
       <button id="previous-match">前の一致</button><button id="next-match">次の一致</button>
       <span id="match-count" aria-live="polite"></span><button id="close-search" aria-label="検索を閉じる">×</button>
     </div>

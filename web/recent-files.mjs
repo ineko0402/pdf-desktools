@@ -22,3 +22,11 @@ export function recordRecentFiles(paths) {
   }
   saveRecentFiles(true, recent.paths);
 }
+
+export function renameRecentFile(original, destination) {
+  const recent = loadRecentFiles();
+  if (!recent.paths.some(path => path.toLowerCase() === original.toLowerCase())) return;
+  const paths = recent.paths.map(path => path.toLowerCase() === original.toLowerCase() ? destination : path);
+  saveRecentFiles(recent.enabled, paths.filter((path, index) =>
+    paths.findIndex(item => item.toLowerCase() === path.toLowerCase()) === index));
+}

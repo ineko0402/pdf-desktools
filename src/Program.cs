@@ -270,7 +270,7 @@ internal sealed class DeskForm : Form
             .Select(entry => entry.Key).ToArray();
         foreach (var key in matching)
             sources[key] = destination;
-        return new { filename, ids = matching };
+        return new { filename, ids = matching, original, destination };
     }
 
     private string ImagePath(string name)

@@ -7,7 +7,7 @@ import { addTextLayer, readerPage } from './reader.mjs';
 
 import { rasterPublicCopy } from './public-copy.mjs';
 import { findText, hitRange } from './search.mjs';
-import { loadRecentFiles, recordRecentFiles, saveRecentFiles } from './recent-files.mjs';
+import { loadRecentFiles, recordRecentFiles, renameRecentFile, saveRecentFiles } from './recent-files.mjs';
 import { clearPositions, getPosition, loadSettings, pdfKey, savePosition, saveSettings } from './view-settings.mjs';
 
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
@@ -40,11 +40,11 @@ let draggedPage;
 let viewSettings = loadSettings();
 const undoStack = [];
 const redoStack = [];
-let revision = Symbol();
-let savedRevision = revision;
+let savedOrder = [];
 const savedDocuments = new Map();
 let announcedDirty = false;
 let searchHits = [];
+let searchedDocument;
 let matchIndex = -1;
 let activeMatchToReveal;
 const mountedText = new Map();
@@ -90,10 +90,10 @@ ui.presetName.oninput = () => fieldError('presetName');
 
 function refreshControls() {
   for (const name of ['save', 'print', 'zoom', 'rotate', 'kind', 'size', 'add', 'stamps',
-    'rotateFile', 'rotation', 'mergeSave', 'startInsert', 'startReplace', 'startDelete', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'imageFormat', 'imageScope']) {
+    'rotateFile', 'rotation', 'mergeSave', 'startInsert', 'startReplace', 'startDelete', 'filename', 'color', 'export', 'extract', 'split', 'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current();
   }
-  ui.open.disabled = busy;
+  ui.openFiles.disabled = ui.open.disabled = busy;
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   ui.pageNumber.disabled = busy || !current();
@@ -128,7 +128,7 @@ function refreshControls() {
   ui.privacyOpen.disabled = busy || !current() || redactionMode;
   if (redactionMode) {
     ui.pages.inert = ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = true;
-    ui.open.disabled = ui.openSearch.disabled = true;
+    ui.openFiles.disabled = ui.open.disabled = ui.openSearch.disabled = true;
   } else {
     ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = false;
   }
@@ -293,6 +293,7 @@ async function operation(action, field) {
     if (field) fieldError(field, error.message);
   } finally {
     busy = false;
+    publishDirty();
     refreshControls();
     if (failed && field) ui[field].focus();
   }
@@ -315,11 +316,44 @@ function fontData(family) {
 
 function snapshot() {
   return { pages: edits.slice(), sources, activeId: current()?.id, stampId: selected?.id,
-    checked: new Set(exportSelection), revision };
+    checked: new Set(exportSelection) };
+}
+
+function documentNeedsSave(id, pages) {
+  const saved = savedDocuments.get(id);
+  return pages.some(page => redactions.has(page.id)) || !saved || saved.length !== pages.length ||
+    pages.some((page, index) => saved[index] !== page);
+}
+
+function orderNeedsSave() {
+  const currentIds = new Set(edits.map(page => page.id));
+  const currentOwners = new Set(edits.map(owner));
+  if (savedOrder.some(page => sources.has(owner(page)) && !currentOwners.has(owner(page)))) return true;
+
+  // Compare the interleaving using pages that exist in both versions. Order
+  // within a document is tracked by its own saved snapshot.
+  const oldIds = new Set(savedOrder.map(page => page.id));
+  const oldOrder = savedOrder.filter(page => currentIds.has(page.id)).map(owner);
+  const newOrder = edits.filter(page => oldIds.has(page.id)).map(owner);
+  return newOrder.some((id, index) => id !== oldOrder[index]);
 }
 
 function publishDirty() {
-  const dirty = revision !== savedRevision;
+  const byDocument = new Map();
+  for (const page of edits) {
+    const id = owner(page);
+    if (!byDocument.has(id)) byDocument.set(id, []);
+    byDocument.get(id).push(page);
+  }
+  const dirty = orderNeedsSave() || [...byDocument].some(([id, pages]) => documentNeedsSave(id, pages));
+  for (const tab of ui.documentTabs.querySelectorAll('[data-document-id]')) {
+    const id = tab.dataset.documentId;
+    const unsaved = documentNeedsSave(id, byDocument.get(id) ?? []);
+    tab.querySelector('.document-unsaved').hidden = !unsaved;
+    const button = tab.firstElementChild;
+    const name = sources.get(id).name;
+    button.setAttribute('aria-label', unsaved ? `${name}、未保存の変更あり` : name);
+  }
   if (dirty === announcedDirty) return;
   announcedDirty = dirty;
   host?.postMessage({ action: 'dirty-state', dirty });
@@ -329,15 +363,10 @@ function recordEdit() {
   undoStack.push(snapshot());
   if (undoStack.length > 100) undoStack.shift();
   redoStack.length = 0;
-  revision = Symbol();
-  publishDirty();
 }
 
-function resetHistory(clean) {
+function resetHistory() {
   undoStack.length = redoStack.length = 0;
-  revision = Symbol();
-  if (clean) savedRevision = revision;
-  publishDirty();
 }
 
 async function replayHistory(from, to) {
@@ -346,11 +375,9 @@ async function replayHistory(from, to) {
   await commit(next.pages, next.sources, next.activeId, next.stampId);
   from.pop();
   to.push(before);
-  revision = next.revision;
   exportSelection.clear();
   if (selectionMode) for (const id of next.checked) exportSelection.add(id);
   refreshPages();
-  publishDirty();
   status('編集履歴を適用しました。');
 }
 
@@ -485,7 +512,12 @@ async function addFiles(files, nativeIds, options = {}) {
       if (!requested) failures.push(`${source.name}（${options.page}ページ目がないため、先頭ページを開きました。）`);
     }
     if (options.zoom != null) ui.zoom.value = options.zoom;
+    const addedPages = next.slice(edits.length);
     await commit(next, nextSources, target.id, undefined, alreadyOpen);
+    for (const id of opened) {
+      if (nextSources.get(id)?.isPdf) savedDocuments.set(id, addedPages.filter(page => owner(page) === id));
+    }
+    savedOrder.push(...addedPages);
     if (host && !options.noHistory && loadRecentFiles().enabled && opened.length) {
       try {
         recordRecentFiles(await askHost('source-paths', { ids: opened }));
@@ -493,10 +525,7 @@ async function addFiles(files, nativeIds, options = {}) {
         failures.push(`最近開いたPDFに記録できませんでした。（${error.message}）`);
       }
     }
-    if (!alreadyOpen) resetHistory(nextSources.size === 1 && source.isPdf);
-    for (const id of ids) {
-      if (nextSources.get(id)?.isPdf) savedDocuments.set(id, next.filter(page => owner(page) === id));
-    }
+    if (!alreadyOpen) resetHistory();
     ui.empty.hidden = true;
   }
   if (failures.length) showError(`PDFを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
@@ -518,7 +547,15 @@ function refreshFiles() {
       button.onclick = () => operation(() => choosePage(edits.find(page => owner(page) === id).id));
       return button;
     };
-    tabs.append(makeButton(source.name));
+    const tab = document.createElement('div');
+    tab.className = 'document-tab';
+    tab.dataset.documentId = id;
+    const marker = document.createElement('span');
+    marker.className = 'document-unsaved';
+    marker.textContent = '●';
+    marker.title = '未保存の変更あり';
+    marker.setAttribute('aria-hidden', 'true');
+    marker.hidden = true;
     const row = document.createElement('div');
     row.className = 'file-row';
     const close = document.createElement('button');
@@ -526,6 +563,9 @@ function refreshFiles() {
     close.setAttribute('aria-label', `${source.name} を一覧から外す`);
     close.title = close.getAttribute('aria-label');
     close.onclick = () => operation(() => closeDocument(id));
+    tab.append(makeButton(source.name), marker, close.cloneNode(true));
+    tab.lastElementChild.onclick = close.onclick;
+    tabs.append(tab);
     row.append(makeButton(`${source.name} · ${count}ページ`), close);
     files.append(row);
   }
@@ -675,6 +715,7 @@ function reorder(from, to, after) {
   });
 }
 
+ui.openFiles.onclick = () => ui.open.click();
 ui.open.onchange = () => {
   const files = [...ui.open.files];
   ui.open.value = '';
@@ -699,29 +740,48 @@ document.addEventListener('drop', event => {
 ui.up.onclick = () => reorder(current().id, edits[pageIndex - 1].id, false);
 ui.down.onclick = () => reorder(current().id, edits[pageIndex + 1].id, true);
 ui.rename.onclick = () => operation(async () => {
-  const { filename, ids } = await askHost('rename', { id: owner(current()), name: ui.filename.value });
+  const { filename, ids, original, destination } = await askHost('rename', { id: owner(current()), name: ui.filename.value });
   for (const id of ids) if (sources.has(id)) sources.get(id).name = filename;
   refreshFiles();
   refreshPages();
   status(`名前を変更しました。 ${filename}`);
+  if (original && destination) renameRecentFile(original, destination);
 }, 'filename');
 async function closeDocument(id) {
   const documentPages = edits.filter(page => owner(page) === id);
-  const saved = savedDocuments.get(id);
-  if (revision !== savedRevision && (!saved || saved.length !== documentPages.length ||
-      documentPages.some((page, index) => saved[index] !== page)) &&
-      !window.confirm('未保存の編集があります。このファイルを一覧から外しますか？')) return;
+  if (documentNeedsSave(id, documentPages) || orderNeedsSave()) {
+    const hasRedactions = documentPages.some(page => redactions.has(page.id));
+    const dialog = ui.closeDocumentDialog;
+    ui.closeDocumentName.textContent = sources.get(id).name;
+    ui.closeDocumentNote.textContent = hasRedactions
+      ? '墨消し予定があります。必要なら公開前チェックから保存してください。'
+      : documentNeedsSave(id, documentPages) ? 'このPDFを閉じる前に変更を保存しますか？'
+        : '結合用のページ順に未保存の変更があります。このPDFを閉じますか？';
+    ui.saveBeforeClose.disabled = hasRedactions || !documentNeedsSave(id, documentPages);
+    dialog.returnValue = 'cancel';
+    const choice = await new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+      dialog.showModal();
+    });
+    if (choice === 'save') {
+      if (!await outputDocument('save', id)) return;
+    } else if (choice !== 'discard') return;
+  }
   await resetPageEdit();
   const previous = current();
-  savedDocuments.delete(id);
   const removed = edits.filter(page => owner(page) === id);
   const next = edits.filter(page => owner(page) !== id);
   const usedSources = new Set(next.flatMap(page => [page.sourceId, owner(page)]));
   const nextSources = new Map([...sources].filter(([key]) => usedSources.has(key)));
   if (next.length) {
     await commit(next, nextSources, next.includes(previous) ? previous.id : next[Math.min(pageIndex, next.length - 1)].id);
-    for (const page of removed) exportSelection.delete(page.id);
-    resetHistory(revision === savedRevision);
+    savedDocuments.delete(id);
+    savedOrder = savedOrder.filter(page => owner(page) !== id);
+    for (const page of removed) {
+      exportSelection.delete(page.id);
+      redactions.delete(page.id);
+    }
+    resetHistory();
     await releaseClosedSources();
     return;
   }
@@ -739,7 +799,10 @@ async function closeDocument(id) {
   ui.sheet.hidden = true;
   ui.empty.hidden = false;
   chooseStamp();
-  resetHistory(true);
+  savedDocuments.clear();
+  savedOrder = [];
+  redactions.clear();
+  resetHistory();
   await releaseClosedSources();
   refreshNavigation();
   status('PDF・PNG・JPEGを追加してください。');
@@ -1094,6 +1157,7 @@ ui.privacyOpen.onclick = () => operation(async () => {
 ui.removeMetadata.onchange = refreshPrivacyControls;
 ui.clearRedaction.onclick = () => {
   redactions.delete(current().id);
+  publishDirty();
   renderRedactions(current().id);
   refreshPrivacyControls();
 };
@@ -1160,6 +1224,7 @@ ui.sheet.addEventListener('pointerup', event => {
     return;
   }
   redactions.set(current().id, [...(redactions.get(current().id) ?? []), rectangle]);
+  publishDirty();
   finishRedaction();
 });
 ui.sheet.addEventListener('pointercancel', () => {
@@ -1210,33 +1275,25 @@ function requireNormalOutput(pages) {
   }
 }
 
-function sendOutput(action, merged = false) {
-  operation(async () => {
-    const id = owner(current());
-    const documentPages = edits.filter(page => owner(page) === id);
-    requireNormalOutput(merged ? edits : documentPages);
-    const filename = merged ? '結合.pdf' : sources.get(id).name;
-    const data = merged || documentPages.length === edits.length
-      ? await editedOutput() : await composePdf(sources, documentPages, fontData);
-    const result = await askHost(action, { filename, data: data.toBase64() });
-    if (result) {
-      if (action === 'save') {
-        if (merged) {
-          for (const ownerId of new Set(edits.map(owner))) savedDocuments.set(ownerId, edits.filter(page => owner(page) === ownerId));
-        } else savedDocuments.set(id, documentPages);
-      }
-      if (action === 'save' && (merged || documentPages.length === edits.length)) {
-        savedRevision = revision;
-        publishDirty();
-      }
-      status(result);
-    }
-  });
+async function outputDocument(action, id, merged = false) {
+  const documentPages = edits.filter(page => owner(page) === id);
+  requireNormalOutput(merged ? edits : documentPages);
+  const filename = merged ? '結合.pdf' : sources.get(id).name;
+  const data = merged || documentPages.length === edits.length
+    ? await editedOutput() : await composePdf(sources, documentPages, fontData);
+  const result = await askHost(action, { filename, data: data.toBase64() });
+  if (!result) return false;
+  if (action === 'save') {
+    if (merged) savedOrder = edits.slice();
+    else savedDocuments.set(id, documentPages);
+  }
+  status(result);
+  return true;
 }
 
-ui.save.onclick = () => sendOutput('save');
-ui.mergeSave.onclick = () => sendOutput('save', true);
-ui.print.onclick = () => sendOutput('print');
+ui.save.onclick = () => operation(() => outputDocument('save', owner(current())));
+ui.mergeSave.onclick = () => operation(() => outputDocument('save', owner(current()), true));
+ui.print.onclick = () => operation(() => outputDocument('print', owner(current())));
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
     status(event.data);
@@ -1443,6 +1500,7 @@ ui.preview.addEventListener('scroll', () => {
 
 function clearSearch() {
   searchHits = [];
+  searchedDocument = undefined;
   matchIndex = -1;
   activeMatchToReveal = undefined;
   ui.singleText.hidden = true;
@@ -1490,12 +1548,15 @@ ui.findForm.onsubmit = event => {
     const query = ui.query.value.trim();
     if (!query) throw new Error('検索する文字を入力してください。');
     const hits = [];
-    for (const edit of edits) {
+    const id = owner(current());
+    const candidates = ui.searchScope.value === 'all' ? edits : edits.filter(edit => owner(edit) === id);
+    for (const edit of candidates) {
       const page = await sourcePage(edit);
       const { items } = await page.getTextContent();
       hits.push(...findText(items, query).map(hit => ({ ...hit, pageId: edit.id })));
     }
     clearSearch();
+    searchedDocument = ui.searchScope.value === 'document' ? id : undefined;
     searchHits = hits;
     if (hits.length) await goToMatch(0);
     else status('一致する文字がありません。');
@@ -1507,7 +1568,10 @@ ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
 function setSearch(open) {
   ui.searchBar.hidden = !open;
   ui.openSearch.setAttribute('aria-expanded', String(open));
-  if (open) ui.query.focus();
+  if (open) {
+    ui.searchScope.value = 'document';
+    ui.query.focus();
+  }
   else {
     clearSearch();
     refreshControls();
@@ -1515,6 +1579,10 @@ function setSearch(open) {
   }
 }
 
+ui.searchScope.onchange = () => {
+  clearSearch();
+  refreshControls();
+};
 ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
@@ -1523,9 +1591,14 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
     return;
   }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+  if (ui.closeDocumentDialog.open) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    setSearch(true);
+    ui.save.click();
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault();
+    if (ui.searchBar.hidden) setSearch(true);
+    else ui.query.focus();
   } else if (event.key === 'Escape' && !ui.searchBar.hidden) setSearch(false);
 });
 for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
@@ -1602,6 +1675,7 @@ ui.listMode.onchange = () => {
 };
 
 function refreshNavigation() {
+  if (searchedDocument && searchedDocument !== owner(current())) clearSearch();
   if (document.activeElement !== ui.pageNumber) ui.pageNumber.value = current() ? pageIndex + 1 : '';
   if (!current()) ui.outline.textContent = 'PDFを追加してください。';
   renderOutline();

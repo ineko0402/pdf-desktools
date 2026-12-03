@@ -79,7 +79,8 @@ main.tools-hidden { --tools-width: 0px; }
 #preview { grid-column: 3; }
 #tools { grid-column: 4; min-width: 0; overflow-x: hidden; }
 #files-panel[hidden], #tools[hidden] { display: none; }
-.file-button input { width: 100%; min-width: 0; }
+#open-files { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.open-folder-icon { width: 1.15em; height: 1.15em; flex: none; fill: currentColor; }
 #collapse { width: 100%; }
 .preset-fields { display: grid; gap: 8px; padding-top: 8px; }
 details summary { cursor: pointer; }
@@ -142,3 +143,10 @@ footer #open-search{justify-self:end}
 .recent-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .recent-file button:first-child { text-align: left; overflow-wrap: anywhere; }
 .recent-file small { display: block; }
+
+.document-tab { display: flex; align-items: center; flex: none; max-width: 100%; gap: 3px; }
+.document-tab > button:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.document-unsaved { color: #245b94; font-size: 10px; }
+#close-document-dialog { max-width: min(460px, 95vw); border: 1px solid #a7b6c8; border-radius: 8px; }
+#close-document-dialog::backdrop { background: #19283955; }
+#close-document-name { overflow-wrap: anywhere; }
