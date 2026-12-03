@@ -534,21 +534,19 @@ SVGs are embedded as symbols and inherit the control color.
       <fieldset class="stack">
         <legend>ドキュメント情報</legend>
         <div class="stack">
-          <label class="choice"><input type="checkbox" data-cleanup="タイトル">タイトルを削除<br>スタンプ検証</label>
-          <label class="choice"><input type="checkbox" data-cleanup="作成者名">作成者名を削除<br>検証チーム</label>
-          <label class="choice"><input type="checkbox" data-cleanup="件名・キーワード">件名・キーワードを削除<br>検証用</label>
+          <p>タイトル スタンプ検証 · 作成者名 検証チーム</p>
+          <label class="choice"><input type="checkbox" data-cleanup="文書情報・XMP">出力PDFから文書情報とXMPを削除</label>
         </div>
       </fieldset>
       <fieldset class="stack">
         <legend>コメント・添付ファイル</legend>
-        <label class="choice"><input type="checkbox" data-cleanup="コメント">コメントを削除（2件）</label>
-        <label class="choice"><input type="checkbox" data-cleanup="添付ファイル">添付ファイルを削除（1件）</label>
+        <p>コメント 2件</p>
+        <p>添付ファイル 1件</p>
       </fieldset>
       <fieldset class="stack">
         <legend>しおり・リンク</legend>
         <p>しおり 2件 · 内部リンク 1件</p>
         <p>外部リンク 1件 · example.org/guide</p>
-        <label class="choice"><input type="checkbox" data-cleanup="外部リンク">外部リンクを削除（1件）</label>
       </fieldset>
       <fieldset class="stack"><legend>墨消し</legend>
         <button id="plan-redaction">表示中のページに墨消し予定を追加</button>
@@ -1051,7 +1049,7 @@ function updateSaveLocation() {
   if (!file) return;
   const label = byId('save-location-label');
   const name = byId('save-location-tail');
-  label.textContent = file.destination ? '保存先' : '保存先未指定';
+  label.textContent = file.destination ? '前回の保存先' : '保存先未指定';
   name.textContent = file.destination ? ['…', file.folder.split(' / ').at(-1), file.destination].join('\\') : '';
   const folder = demoFolder(file);
   const fullPath = file.destination ? folder + '\\' + file.destination : '';
@@ -1360,7 +1358,7 @@ function refreshCleanup() {
   byId('remove-redaction').hidden = !onPage;
   byId('save-clean-copy').disabled = !count;
   byId('cleanup-summary').textContent = count
-    ? '別名保存時に削除する項目 ' + selected.length + '件 · 墨消し予定 ' + filePages + 'ページ'
+    ? (selected.length ? '文書情報とXMPを削除 · ' : '') + '墨消し予定 ' + filePages + 'ページ'
     : '出力PDFから削除する項目を選んでください。';
 }
 byId('privacy-open').onclick = () => {
@@ -1442,10 +1440,7 @@ document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || !pages.length || !menu.hidden || document.querySelector('dialog[open]')) return;
   if (commandKey && key === 's') {
     event.preventDefault();
-    if (event.shiftKey) byId('save-active-file').click();
-    else if (files[currentFile].destination) {
-      openSavePreview('このファイルを上書き保存', activeSaveScope(), files[currentFile].destination, currentFile);
-    } else byId('save-active-file').click();
+    byId('save-active-file').click();
   } else if (commandKey && ['+', '=', '-'].includes(key)) {
     event.preventDefault();
     stepZoom(key !== '-');
