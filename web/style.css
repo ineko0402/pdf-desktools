@@ -133,3 +133,12 @@ footer #open-search{justify-self:end}
 #redaction-banner { margin-bottom:8px;padding:8px;background:#e2efff }
 #sheet.marking-redaction canvas { cursor:crosshair }
 #sheet.marking-redaction #markers { visibility:hidden }
+
+#recent-dialog { max-width: min(560px, 95vw); border: 1px solid #a7b6c8; border-radius: 8px; }
+#recent-dialog::backdrop { background: #19283955; }
+#recent-dialog form { display: grid; gap: 10px; }
+#recent-dialog :is(h2, p) { margin: 0; }
+#recent-list { display: grid; gap: 6px; }
+.recent-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.recent-file button:first-child { text-align: left; overflow-wrap: anywhere; }
+.recent-file small { display: block; }

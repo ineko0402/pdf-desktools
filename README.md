@@ -14,6 +14,33 @@ Windows 11向けのPDF編集ツールです。複数のPDFや画像を追加し�
 
 登録は現在のWindowsユーザーに適用され、既定のPDFアプリはそのままです。エクスプローラーから開くたびに新しいウィンドウが起動します。実行ファイルの場所を変えた場合は、移動先で登録し直してください。
 
+### コマンドやVBAから起動する
+
+設定の「PDF DeskToolsについて → 起動オプション」または `PdfDeskTools.exe --help` から、同じヘルプとコピーできる例を開けます。
+
+```powershell
+& "C:\Tools\PdfDeskTools.exe" --view --zoom 100 --page 3 --no-history --no-restore "C:\PDF\タイムカード.pdf"
+```
+
+```vb
+Dim exe As String, pdf As String
+exe = "C:\Tools\PdfDeskTools.exe"
+pdf = "C:\PDF\タイムカード.pdf"
+Shell """" & exe & """ --view --zoom 100 --page 3 --no-history --no-restore """ & pdf & """", vbNormalFocus
+```
+
+| オプション | 動作 |
+| --- | --- |
+| `--view` | 左右のパネルを閉じた閲覧モードで開く |
+| `--zoom` | `75`、`100`、`150`、`200`、`fit-width`、`fit-page` のいずれか |
+| `--page` | 最初に開けたPDFのページ番号を1から指定。範囲外なら先頭を表示して知らせる |
+| `--no-history` | 起動時に指定したPDFをアプリ内の「最近開いたPDF」に追加・更新しない |
+| `--no-restore` | 起動時に指定したPDFの閲覧位置と拡大率を読み込まず、今回の位置も保存しない |
+| `--help` | 起動オプションの画面を開く |
+| `--` | 以降をファイル名として扱う |
+
+指定したページと拡大率は復元より優先します。普段の設定と既存の履歴は保持します。WindowsやOfficeの履歴には適用されません。通常の「最近開いたPDF」は端末内に最大10件を記録し、設定から記録の停止・全消去ができます。
+
 ### ソースからビルドする
 
 .NET 10 **SDK** と Node.js 24 をインストールし、リポジトリのルートから PowerShell で実行します。
