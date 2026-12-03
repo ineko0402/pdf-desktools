@@ -5,9 +5,10 @@
 <title>PDF DeskTools — レイアウト確認</title>
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
-main{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;min-height:0}main.left-closed{grid-template-columns:34px minmax(0,1fr) 245px}main.right-folded{grid-template-columns:205px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}
-aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
-footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
+main{display:grid;min-height:0}
+aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
+footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){aside,.preview{padding:8px}}
+@media(max-width:490px){aside.left-panel,aside.right-panel{position:absolute;z-index:2;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{width:205px}.preview{padding-top:12px}}
 header{min-width:0;flex-wrap:nowrap;background:#eaf0f6;padding-bottom:0;gap:6px}
 
 header>button{flex:none;white-space:nowrap;margin-bottom:5px}
@@ -148,6 +149,91 @@ html[data-theme=dark]{color-scheme:dark}
 #merge-paper{min-height:125px;align-content:center;text-align:center;background:#fff;color:#202d3b;border:1px solid #c7d2df;border-radius:4px;padding:8px;overflow-wrap:anywhere}
 .merge-navigation{display:flex;justify-content:center;align-items:center;gap:8px}
 @media(max-width:520px){.merge-layout{grid-template-columns:1fr}}
+/* The canvas and its controls share a background, with separate space for the PDF. */
+main { --file-track: 205px; --tool-track: 245px; grid-template-columns: var(--file-track) minmax(0, 1fr) var(--tool-track); }
+main.left-closed { --file-track: 34px; }
+main.right-folded { --tool-track: 0px; }
+main.reading { grid-template-columns: minmax(0, 1fr); }
+.preview-pane {
+  --canvas: #edf3f7; --floating: #fff; --control-border: #d6e2e9; --highlight: #087f73;
+  --selection: #e2f5ef; --float-shadow: 0 2px 7px #30445915, 0 7px 20px #3044590d;
+  container-type: inline-size; grid-template-columns: minmax(0, 1fr) 58px;
+  background: var(--canvas); position: relative; padding-bottom: 10px;
+}
+.preview { grid-column: 1; grid-row: 1; background: var(--canvas); padding-inline: 20px; }
+.preview:focus-visible { outline: 2px solid #287e89; outline-offset: -2px; }
+.preview-pane .paper { border-radius: 3px; box-shadow: 0 4px 18px #324a6122; }
+.reading .preview-pane, .no-document .preview-pane { grid-template-columns: minmax(0, 1fr); }
+.reading .floating-tools, .no-document .floating-tools { display: none; }
+.floating-tools {
+  grid-column: 2; grid-row: 1; z-index: 2; display: grid; align-self: start;
+  justify-self: center; gap: 8px; padding-block: 18px; align-content: start;
+}
+.floating-tools button {
+  width: 37px; height: 37px; display: grid; place-items: center; padding: 0;
+  background: var(--floating); border: 1px solid var(--control-border); border-radius: 10px;
+  color: #3d5466; box-shadow: var(--float-shadow);
+}
+.floating-tools button:is(:hover,[aria-pressed=true]) {
+  background: var(--selection); border-color: #abd9d1; color: var(--highlight);
+}
+.floating-tools .ui-icon { width: 20px; height: 20px; }
+.right-panel .side-heading { margin-bottom: 14px; }
+.right-panel .stack { grid-template-columns: minmax(0, 1fr); }
+.right-panel .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.right-panel :is(button, label) { min-width: 0; overflow-wrap: anywhere; }
+.right-panel .side-heading h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.navigation {
+  grid-column: 1 / -1; grid-row: 2; justify-self: center; align-self: center;
+  max-width: calc(100% - 10px); padding: 5px 7px; gap: 5px;
+  border: 1px solid var(--control-border); border-radius: 13px;
+  background: var(--floating); box-shadow: var(--float-shadow);
+}
+.navigation button {
+  flex: none; width: 30px; height: 31px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: inherit;
+}
+.navigation button:hover:enabled { background: var(--selection); color: var(--highlight); }
+.navigation button:disabled { opacity: .4; cursor: default; }
+.navigation .page-count { display: flex; flex: none; align-items: center; gap: 4px; font-size: 14px; padding-inline: 2px; }
+.navigation #page { min-width: 2.2em; width: 2.5em; padding: 3px; font-variant-numeric: tabular-nums; border-color: var(--control-border); }
+.navigation #page-slider {
+  appearance: none; flex: 0 1 144px; width: 144px; min-width: 46px; height: 24px;
+  padding: 0; margin: 0 5px; background: transparent; border: 0; cursor: pointer;
+}
+#page-slider::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 8px;
+  background: linear-gradient(to right, var(--highlight) var(--page-progress, 0%), var(--control-border) 0);
+}
+#page-slider::-webkit-slider-thumb {
+  appearance: none; width: 13px; height: 13px; margin-top: -4px; border-radius: 50%;
+  background: var(--highlight); border: 2px solid var(--floating); box-shadow: 0 0 0 1px var(--highlight);
+}
+#page-slider::-moz-range-track { height: 5px; border-radius: 8px; background: var(--control-border); }
+#page-slider::-moz-range-progress { height: 5px; border-radius: 8px; background: var(--highlight); }
+#page-slider::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--floating); background: var(--highlight); }
+#page-slider:disabled { opacity: .45; cursor: default; }
+@container (max-width: 380px) { .navigation #page-slider { display: none; } }
+@media (max-width: 700px) {
+  main { --file-track: 135px; --tool-track: 185px; }
+  .preview-pane { grid-template-columns: minmax(0, 1fr) 46px; }
+  .preview { padding-inline: 8px; }
+}
+@media (max-width: 490px) {
+  main { --file-track: 34px; --tool-track: 0px; }
+  main aside.right-panel { inset-inline-end: 46px; border-radius: 8px 0 0 8px; }
+  .floating-tools { padding-block: 10px; }
+  .navigation { gap: 2px; padding: 3px 4px; }
+  .navigation button { width: 26px; }
+}
+[data-theme=dark] .preview-pane {
+  --canvas: #161f2a; --floating: #253243; --control-border: #526578; --highlight: #8ee1d0;
+  --selection: #304c51; --float-shadow: 0 3px 12px #0005;
+}
+[data-theme=dark] .preview-pane :is(.preview,.navigation) { background: var(--canvas); }
+[data-theme=dark] .preview-pane .navigation { background: var(--floating); border-color: var(--control-border); }
+[data-theme=dark] .floating-tools button { background: var(--floating); border-color: var(--control-border); color: #d8e6f4; }
+[data-theme=dark] .floating-tools button:is(:hover,[aria-pressed=true]) { background: var(--selection); color: var(--highlight); }
 </style>
 <!--
 Material Symbols Outlined by Google, https://github.com/google/material-design-icons
@@ -445,17 +531,18 @@ SVGs are embedded as symbols and inherit the control color.
     </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
     <div id="empty-preview" hidden><button id="open-from-preview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button><h2><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
   </section>
+  <nav id="tabs" class="floating-tools" aria-label="ツール"></nav>
   <form id="navigation" class="navigation" aria-label="ページ移動">
     <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
     <button type="button" data-page="previous" title="前のページ" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
-    <input id="page" type="text" inputmode="numeric" autocomplete="off" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
+    <input id="page-slider" type="range" min="1" max="2" value="2" aria-label="ページ位置">
+    <div class="page-count"><input id="page" type="text" inputmode="numeric" autocomplete="off" value="2" aria-label="ページ番号"><span id="page-total">/ 2</span></div>
     <button type="button" data-page="next" title="次のページ" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
     <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
   </form>
   </div>
-  <aside class="right right-panel" aria-label="ツールパネル">
-    <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg></button></div>
-    <div class="tabs" aria-label="ツール" id="tabs"></div>
+  <aside class="right right-panel" id="right-panel" aria-label="ツールパネル">
+    <div class="side-heading"><h2 id="tool-heading">ページ</h2><button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg></button></div>
     <section class="stack" data-panel="表示" hidden>
       <label>拡大率 <select id="panel-zoom"></select></label>
       <label><span><input type="checkbox"> 連続表示</span></label>
@@ -574,7 +661,6 @@ SVGs are embedded as symbols and inherit the control color.
       <small>確認用のサンプルです</small>
     </section>
   </aside>
-  <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
 </main>
 <dialog id="settings-preview" aria-labelledby="settings-heading">
   <form class="stack" method="dialog">
@@ -1088,7 +1174,18 @@ function displayPage(number) {
     }
   }
   byId('page').value = documentPage();
-  byId('page-total').textContent = '/ ' + documentPages().length;
+  const count = documentPages().length;
+  const index = documentPage();
+  byId('page-total').textContent = '/ ' + count;
+  const slider = byId('page-slider');
+  slider.max = Math.max(1, count);
+  slider.value = Math.max(1, index);
+  slider.disabled = count < 2;
+  slider.setAttribute('aria-valuetext', index + ' / ' + count + ' ページ');
+  slider.style.setProperty('--page-progress', (count > 1 ? (index - 1) / (count - 1) * 100 : 0) + '%');
+  for (const button of byId('navigation').querySelectorAll('[data-page]')) {
+    button.disabled = ['first','previous'].includes(button.dataset.page) ? index <= 1 : index >= count;
+  }
   renderThumbs();
   renderFileTabs();
   updateSaveLocation();
@@ -1554,31 +1651,37 @@ byId('undo-page-edit').onclick = () => {
 };
 displayPage(page);
 const tabs = { 表示:'visibility', ページ:'description', 書き込み:'draw', 出力:'output' };
-function chooseTab(name) {
+function refreshToolSelection() {
+  const expanded = !workspace.classList.contains('right-folded');
+  const selected = privacyOpen ? '出力' : currentTab;
+  for (const button of byId('tabs').children) {
+    const active = expanded && button.dataset.name === selected;
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-expanded', String(active));
+  }
+}
+function chooseTab(name, show = true) {
   if (currentTab === 'ページ' && name !== 'ページ' && pageEdit) cancelPageEdit();
   currentTab = name;
   refreshPageEdit();
   privacyOpen = name === '公開前チェック';
   refreshCleanup();
-  workspace.classList.remove('right-folded');
+  workspace.classList.toggle('right-folded', !show);
+  byId('tool-heading').textContent = name;
   for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
-  for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === (privacyOpen ? '出力' : name)));
+  refreshToolSelection();
 }
-for (const [name, icon] of Object.entries(tabs)) {
-  for (const parent of [byId('tabs'), byId('rail')]) {
-    const button = document.createElement('button');
-    button.innerHTML = iconMarkup(icon) + (parent === byId('tabs') ? ' ' + name : '');
-    button.title = name;
-    button.setAttribute('aria-label', name);
-    button.dataset.name = name;
-    button.onclick = () => {
-      chooseTab(name);
-      [...byId('tabs').children].find(tab => tab.dataset.name === name)?.focus();
-    };
-    parent.append(button);
-  }
+for (const [name, glyph] of Object.entries(tabs)) {
+  const button = document.createElement('button');
+  button.innerHTML = iconMarkup(glyph);
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-controls', 'right-panel');
+  button.dataset.name = name;
+  button.onclick = () => chooseTab(name);
+  byId('tabs').append(button);
 }
-chooseTab('ページ');
+chooseTab('ページ', !matchMedia('(max-width:490px)').matches);
 byId('rotate-angle').onchange = event => {
   const icon = ['rotate_right', 'rotate_left', 'rotate_right'][event.target.selectedIndex];
   for (const rotation of document.querySelectorAll('[data-panel="ページ"] button use')) {
@@ -1656,6 +1759,10 @@ for (const button of document.querySelectorAll('[data-action]')) {
   button.onclick = () => {
     if (button.dataset.action === 'search') return toggleSearch();
     workspace.classList.toggle(button.dataset.action === 'left' ? 'left-closed' : 'right-folded');
+    if (button.dataset.action === 'right') {
+      refreshToolSelection();
+      byId('tabs').querySelector(`[data-name="${privacyOpen ? '出力' : currentTab}"]`)?.focus();
+    }
   };
 }
 byId('reading').onclick = () => {
@@ -1668,6 +1775,7 @@ byId('reading').onclick = () => {
   byId('reading').querySelector('.wide-label').textContent = label;
   byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
 };
+byId('page-slider').oninput = event => navigateDocument(event.target.value);
 byId('navigation').onsubmit = event => {
   event.preventDefault();
   const input = byId('page').value.trim().normalize('NFKC');
