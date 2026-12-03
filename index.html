@@ -89,9 +89,9 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 #save-location{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:5px;white-space:nowrap;text-align:left;padding:3px 6px}
 #save-location-name{overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 .sample-path{overflow-wrap:anywhere}
-#about-dialog,#folder-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
-#about-dialog::backdrop,#folder-dialog::backdrop{background:#17283a55}
-#about-dialog :is(h2,p),#folder-dialog :is(h2,p){margin:0}
+#about-dialog,#folder-dialog,#recent-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#about-dialog::backdrop,#folder-dialog::backdrop,#recent-dialog::backdrop{background:#17283a55}
+#about-dialog :is(h2,p),#folder-dialog :is(h2,p),#recent-dialog h2{margin:0}
 @media(max-width:490px){#save-location{display:none}}
 @media(max-width:680px){
   #search-open .wide-label{display:none}
@@ -388,10 +388,7 @@ SVGs are embedded as symbols and inherit the control color.
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg></button></div>
     <div class="stack">
       <button id="open-sample"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button>
-      <details id="recent-details">
-        <summary><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</summary>
-        <div id="recent-files" class="recent-list"></div>
-      </details>
+      <button id="open-recent" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
       <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
     </div>
     <fieldset><legend>出力順</legend>
@@ -404,7 +401,7 @@ SVGs are embedded as symbols and inherit the control color.
       <div id="thumbs" class="thumbs"></div>
     </fieldset>
   </aside>
-  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
+  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-haspopup="dialog" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
   <div class="preview-pane">
   <section class="preview" tabindex="0" aria-label="プレビュー">
     <form class="search" id="search" hidden>
@@ -478,12 +475,12 @@ SVGs are embedded as symbols and inherit the control color.
       <hr>
       <label>回転角度<select id="rotate-angle"><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
       <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> 表示中のページを回転</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> このファイルの全ページを回転</button>
-      <details><summary>ページの移動・複製</summary><div class="stack">
+      <fieldset class="stack"><legend>ページの移動・複製</legend>
         <div class="tools"><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_upward"></use></svg> 上へ</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_downward"></use></svg> 下へ</button></div>
         <label>移動先のページ番号<input type="number" value="1" min="1"></label>
         <button disabled>チェックしたページを移動</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> チェックしたページを回転</button>
         <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-content_copy"></use></svg> 表示中のページを複製</button>
-      </div></details>
+      </fieldset>
     </section>
     <section class="stack" data-panel="書き込み" hidden>
       <div class="tools" id="writing-tools"></div>
@@ -534,25 +531,25 @@ SVGs are embedded as symbols and inherit the control color.
       <strong>公開前チェック</strong>
       <p class="privacy-source">元のPDF <span id="privacy-source"></span></p>
       <p class="privacy-note">選んだ削除は、別名保存するPDFに適用します。元のPDFは変更されません。</p>
-      <details open>
-        <summary>ドキュメント情報</summary>
+      <fieldset class="stack">
+        <legend>ドキュメント情報</legend>
         <div class="stack">
           <label class="choice"><input type="checkbox" data-cleanup="タイトル">タイトルを削除<br>スタンプ検証</label>
           <label class="choice"><input type="checkbox" data-cleanup="作成者名">作成者名を削除<br>検証チーム</label>
           <label class="choice"><input type="checkbox" data-cleanup="件名・キーワード">件名・キーワードを削除<br>検証用</label>
         </div>
-      </details>
-      <details>
-        <summary>コメント・添付ファイル</summary>
+      </fieldset>
+      <fieldset class="stack">
+        <legend>コメント・添付ファイル</legend>
         <label class="choice"><input type="checkbox" data-cleanup="コメント">コメントを削除（2件）</label>
         <label class="choice"><input type="checkbox" data-cleanup="添付ファイル">添付ファイルを削除（1件）</label>
-      </details>
-      <details>
-        <summary>しおり・リンク</summary>
+      </fieldset>
+      <fieldset class="stack">
+        <legend>しおり・リンク</legend>
         <p>しおり 2件 · 内部リンク 1件</p>
         <p>外部リンク 1件 · example.org/guide</p>
         <label class="choice"><input type="checkbox" data-cleanup="外部リンク">外部リンクを削除（1件）</label>
-      </details>
+      </fieldset>
       <fieldset class="stack"><legend>墨消し</legend>
         <button id="plan-redaction">表示中のページに墨消し予定を追加</button>
         <button id="remove-redaction" hidden>このページの墨消し予定を取り消す</button>
@@ -577,6 +574,13 @@ SVGs are embedded as symbols and inherit the control color.
     <hr>
     <button type="button" id="open-about">PDF DeskToolsについて</button>
     <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
+  </form>
+</dialog>
+<dialog id="recent-dialog" aria-labelledby="recent-title">
+  <form class="stack" method="dialog">
+    <h2 id="recent-title">最近開いたPDF</h2>
+    <div id="recent-files" class="recent-list"></div>
+    <button autofocus>閉じる</button>
   </form>
 </dialog>
 <dialog id="about-dialog" aria-labelledby="about-title">
@@ -727,8 +731,13 @@ function renderRecent() {
       const folder = document.createElement('small');
       folder.textContent = file.folder;
       open.append(folder);
-      open.onclick = () => openSample(index);
+      open.type = 'button';
+      open.onclick = () => {
+        if (byId('recent-dialog').open) byId('recent-dialog').close();
+        openSample(index);
+      };
       const remove = document.createElement('button');
+      remove.type = 'button';
       remove.innerHTML = iconMarkup('close');
       remove.setAttribute('aria-label', file.name + '.pdf を履歴から削除');
       remove.title = '履歴から削除';
@@ -952,12 +961,7 @@ byId('open-sample').onclick = () => {
   else byId('status').textContent = 'サンプルの2ファイルが開いています。';
 };
 byId('open-from-preview').onclick = byId('rail-open').onclick = () => byId('open-sample').click();
-byId('rail-recent').onclick = () => {
-  workspace.classList.remove('left-closed');
-  const recent = byId('recent-details');
-  recent.open = true;
-  recent.querySelector('summary').focus();
-};
+byId('open-recent').onclick = byId('rail-recent').onclick = () => byId('recent-dialog').showModal();
 const activePage = () => pages[page - 1];
 function displayPage(number) {
   preview.scrollTo(0, 0);
