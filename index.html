@@ -114,30 +114,297 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 .recent-entry button:first-child{text-align:left;overflow-wrap:anywhere}
 .recent-list p{margin:0;color:#465b72}
 #empty-preview .recent-list{margin:8px auto;max-width:min(320px,100%);text-align:left}
+.icon-library{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.ui-icon{display:inline-block;vertical-align:-.24em;width:1.15em;height:1.15em;flex:none;fill:currentColor;pointer-events:none}
+button .ui-icon:has(+ span),summary .ui-icon,h2 .ui-icon{margin-inline-end:.28em}
+.rail button{padding-inline:2px}
+@media(max-width:490px){#open-settings .wide-label{display:none}}
+html[data-theme=dark]{color-scheme:dark}
+[data-theme=dark] body{color:#e4edf8;background:#232c38}
+[data-theme=dark] :is(header,.navigation,.file-tab,.rail){background:#283444}
+[data-theme=dark] .file-tab:has([aria-current=true]),[data-theme=dark] :is(footer,dialog,#context-actions,.search){background:#202a37;color:#e4edf8}
+[data-theme=dark] :is(header,footer,aside,fieldset,hr,.navigation,.file-tab,dialog,#context-actions,.search){border-color:#526579}
+[data-theme=dark] :is(button,input,select){background:#303e50;color:inherit;border-color:#65788c}
+[data-theme=dark] button:hover,[data-theme=dark] button:is([aria-pressed=true],[aria-selected=true],[aria-current=true]){background:#39577c;border-color:#7a9eca}
+[data-theme=dark] .preview,[data-theme=dark] .preview-pane{background:#161f2a}
+[data-theme=dark] :is(.status,.tab-unsaved,.search span,.thumb-list-label small,.recent-list :is(p,small),.opened-file small,.replacement-badge){color:#b9d2f0}
+[data-theme=dark] :is(.privacy-note,.privacy-summary,.change-note){background:#344967}
+[data-theme=dark] a{color:#a5cbff}
+[data-theme=dark] .paper,[data-theme=dark] .timecard{color-scheme:light;color:#202d3b}
+@media(max-width:490px){[data-theme=dark] aside:is(.left-panel,.right-panel){background:#232c38}}
 </style>
-<header><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
+<!--
+Material Symbols Outlined by Google, https://github.com/google/material-design-icons
+SVGs are embedded as symbols and inherit the control color.
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
+<symbol id="icon-folder_open" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></symbol>
+<symbol id="icon-history" viewBox="0 -960 960 960"><path d="M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z"/></symbol>
+<symbol id="icon-close" viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-search" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></symbol>
+<symbol id="icon-settings" viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/></symbol>
+<symbol id="icon-first_page" viewBox="0 -960 960 960"><path d="M240-240v-480h80v480h-80Zm440 0L440-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-last_page" viewBox="0 -960 960 960"><path d="m280-240-56-56 184-184-184-184 56-56 240 240-240 240Zm360 0v-480h80v480h-80Z"/></symbol>
+<symbol id="icon-chevron_left" viewBox="0 -960 960 960"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-chevron_right" viewBox="0 -960 960 960"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></symbol>
+<symbol id="icon-arrow_upward" viewBox="0 -960 960 960"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></symbol>
+<symbol id="icon-arrow_downward" viewBox="0 -960 960 960"><path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"/></symbol>
+<symbol id="icon-undo" viewBox="0 -960 960 960"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></symbol>
+<symbol id="icon-redo" viewBox="0 -960 960 960"><path d="M396-200q-97 0-166.5-63T160-420q0-94 69.5-157T396-640h252L544-744l56-56 200 200-200 200-56-56 104-104H396q-63 0-109.5 40T240-420q0 60 46.5 100T396-280h284v80H396Z"/></symbol>
+<symbol id="icon-rotate_right" viewBox="0 -960 960 960"><path d="M522-80v-82q34-5 66.5-18t61.5-34l56 58q-42 32-88 51.5T522-80Zm-80 0Q304-98 213-199.5T122-438q0-75 28.5-140.5t77-114q48.5-48.5 114-77T482-798h6l-62-62 56-58 160 160-160 160-56-56 64-64h-8q-117 0-198.5 81.5T202-438q0 104 68 182.5T442-162v82Zm322-134-58-56q21-29 34-61.5t18-66.5h82q-5 50-24.5 96T764-214Zm76-264h-82q-5-34-18-66.5T706-606l58-56q32 39 51 86t25 98Z"/></symbol>
+<symbol id="icon-content_copy" viewBox="0 -960 960 960"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></symbol>
+<symbol id="icon-file_download" viewBox="0 0 24 24"><path d="M6 20q-.825 0-1.412-.587Q4 18.825 4 18v-3h2v3h12v-3h2v3q0 .825-.587 1.413Q18.825 20 18 20Zm6-4-5-5 1.4-1.45 2.6 2.6V4h2v8.15l2.6-2.6L17 11Z"/></symbol>
+<symbol id="icon-call_split" viewBox="0 -960 960 960"><path d="M440-160v-304L240-664v104h-80v-240h240v80H296l224 224v336h-80Zm154-376-58-58 128-126H560v-80h240v240h-80v-104L594-536Z"/></symbol>
+<symbol id="icon-add" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></symbol>
+<symbol id="icon-swap_horiz" viewBox="0 -960 960 960"><path d="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/></symbol>
+<symbol id="icon-delete" viewBox="0 -960 960 960"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></symbol>
+<symbol id="icon-left_panel_open" viewBox="0 -960 960 960"><path d="M500-640v320l160-160-160-160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm120-80v-560H200v560h120Zm80 0h360v-560H400v560Zm-80 0H200h120Z"/></symbol>
+<symbol id="icon-left_panel_close" viewBox="0 -960 960 960"><path d="M660-320v-320L500-480l160 160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm120-80v-560H200v560h120Zm80 0h360v-560H400v560Zm-80 0H200h120Z"/></symbol>
+<symbol id="icon-right_panel_close" viewBox="0 -960 960 960"><path d="M300-640v320l160-160-160-160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm440-80h120v-560H640v560Zm-80 0v-560H200v560h360Zm80 0h120-120Z"/></symbol>
+<symbol id="icon-visibility" viewBox="0 -960 960 960"><path d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-300Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z"/></symbol>
+<symbol id="icon-description" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></symbol>
+<symbol id="icon-draw" viewBox="0 -960 960 960"><path d="M160-120v-170l527-526q12-12 27-18t30-6q16 0 30.5 6t25.5 18l56 56q12 11 18 25.5t6 30.5q0 15-6 30t-18 27L330-120H160Zm80-80h56l393-392-28-29-29-28-392 393v56Zm560-503-57-57 57 57Zm-139 82-29-28 57 57-28-29ZM560-120q74 0 137-37t63-103q0-36-19-62t-51-45l-59 59q23 10 36 22t13 26q0 23-36.5 41.5T560-200q-17 0-28.5 11.5T520-160q0 17 11.5 28.5T560-120ZM183-426l60-60q-20-8-31.5-16.5T200-520q0-12 18-24t76-37q88-38 117-69t29-70q0-55-44-87.5T280-840q-45 0-80.5 16T145-785q-11 13-9 29t15 26q13 11 29 9t27-13q14-14 31-20t42-6q41 0 60.5 12t19.5 28q0 14-17.5 25.5T262-654q-80 35-111 63.5T120-520q0 32 17 54.5t46 39.5Z"/></symbol>
+<symbol id="icon-output" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v80h-80v-80H200v560h560v-80h80v80q0 33-23.5 56.5T760-120H200Zm480-160-56-56 103-104H360v-80h367L624-624l56-56 200 200-200 200Z"/></symbol>
+<symbol id="icon-save_as" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h480l160 160v212q-19-8-39.5-10.5t-40.5.5v-169L647-760H200v560h240v80H200Zm0-640v560-560ZM520-40v-123l221-220q9-9 20-13t22-4q12 0 23 4.5t20 13.5l37 37q8 9 12.5 20t4.5 22q0 11-4 22.5T863-260L643-40H520Zm300-263-37-37 37 37ZM580-100h38l121-122-18-19-19-18-122 121v38Zm141-141-19-18 37 37-18-19ZM240-560h360v-160H240v160Zm240 320h4l116-115v-5q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Z"/></symbol>
+<symbol id="icon-print" viewBox="0 -960 960 960"><path d="M640-640v-120H320v120h-80v-200h480v200h-80Zm-480 80h640-640Zm560 100q17 0 28.5-11.5T760-500q0-17-11.5-28.5T720-540q-17 0-28.5 11.5T680-500q0 17 11.5 28.5T720-460Zm-80 260v-160H320v160h320Zm80 80H240v-160H80v-240q0-51 35-85.5t85-34.5h560q51 0 85.5 34.5T880-520v240H720v160Zm80-240v-160q0-17-11.5-28.5T760-560H200q-17 0-28.5 11.5T160-520v160h80v-80h480v80h80Z"/></symbol>
+<symbol id="icon-merge" viewBox="0 -960 960 960"><path d="m256-120-56-56 193-194q23-23 35-52t12-61v-204l-64 63-56-56 160-160 160 160-56 56-64-63v204q0 32 12 61t35 52l193 194-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-image" viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm40-80h480L570-480 450-320l-90-120-120 160Zm-40 80v-560 560Z"/></symbol>
+<symbol id="icon-grid_view" viewBox="0 -960 960 960"><path d="M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z"/></symbol>
+<symbol id="icon-view_list" viewBox="0 -960 960 960"><path d="M360-240h440v-107H360v107ZM160-613h120v-107H160v107Zm0 187h120v-107H160v107Zm0 186h120v-107H160v107Zm200-186h440v-107H360v107Zm0-187h440v-107H360v107ZM160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Z"/></symbol>
+<symbol id="icon-toc" viewBox="0 -960 960 960"><path d="M120-280v-80h560v80H120Zm0-160v-80h560v80H120Zm0-160v-80h560v80H120Zm680 320q-17 0-28.5-11.5T760-320q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280Zm0-160q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440Zm0-160q-17 0-28.5-11.5T760-640q0-17 11.5-28.5T800-680q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600Z"/></symbol>
+<symbol id="icon-fullscreen" viewBox="0 -960 960 960"><path d="M120-120v-200h80v120h120v80H120Zm520 0v-80h120v-120h80v200H640ZM120-640v-200h200v80H200v120h-80Zm640 0v-120H640v-80h200v200h-80Z"/></symbol>
+<symbol id="icon-fullscreen_exit" viewBox="0 -960 960 960"><path d="M240-120v-120H120v-80h200v200h-80Zm400 0v-200h200v80H720v120h-80ZM120-640v-80h120v-120h80v200H120Zm520 0v-200h80v120h120v80H640Z"/></symbol>
+<symbol id="icon-fit_screen" viewBox="0 -960 960 960"><path d="M800-600v-120H680v-80h120q33 0 56.5 23.5T880-720v120h-80Zm-720 0v-120q0-33 23.5-56.5T160-800h120v80H160v120H80Zm600 440v-80h120v-120h80v120q0 33-23.5 56.5T800-160H680Zm-520 0q-33 0-56.5-23.5T80-240v-120h80v120h120v80H160Zm80-160v-320h480v320H240Zm80-80h320v-160H320v160Zm0 0v-160 160Z"/></symbol>
+<symbol id="icon-width_normal" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h160v-480H160v480Zm240 0h160v-480H400v480Zm240 0h160v-480H640v480Zm-240 0v-480 480Z"/></symbol>
+<symbol id="icon-keyboard_arrow_up" viewBox="0 -960 960 960"><path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"/></symbol>
+<symbol id="icon-keyboard_arrow_down" viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></symbol>
+<symbol id="icon-rotate_left" viewBox="0 -960 960 960"><path d="M440-80q-50-5-96-24.5T256-156l56-58q29 21 61.5 34t66.5 18v82Zm80 0v-82q104-15 172-93.5T760-438q0-117-81.5-198.5T480-718h-8l64 64-56 56-160-160 160-160 56 58-62 62h6q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-438q0 137-91 238.5T520-80ZM198-214q-32-42-51.5-88T122-398h82q5 34 18 66.5t34 61.5l-58 56Zm-76-264q6-51 25-98t51-86l58 56q-21 29-34 61.5T204-478h-82Z"/></symbol>
+</svg>
+<header><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード" title="閲覧モード"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fullscreen"></use></svg><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span class="wide-label">設定</span></button></header>
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
-    <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
+    <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg></button></div>
     <div class="stack">
-      <button id="open-sample">PDFを開く</button>
-      <details>
-        <summary>最近開いたPDF</summary>
+      <button id="open-sample"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button>
+      <details id="recent-details">
+        <summary><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</summary>
         <div id="recent-files" class="recent-list"></div>
       </details>
       <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
     </div>
     <fieldset><legend>出力順</legend>
-      <div class="tools"><button id="show-pages" aria-pressed="true">ページ一覧</button><button id="show-outline" aria-pressed="false">PDFの目次</button></div>
+      <div class="tools"><button id="show-pages" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-description"></use></svg> ページ一覧</button><button id="show-outline" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-toc"></use></svg>PDFの目次</button></div>
       <div id="outline-list" class="stack" hidden><button id="outline-start">タイムカード</button></div>
       <div id="page-view-controls" class="page-view-controls" role="group" aria-label="出力順の表示形式">
-        <button data-page-view="thumbnail" aria-pressed="true">サムネイル</button>
-        <button data-page-view="list" aria-pressed="false">一覧</button>
+        <button data-page-view="thumbnail" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button>
+        <button data-page-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
       </div>
       <div id="thumbs" class="thumbs"></div>
     </fieldset>
   </aside>
-  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く">▤</button></aside>
+  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
   <div class="preview-pane">
   <section class="preview" tabindex="0" aria-label="プレビュー">
     <form class="search" id="search" hidden>
@@ -148,9 +415,9 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
       </select>
       <button>検索</button>
       <span id="search-count" aria-live="polite"></span>
-      <button type="button" id="previous-match" aria-label="前の一致" disabled>↑</button>
-      <button type="button" id="next-match" aria-label="次の一致" disabled>↓</button>
-      <button type="button" data-action="search" aria-label="検索バーを閉じる">×</button>
+      <button type="button" id="previous-match" aria-label="前の一致" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-keyboard_arrow_up"></use></svg></button>
+      <button type="button" id="next-match" aria-label="次の一致" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-keyboard_arrow_down"></use></svg></button>
+      <button type="button" data-action="search" aria-label="検索バーを閉じる"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg></button>
     </form>
     <div class="comparison" id="comparison" hidden aria-label="差し替え前後のプレビュー">
       <button id="compare-old" aria-pressed="true">差し替え前</button><button id="compare-new" aria-pressed="false">差し替え後</button>
@@ -163,18 +430,18 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
       <tr><td>11/19</td><td>09:00</td><td id="card-time"></td></tr>
       <tr><td>11/20</td><td>09:00</td><td>18:00</td></tr></tbody></table>
     </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
-    <div id="empty-preview" hidden><button id="open-from-preview">PDFを開く</button><h2>最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
+    <div id="empty-preview" hidden><button id="open-from-preview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button><h2><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
   </section>
   <form id="navigation" class="navigation" aria-label="ページ移動">
-    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ">|‹</button>
-    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ">‹</button>
+    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
+    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
     <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
-    <button type="button" data-page="next" title="次のページ" aria-label="次のページ">›</button>
-    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ">›|</button>
+    <button type="button" data-page="next" title="次のページ" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
+    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
   </form>
   </div>
   <aside class="right right-panel" aria-label="ツールパネル">
-    <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ">›</button></div>
+    <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg></button></div>
     <div class="tabs" aria-label="ツール" id="tabs"></div>
     <section class="stack" data-panel="表示" hidden>
       <label>拡大率 <select id="panel-zoom"></select></label>
@@ -184,9 +451,9 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
     <section class="stack" data-panel="ページ" hidden>
       <p class="change-note" id="page-selection"></p>
       <div class="tools" id="page-tools">
-        <button data-edit="add" aria-pressed="false">＋ 追加</button>
-        <button data-edit="replace" aria-pressed="false">⇄ 差し替え</button>
-        <button data-edit="delete" aria-pressed="false">− 削除</button>
+        <button data-edit="add" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-add"></use></svg> 追加</button>
+        <button data-edit="replace" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-swap_horiz"></use></svg> 差し替え</button>
+        <button data-edit="delete" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-delete"></use></svg> 削除</button>
       </div>
       <div class="stack" id="page-edit" hidden>
         <div class="stack" id="incoming-file">
@@ -207,15 +474,15 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
         <button id="return-to-replacement" hidden>差し替え対象に戻る</button>
         <div class="stack"><button id="apply-page-edit" disabled></button><button id="cancel-page-edit">キャンセル</button></div>
       </div>
-      <div class="tools"><button id="undo-page-edit" disabled>元に戻す</button><button disabled>やり直す</button></div>
+      <div class="tools"><button id="undo-page-edit" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-undo"></use></svg> 元に戻す</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-redo"></use></svg> やり直す</button></div>
       <hr>
-      <label>回転角度<select><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
-      <button disabled>表示中のページを回転</button><button disabled>このファイルの全ページを回転</button>
+      <label>回転角度<select id="rotate-angle"><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
+      <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> 表示中のページを回転</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> このファイルの全ページを回転</button>
       <details><summary>ページの移動・複製</summary><div class="stack">
-        <div class="tools"><button disabled>上へ</button><button disabled>下へ</button></div>
+        <div class="tools"><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_upward"></use></svg> 上へ</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_downward"></use></svg> 下へ</button></div>
         <label>移動先のページ番号<input type="number" value="1" min="1"></label>
-        <button disabled>チェックしたページを移動</button><button disabled>チェックしたページを回転</button>
-        <button disabled>表示中のページを複製</button>
+        <button disabled>チェックしたページを移動</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> チェックしたページを回転</button>
+        <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-content_copy"></use></svg> 表示中のページを複製</button>
       </div></details>
     </section>
     <section class="stack" data-panel="書き込み" hidden>
@@ -252,14 +519,14 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
     <section class="stack" data-panel="出力" hidden>
       <fieldset class="stack"><legend>表示中のファイル</legend>
         <p class="privacy-source" id="active-save-scope"></p>
-        <button id="save-active-file">このファイルを別名保存</button>
-        <button disabled>印刷用PDFを開く</button>
+        <button id="save-active-file"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-save_as"></use></svg> このファイルを別名保存</button>
+        <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-print"></use></svg> 印刷用PDFを開く</button>
       </fieldset>
       <fieldset class="stack"><legend>結合</legend>
         <p class="privacy-source" id="merged-save-scope"></p>
-        <button id="save-merged-list">一覧を結合して保存</button>
+        <button id="save-merged-list"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-merge"></use></svg> 一覧を結合して保存</button>
       </fieldset>
-      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>指定したページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled>画像を出力</button></fieldset>
+      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>指定したページ</option><option>全ページ</option></select></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-file_download"></use></svg>PDFに抽出</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-call_split"></use></svg> ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-image"></use></svg> 画像を出力</button></fieldset>
       <button id="privacy-open">公開前チェックを開く</button>
     </section>
     <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
@@ -300,6 +567,7 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
 <dialog id="settings-preview" aria-labelledby="settings-heading">
   <form class="stack" method="dialog">
     <h2 id="settings-heading">閲覧の設定</h2>
+    <label>配色<select id="theme-choice"><option value="system">システムに合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
     <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
     <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
     <button type="button" disabled>保存した閲覧位置を消去</button>
@@ -351,14 +619,25 @@ header>button{flex:none;white-space:nowrap;margin-bottom:5px}
   <button id="save-location" hidden><span id="save-location-label"></span><span id="save-location-name"><bdi id="save-location-tail" dir="ltr"></bdi></span></button>
   <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
   <div class="footer-end">
-    <button data-zoom="width" aria-pressed="false">幅に合わせる</button>
-    <button data-zoom="page" aria-pressed="true">1ページ全体</button>
+    <button data-zoom="width" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-width_normal"></use></svg> 幅に合わせる</button>
+    <button data-zoom="page" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fit_screen"></use></svg>1ページ全体</button>
     <select id="footer-zoom" aria-label="拡大率"></select>
-    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open" aria-label="検索" title="検索（Ctrl+F）"><span class="wide-label">検索</span><span class="compact-label" aria-hidden="true">⌕</span></button>
+    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open" aria-label="検索" title="検索（Ctrl+F）"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span class="wide-label">検索</span></button>
   </div>
 </footer>
 <script>
 const byId = id => document.getElementById(id);
+function iconMarkup(name) {
+  return '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' + name + '"></use></svg>';
+}
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+let theme = 'system';
+try { theme = localStorage.getItem('pdf-desktools-mock-theme') || 'system'; } catch {}
+function applyTheme() {
+  document.documentElement.dataset.theme = theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme;
+}
+systemTheme.addEventListener('change', applyTheme);
+applyTheme();
 const workspace = byId('workspace');
 if (matchMedia('(max-width:490px)').matches) workspace.classList.add('left-closed', 'right-folded');
 const search = byId('search');
@@ -450,7 +729,7 @@ function renderRecent() {
       open.append(folder);
       open.onclick = () => openSample(index);
       const remove = document.createElement('button');
-      remove.textContent = '×';
+      remove.innerHTML = iconMarkup('close');
       remove.setAttribute('aria-label', file.name + '.pdf を履歴から削除');
       remove.title = '履歴から削除';
       remove.onclick = () => {
@@ -571,7 +850,7 @@ function fileActions(index, includeOthers = false) {
 }
 function closeButton(index) {
   const close = document.createElement('button');
-  close.textContent = '×';
+  close.innerHTML = iconMarkup('close');
   close.title = files[index].name + '.pdf を閉じる';
   close.setAttribute('aria-label', close.title);
   close.onclick = () => closeFiles([index]);
@@ -627,10 +906,14 @@ byId('copy-version').onclick = async () => {
 const showSettings = () => {
   settings.returnValue = '';
   recordRecent.checked = history.enabled;
+  byId('theme-choice').value = theme;
   settings.showModal();
 };
 settings.addEventListener('close', () => {
   if (settings.returnValue !== 'save') return;
+  theme = byId('theme-choice').value;
+  try { localStorage.setItem('pdf-desktools-mock-theme', theme); } catch {}
+  applyTheme();
   history.enabled = recordRecent.checked;
   if (!history.enabled) history.indices = [];
   saveRecent();
@@ -668,7 +951,13 @@ byId('open-sample').onclick = () => {
   if (missing >= 0) openSample(missing);
   else byId('status').textContent = 'サンプルの2ファイルが開いています。';
 };
-byId('open-from-preview').onclick = () => byId('open-sample').click();
+byId('open-from-preview').onclick = byId('rail-open').onclick = () => byId('open-sample').click();
+byId('rail-recent').onclick = () => {
+  workspace.classList.remove('left-closed');
+  const recent = byId('recent-details');
+  recent.open = true;
+  recent.querySelector('summary').focus();
+};
 const activePage = () => pages[page - 1];
 function displayPage(number) {
   preview.scrollTo(0, 0);
@@ -861,7 +1150,7 @@ function renderThumbs() {
     button.setAttribute('aria-label', '出力順 ' + (index + 1) + '、' + filename.textContent + '、' + source.textContent);
     const badge = document.createElement('small');
     badge.className = 'replacement-badge';
-    badge.textContent = '⇄ 差し替え予定';
+    badge.innerHTML = iconMarkup('swap_horiz') + '差し替え予定';
     badge.hidden = true;
     button.append(previewLabel, listLabel, badge);
     button.onclick = () => displayPage(index + 1);
@@ -1001,7 +1290,7 @@ byId('undo-page-edit').onclick = () => {
 };
 renderThumbs();
 displayPage(page);
-const tabs = { 表示:'◫', ページ:'▤', 書き込み:'✎', 出力:'↗' };
+const tabs = { 表示:'visibility', ページ:'description', 書き込み:'draw', 出力:'output' };
 function chooseTab(name) {
   if (currentTab === 'ページ' && name !== 'ページ' && pageEdit) cancelPageEdit();
   currentTab = name;
@@ -1013,9 +1302,9 @@ function chooseTab(name) {
   for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === (privacyOpen ? '出力' : name)));
 }
 for (const [name, icon] of Object.entries(tabs)) {
-  for (const [parent, label] of [[byId('tabs'), icon + ' ' + name], [byId('rail'), icon]]) {
+  for (const parent of [byId('tabs'), byId('rail')]) {
     const button = document.createElement('button');
-    button.textContent = label;
+    button.innerHTML = iconMarkup(icon) + (parent === byId('tabs') ? ' ' + name : '');
     button.title = name;
     button.setAttribute('aria-label', name);
     button.dataset.name = name;
@@ -1027,6 +1316,14 @@ for (const [name, icon] of Object.entries(tabs)) {
   }
 }
 chooseTab('ページ');
+byId('rotate-angle').onchange = event => {
+  const icon = ['rotate_right', 'rotate_left', 'rotate_right'][event.target.selectedIndex];
+  for (const rotation of document.querySelectorAll('[data-panel="ページ"] button use')) {
+    if (['#icon-rotate_right', '#icon-rotate_left'].includes(rotation.getAttribute('href'))) {
+      rotation.setAttribute('href', '#icon-' + icon);
+    }
+  }
+};
 const tools = { '選択・移動':'properties', テキスト:'text-controls', 図形:'shape-controls', 'ハイライト':'area-tools' };
 for (const [name, target] of Object.entries(tools)) {
   const button = document.createElement('button');
@@ -1103,6 +1400,8 @@ byId('reading').onclick = () => {
   byId('reading').setAttribute('aria-pressed', String(enabled));
   const label = enabled ? '閲覧モードを終了' : '閲覧モード';
   byId('reading').setAttribute('aria-label', label);
+  byId('reading').title = label;
+  byId('reading').querySelector('use').setAttribute('href', enabled ? '#icon-fullscreen_exit' : '#icon-fullscreen');
   byId('reading').querySelector('.wide-label').textContent = label;
   byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
 };
