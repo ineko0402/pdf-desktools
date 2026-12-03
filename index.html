@@ -291,6 +291,31 @@ main.reading { grid-template-columns: minmax(0, 1fr); }
 [data-theme=dark] :is(#organizer-file,#organizer-count,.organizer-page-meta) { color: #b9d2f0; }
 [data-theme=dark] .organizer-view { background: transparent; }
 [data-theme=dark] #organizer-actions [data-batch=delete] { color: #ffc0bd; }
+.left-panel {
+  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); align-content: start;
+  gap: 10px; overflow: hidden;
+}
+.left-panel .side-heading { margin-bottom: 0; }
+.opened-section { min-width: 0; min-height: 0; }
+#opened-heading { margin: 0 0 5px; font-size: 14px; }
+#opened-count { margin-inline-start: 4px; font-weight: 400; }
+#opened-files { max-height: clamp(58px, 22dvh, 170px); overflow: auto; scrollbar-gutter: stable; padding: 2px; }
+.sidebar-pages { margin: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+#organizer-reorder-hint { margin: 4px 0 0; color: #4c6374; font-size: 13px; }
+.organizer-grip {
+  position: absolute; z-index: 1; inset: auto 5px 4px auto; border-radius: 6px;
+  padding: 2px 4px; line-height: 1; cursor: grab;
+}
+.organizer-grip:active { cursor: grabbing; }
+.organizer-view { padding-bottom: 27px; }
+.organizer-card.is-dragging { opacity: .55; }
+.organizer-card.drop-before::before, .organizer-card.drop-after::after {
+  content: ""; position: absolute; inset-block: 0; width: 3px; border-radius: 3px;
+  background: var(--highlight); pointer-events: none;
+}
+.organizer-card.drop-before::before { inset-inline-start: -7px; }
+.organizer-card.drop-after::after { inset-inline-end: -7px; }
+[data-theme=dark] #organizer-reorder-hint { color: #b9d2f0; }
 </style>
 <!--
 Material Symbols Outlined by Google, https://github.com/google/material-design-icons
@@ -540,6 +565,11 @@ SVGs are embedded as symbols and inherit the control color.
 <symbol id="icon-keyboard_arrow_up" viewBox="0 -960 960 960"><path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"/></symbol>
 <symbol id="icon-keyboard_arrow_down" viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></symbol>
 <symbol id="icon-rotate_left" viewBox="0 -960 960 960"><path d="M440-80q-50-5-96-24.5T256-156l56-58q29 21 61.5 34t66.5 18v82Zm80 0v-82q104-15 172-93.5T760-438q0-117-81.5-198.5T480-718h-8l64 64-56 56-160-160 160-160 56 58-62 62h6q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-438q0 137-91 238.5T520-80ZM198-214q-32-42-51.5-88T122-398h82q5 34 18 66.5t34 61.5l-58 56Zm-76-264q6-51 25-98t51-86l58 56q-21 29-34 61.5T204-478h-82Z"/></symbol>
+<symbol id="icon-page-grip" viewBox="0 0 24 24">
+  <circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/>
+  <circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/>
+  <circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>
+</symbol>
 </svg>
 <header><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード" title="閲覧モード"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fullscreen"></use></svg><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span class="wide-label">設定</span></button></header>
 <main id="workspace">
@@ -551,16 +581,18 @@ SVGs are embedded as symbols and inherit the control color.
       <button id="open-sample"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button>
       <button id="open-recent" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
       </div>
-      <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
     </div>
-    <fieldset><legend>表示中のPDFのページ</legend>
+    <section class="opened-section" aria-labelledby="opened-heading">
+      <h2 id="opened-heading">開いているPDF <span id="opened-count"></span></h2>
+      <div id="opened-files" class="stack" tabindex="0" aria-label="開いているファイル"></div>
+    </section>
+    <fieldset class="sidebar-pages"><legend>表示中のPDFのページ</legend>
       <div class="tools"><button id="show-pages" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-description"></use></svg> ページ一覧</button><button id="show-outline" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-toc"></use></svg>PDFの目次</button></div>
       <div id="outline-list" class="stack" hidden><button id="outline-start">タイムカード</button></div>
       <div id="page-view-controls" class="page-view-controls" role="group" aria-label="出力順の表示形式">
         <button data-page-view="thumbnail" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button>
         <button data-page-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
       </div>
-      <button id="organize-pages" aria-controls="organizer" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg> ページを整理</button>
       <div id="thumbs" class="thumbs"></div>
     </fieldset>
   </aside>
@@ -582,7 +614,7 @@ SVGs are embedded as symbols and inherit the control color.
     <section id="organizer" class="organizer" aria-labelledby="organizer-title" hidden>
       <div class="organizer-header">
         <div class="organizer-heading">
-          <div><h2 id="organizer-title">ページを整理</h2><p id="organizer-file"></p></div>
+          <div><h2 id="organizer-title">ページを整理</h2><p id="organizer-file"></p><p id="organizer-reorder-hint">ハンドルをドラッグして並べ替え</p></div>
           <button id="organizer-back" type="button">プレビューに戻る</button>
         </div>
         <div class="organizer-tools">
@@ -660,6 +692,7 @@ SVGs are embedded as symbols and inherit the control color.
       <label>回転角度<select id="rotate-angle"><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
       <button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> 表示中のページを回転</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> このファイルの全ページを回転</button>
       <fieldset class="stack"><legend>ページの移動・複製</legend>
+        <button id="organize-pages" aria-controls="organizer" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg> ページを整理</button>
         <div class="tools"><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_upward"></use></svg> 上へ</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow_downward"></use></svg> 下へ</button></div>
         <label>移動先のページ番号<input type="number" value="1" min="1"></label>
         <button disabled>チェックしたページを移動</button><button disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-rotate_right"></use></svg> チェックしたページを回転</button>
@@ -1012,10 +1045,17 @@ files.push({ name:'タイムカード_全員分', originalName:'タイムカー�
 diskPages.set(bulkSample, ['山田 花子','佐藤 太郎','鈴木 美咲','高橋 健','田中 葵','伊藤 直樹','渡辺 優子','山本 翔']
   .map((name, index) => ({ file:bulkSample, index:index + 1, name, time:'18:00' })));
 diskPages.set(0, diskPages.get(0).map(item => item.index === 2 ? { ...item, time:'16:00' } : item));
+for (const department of ['総務課','経理課','営業一課','営業二課','管理課','業務課']) {
+  const index = files.length;
+  const name = 'タイムカード_' + department + '_2026年11月';
+  files.push({ name, originalName:name, folder:'ドキュメント / サンプル' });
+  diskPages.set(index, [{ file:index, index:1, name:'山田 花子', time:'18:00' }]);
+}
 let page = 2;
 let currentFile = -1;
 let organizing = false;
 let organizerPanelWasFolded = false;
+let draggedOrganizerPage;
 const organizedSelection = new Set();
 let privacyOpen = false;
 let pageEdit = '';
@@ -1305,7 +1345,9 @@ function displayPage(number) {
 }
 function renderOpenedFiles() {
   const list = byId('opened-files');
+  const previousTop = list.scrollTop;
   list.replaceChildren();
+  byId('opened-count').textContent = new Set(pages.map(item => item.file)).size;
   for (const [index, file] of files.entries()) {
     const count = pages.filter(item => item.file === index).length;
     if (!count) continue;
@@ -1333,6 +1375,7 @@ function renderOpenedFiles() {
     row.append(select, closeButton(index));
     list.append(row);
   }
+  list.scrollTop = previousTop;
 }
 function activeSaveScope() {
   const count = pages.filter(item => item.file === currentFile).length;
@@ -1586,6 +1629,29 @@ function refreshOrganizerTools() {
   remove.title = remove.disabled ? '少なくとも1ページ残してください' : '';
   byId('organizer-undo').disabled = !undoEdit;
 }
+function moveOrganizerPage(item, target, after) {
+  if (!item || item === target || item.file !== currentFile || target.file !== currentFile) return false;
+  const next = pages.filter(page => page !== item);
+  next.splice(next.indexOf(target) + Number(after), 0, item);
+  if (next.every((page, index) => page === pages[index])) return false;
+  const visible = activePage();
+  const scroll = preview.scrollTop;
+  undoEdit = { pages:pages.slice(), page, unsaved:files.map(file => file.unsaved) };
+  pages = next;
+  files[currentFile].unsaved = true;
+  resetMatches();
+  displayPage(pages.indexOf(visible) + 1);
+  preview.scrollTop = scroll;
+  const position = documentPages().indexOf(item) + 1;
+  byId('status').textContent = position + 'ページ目に移動しました（サンプル）。';
+  byId('organizer-grid').children[position - 1].querySelector('.organizer-grip').focus({preventScroll:true});
+  return true;
+}
+function clearOrganizerDrag() {
+  draggedOrganizerPage = undefined;
+  for (const card of byId('organizer-grid').children) card.classList.remove('is-dragging', 'drop-before', 'drop-after');
+}
+
 function renderOrganizer() {
   const grid = byId('organizer-grid');
   grid.replaceChildren();
@@ -1643,7 +1709,49 @@ function renderOrganizer() {
       plannedRedactions.has(item) ? '墨消し予定' : ''].filter(Boolean).join(' · ');
     meta.hidden = !meta.textContent;
     open.append(paperSpace, caption, meta);
-    card.append(open, check);
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'organizer-grip';
+    grip.draggable = true;
+    grip.innerHTML = iconMarkup('page-grip');
+    grip.title = 'ドラッグまたは矢印キーで移動';
+    grip.setAttribute('aria-label', number + 'ページ目の並べ替え');
+    grip.ondragstart = event => {
+      draggedOrganizerPage = item;
+      card.classList.add('is-dragging');
+      event.dataTransfer.setData('text/plain', String(number));
+      event.dataTransfer.effectAllowed = 'move';
+    };
+    grip.ondragend = clearOrganizerDrag;
+    grip.onkeydown = event => {
+      const offset = { ArrowLeft:-1, ArrowUp:-1, ArrowRight:1, ArrowDown:1 }[event.key];
+      if (!offset) return;
+      event.preventDefault();
+      const target = documentPages()[index + offset];
+      if (target) moveOrganizerPage(item, target, offset > 0);
+    };
+    const dropAfter = event => {
+      const rect = card.getBoundingClientRect();
+      return event.clientX > rect.left + rect.width / 2;
+    };
+    card.ondragover = event => {
+      if (!draggedOrganizerPage || draggedOrganizerPage === item) return;
+      event.preventDefault();
+      const after = dropAfter(event);
+      card.classList.toggle('drop-after', after);
+      card.classList.toggle('drop-before', !after);
+    };
+    card.ondragleave = event => {
+      if (!card.contains(event.relatedTarget)) card.classList.remove('drop-after', 'drop-before');
+    };
+    card.ondrop = event => {
+      if (!draggedOrganizerPage) return;
+      event.preventDefault();
+      const moving = draggedOrganizerPage;
+      clearOrganizerDrag();
+      moveOrganizerPage(moving, item, dropAfter(event));
+    };
+    card.append(open, check, grip);
     grid.append(card);
   }
   refreshOrganizerTools();
@@ -1651,6 +1759,7 @@ function renderOrganizer() {
 function leaveOrganizer() {
   if (!organizing) return;
   organizing = false;
+  clearOrganizerDrag();
   workspace.classList.toggle('right-folded', organizerPanelWasFolded);
   refreshToolSelection();
 }
@@ -1756,6 +1865,7 @@ function renderThumbs() {
     number.textContent = index + 1;
     const previewLabel = document.createElement('span');
     previewLabel.className = 'thumb-preview';
+    button.ondragstart = event => event.preventDefault();
     previewLabel.append(thumbnail, number);
     const listLabel = document.createElement('span');
     listLabel.className = 'thumb-list-label';
