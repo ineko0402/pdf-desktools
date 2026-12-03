@@ -6,14 +6,36 @@
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}header strong{margin-right:auto}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
 main{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;min-height:0}main.left-closed{grid-template-columns:34px minmax(0,1fr) 245px}main.right-folded{grid-template-columns:205px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}
-aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.reading .preview{grid-column:1}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
-footer{border-top:1px solid #ccd6e1;border-bottom:0;display:grid;grid-template-columns:1fr auto 1fr}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}.status{display:none}footer{grid-template-columns:1fr auto}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
-.file-tabs{display:flex;gap:4px;overflow:auto;min-width:0;margin-right:auto}
-.file-tabs button{white-space:nowrap}
+aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
+footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
+header{min-width:0;flex-wrap:nowrap;background:#eaf0f6;padding-bottom:0;gap:6px}
 header strong{margin-right:0;white-space:nowrap}
-header>button{white-space:nowrap}
+header>button{flex:none;white-space:nowrap;margin-bottom:5px}
+.file-tabs{align-self:stretch;display:flex;align-items:end;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+.file-tab{display:flex;align-items:center;flex:0 0 auto;max-width:100%;min-width:0;border:1px solid #c1ccda;border-bottom:0;border-radius:7px 7px 0 0;background:#e0e8f1}
+.file-tab:has([aria-current=true]){background:#fff;border-color:#849fbe}
+.file-tab button{background:none;border:0;border-radius:0;white-space:nowrap}
+.file-tab button[aria-current=true]{font-weight:600}
+.file-tab button:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.file-tab button:last-child{flex:none;padding-inline:6px}
+.file-tab button:hover{background:#d7e7f9}
+.preview-pane{grid-column:2;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dce5ef}
+.reading .preview-pane{grid-column:1}
+.navigation{justify-content:center;padding:5px 2px;background:#eaf0f6;border-top:1px solid #c1ccda;white-space:nowrap}
+.navigation button{padding-inline:5px}
+.navigation input{width:2.7em}
+#page-total{font-variant-numeric:tabular-nums}
+#context-actions{position:fixed;z-index:6;display:grid;gap:3px;max-width:calc(100vw - 12px);padding:5px;background:#fff;border:1px solid #a8b8cb;border-radius:5px;box-shadow:0 3px 14px #17283a35}
+#context-actions button{text-align:left;border-color:transparent}
+.context-target{outline:2px solid #5388cc;outline-offset:-2px}
+#rename-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#rename-dialog::backdrop{background:#17283a55}
+#rename-dialog h2{margin:0}
+#empty-preview{text-align:center;margin:35px auto}
+.no-document :is(.right-panel,.right-rail){visibility:hidden}
+.compact-label{display:none}
 .area-mark{position:absolute;top:60%;left:15%;padding:2px 5px;background:rgb(255 215 42/.45)}
-@media(max-width:590px){header{flex-wrap:wrap}.file-tabs{order:3;width:100%}}
+
 .privacy-note,.privacy-summary{margin:0;padding:8px;background:#eaf2fe;border-radius:4px}
 .privacy-source{margin:0;overflow-wrap:anywhere}
 #privacy-panel label.choice{display:flex;align-items:start;gap:5px}
@@ -58,20 +80,32 @@ header>button{white-space:nowrap}
 .list-view .thumb-list-label{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:3px 5px;width:100%;align-items:baseline}
 .thumb-list-label small{grid-column:2;font-size:11px;color:#465b72}
 .paper{padding:0}
-.footer-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px}
+.footer-end{margin-left:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;white-space:nowrap}
 .footer-end select{width:auto}
-@media(min-width:701px){footer{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
-@media(max-width:500px){footer{grid-template-columns:1fr;justify-items:center}.footer-end{justify-self:center;justify-content:center}}
+.status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:680px){
+  #search-open .wide-label{display:none}
+  #search-open .compact-label{display:inline}
+  .footer-end [data-zoom]{display:none}
+}
+@media(max-width:490px){
+  main{position:relative}
+  main aside.left-panel,main aside.right-panel{top:0;bottom:0}
+  header{padding-inline:6px}
+  header strong{font-size:12px}
+  #reading .wide-label{display:none}
+  #reading .compact-label{display:inline}
+  .navigation{gap:2px}
+  .navigation button{padding-inline:3px}
+}
 </style>
-<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false">閲覧モード</button><button id="open-settings">設定</button></header>
+<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
     <div class="stack">
       <button id="open-sample">PDFを開く</button>
       <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
-      <label>ファイル名<input type="text" id="rename-preview" aria-label="新しいファイル名（拡張子なし）"></label>
-      <button id="rename-sample">改名</button>
     </div>
     <fieldset><legend>出力順</legend>
       <div class="tools"><button id="show-pages" aria-pressed="true">ページ一覧</button><button id="show-outline" aria-pressed="false">PDFの目次</button></div>
@@ -84,6 +118,7 @@ header>button{white-space:nowrap}
     </fieldset>
   </aside>
   <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く">▤</button></aside>
+  <div class="preview-pane">
   <section class="preview" tabindex="0" aria-label="プレビュー">
     <form class="search" id="search" hidden>
       <input id="search-text" type="search" aria-label="文書内検索" value="原稿">
@@ -101,7 +136,16 @@ header>button{white-space:nowrap}
       <tr><td>11/19</td><td>09:00</td><td id="card-time"></td></tr>
       <tr><td>11/20</td><td>09:00</td><td>18:00</td></tr></tbody></table>
     </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
+    <div id="empty-preview" hidden><button id="open-from-preview">PDFを開く</button></div>
   </section>
+  <form id="navigation" class="navigation" aria-label="ページ移動">
+    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ">|‹</button>
+    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ">‹</button>
+    <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
+    <button type="button" data-page="next" title="次のページ" aria-label="次のページ">›</button>
+    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ">›|</button>
+  </form>
+  </div>
   <aside class="right right-panel" aria-label="ツールパネル">
     <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ">›</button></div>
     <div class="tabs" aria-label="ツール" id="tabs"></div>
@@ -244,25 +288,27 @@ header>button{white-space:nowrap}
     <button autofocus>閉じる</button>
   </form>
 </dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-heading">
+  <form id="rename-form" class="stack">
+    <h2 id="rename-heading">名前を変更</h2>
+    <label>PDF名（拡張子なし）<input id="rename-preview" required autofocus></label>
+    <div class="tools"><button type="button" id="cancel-rename">キャンセル</button><button>変更</button></div>
+  </form>
+</dialog>
+<div id="context-actions" role="menu" aria-label="操作" hidden></div>
 <footer>
   <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
-  <form id="navigation" class="navigation" aria-label="ページ移動">
-    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ">|‹</button>
-    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ">‹</button>
-    <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
-    <button type="button" data-page="next" title="次のページ" aria-label="次のページ">›</button>
-    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ">›|</button>
-  </form>
   <div class="footer-end">
     <button data-zoom="width" aria-pressed="false">幅に合わせる</button>
     <button data-zoom="page" aria-pressed="true">1ページ全体</button>
     <select id="footer-zoom" aria-label="拡大率"></select>
-    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open">検索 <small>Ctrl+F</small></button>
+    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open" aria-label="検索" title="検索（Ctrl+F）"><span class="wide-label">検索</span><span class="compact-label" aria-hidden="true">⌕</span></button>
   </div>
 </footer>
 <script>
 const byId = id => document.getElementById(id);
 const workspace = byId('workspace');
+if (matchMedia('(max-width:490px)').matches) workspace.classList.add('left-closed', 'right-folded');
 const search = byId('search');
 const preview = document.querySelector('.preview');
 const paper = document.querySelector('.paper');
@@ -334,14 +380,113 @@ function jumpFile(index) {
   const first = pages.findIndex(item => item.file === index);
   if (first >= 0) displayPage(first + 1);
 }
-const fileButtons = files.map((file, index) => {
-  const button = document.createElement('button');
-  button.textContent = file.name;
-  button.title = file.name + '.pdf';
-  button.onclick = () => jumpFile(index);
-  byId('file-tabs').append(button);
-  return button;
+const menu = byId('context-actions');
+let menuTarget;
+function dismissMenu(restoreFocus = false) {
+  if (!menuTarget) return;
+  menuTarget.classList.remove('context-target');
+  if (restoreFocus) menuTarget.focus();
+  menuTarget = undefined;
+  menu.hidden = true;
+}
+function bindMenu(target, actions) {
+  target.oncontextmenu = event => {
+    event.preventDefault();
+    dismissMenu();
+    menuTarget = target;
+    target.classList.add('context-target');
+    menu.replaceChildren();
+    for (const [label, action] of actions) {
+      const button = document.createElement('button');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = label;
+      button.onclick = () => { dismissMenu(true); action(); };
+      menu.append(button);
+    }
+    menu.hidden = false;
+    const anchor = target.getBoundingClientRect();
+    const x = event.clientX || anchor.left;
+    const y = event.clientY || anchor.bottom;
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px';
+    menu.firstElementChild.focus();
+  };
+}
+document.addEventListener('pointerdown', event => {
+  if (!menu.contains(event.target)) dismissMenu();
 });
+window.addEventListener('resize', () => dismissMenu());
+menu.onkeydown = event => {
+  const buttons = [...menu.children];
+  const index = buttons.indexOf(document.activeElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
+    if (event.key === 'Escape') event.preventDefault();
+    dismissMenu(true);
+  }
+};
+const renameDialog = byId('rename-dialog');
+const renameInput = byId('rename-preview');
+let renameFile;
+function showRename(index) {
+  renameFile = index;
+  renameInput.value = files[index].name;
+  renameDialog.showModal();
+  renameInput.select();
+}
+byId('cancel-rename').onclick = () => renameDialog.close();
+byId('rename-form').onsubmit = event => {
+  event.preventDefault();
+  const name = renameInput.value.trim();
+  if (!name) return;
+  files[renameFile].name = name;
+  renameDialog.close();
+  renderThumbs();
+  displayPage(page);
+};
+function closeFiles(indices) {
+  cancelPageEdit();
+  undoEdit = { pages: pages.slice(), page };
+  const previous = activePage();
+  pages = pages.filter(item => !indices.includes(item.file));
+  renderThumbs();
+  displayPage(Math.max(0, pages.indexOf(previous)) + 1);
+  byId('status').textContent = indices.length === 1 ? files[indices[0]].name + '.pdf を閉じました。' : 'ほかのPDFを閉じました。';
+}
+function fileActions(index, includeOthers = false) {
+  const actions = [['名前を変更', () => showRename(index)], ['このPDFを閉じる', () => closeFiles([index])]];
+  const others = [...new Set(pages.map(item => item.file))].filter(file => file !== index);
+  if (includeOthers && others.length) actions.push(['ほかのPDFを閉じる', () => closeFiles(others)]);
+  return actions;
+}
+function closeButton(index) {
+  const close = document.createElement('button');
+  close.textContent = '×';
+  close.title = files[index].name + '.pdf を閉じる';
+  close.setAttribute('aria-label', close.title);
+  close.onclick = () => closeFiles([index]);
+  return close;
+}
+function renderFileTabs() {
+  const tabs = byId('file-tabs');
+  tabs.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    if (!pages.some(item => item.file === index)) continue;
+    const tab = document.createElement('div');
+    tab.className = 'file-tab';
+    const button = document.createElement('button');
+    button.textContent = file.name;
+    button.title = file.name + '.pdf';
+    button.setAttribute('aria-current', String(index === currentFile));
+    button.onclick = () => jumpFile(index);
+    bindMenu(button, fileActions(index, true));
+    tab.append(button, closeButton(index));
+    tabs.append(tab);
+    if (index === currentFile) tab.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+}
 const showSettings = () => byId('settings-preview').showModal();
 byId('open-settings').onclick = byId('view-defaults-preview').onclick = showSettings;
 byId('outline-start').onclick = () => jumpFile(currentFile);
@@ -365,13 +510,7 @@ byId('open-sample').onclick = () => {
   renderThumbs();
   jumpFile(missing);
 };
-byId('rename-sample').onclick = () => {
-  const name = byId('rename-preview').value.trim();
-  if (!name) return;
-  files[currentFile].name = name;
-  renderThumbs();
-  displayPage(page);
-};
+byId('open-from-preview').onclick = () => byId('open-sample').click();
 const activePage = () => pages[page - 1];
 function displayPage(number) {
   preview.scrollTo(0, 0);
@@ -380,7 +519,17 @@ function displayPage(number) {
   byId('page').value = page;
   byId('page').max = pages.length;
   byId('page-total').textContent = '/ ' + pages.length;
-  const fileIndex = activePage().file;
+  const fileIndex = activePage()?.file ?? -1;
+  const empty = fileIndex < 0;
+  workspace.classList.toggle('no-document', empty);
+  paper.hidden = empty;
+  byId('empty-preview').hidden = !empty;
+  byId('navigation').hidden = empty;
+  byId('search-open').disabled = empty;
+  if (empty) {
+    search.hidden = true;
+    byId('search-open').setAttribute('aria-expanded', 'false');
+  }
   if (fileIndex !== currentFile) {
     if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
     currentFile = fileIndex;
@@ -388,14 +537,12 @@ function displayPage(number) {
       box.checked = cleanupByFile.get(fileIndex)?.includes(box.dataset.cleanup) ?? false;
     }
   }
-  byId('rename-preview').value = files[fileIndex].name;
-  fileButtons.forEach((button, index) => {
-    button.hidden = !pages.some(item => item.file === index);
-    button.textContent = files[index].name;
-    button.title = files[index].name + '.pdf';
-    button.setAttribute('aria-current', String(index === fileIndex));
-  });
+  renderFileTabs();
   renderOpenedFiles();
+  if (empty) {
+    byId('open-from-preview').focus();
+    return;
+  }
   byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
   refreshSaveScopes();
   refreshCleanup();
@@ -417,24 +564,8 @@ function renderOpenedFiles() {
     const size = document.createElement('small');
     size.textContent = count + 'ページ';
     select.append(size);
-    const close = document.createElement('button');
-    close.textContent = '×';
-    close.title = file.name + '.pdf を一覧から外す';
-    close.setAttribute('aria-label', close.title);
-    close.onclick = () => {
-      if (pages.every(item => item.file === index)) {
-        byId('status').textContent = 'モックでは最後のファイルを一覧に残します。';
-        return;
-      }
-      cancelPageEdit();
-      undoEdit = { pages: pages.slice(), page };
-      const previous = activePage();
-      pages = pages.filter(item => item.file !== index);
-      renderThumbs();
-      displayPage(Math.max(0, pages.indexOf(previous)) + 1);
-      byId('status').textContent = file.name + '.pdf を一覧から外しました。';
-    };
-    row.append(select, close);
+    bindMenu(select, fileActions(index));
+    row.append(select, closeButton(index));
     list.append(row);
   }
 }
@@ -509,9 +640,18 @@ function renderThumbs() {
     badge.hidden = true;
     button.append(previewLabel, listLabel, badge);
     button.onclick = () => displayPage(index + 1);
+    bindMenu(button, [['このページを差し替える', () => startPageAction('replace', index)], ['このページを削除', () => startPageAction('delete', index)]]);
     row.append(check, button);
     byId('thumbs').append(row);
   }
+}
+function startPageAction(action, index) {
+  chooseTab('ページ');
+  checkedPages.clear();
+  displayPage(index + 1);
+  if (action === 'delete') checkedPages.add(activePage());
+  document.querySelector('[data-edit="' + action + '"]').click();
+  byId('page-edit-summary').scrollIntoView({block:'nearest'});
 }
 function incomingPage() {
   const file = byId('replacement-file').value;
@@ -730,7 +870,10 @@ for (const button of document.querySelectorAll('[data-action]')) {
 byId('reading').onclick = () => {
   const enabled = workspace.classList.toggle('reading');
   byId('reading').setAttribute('aria-pressed', String(enabled));
-  byId('reading').textContent = enabled ? '閲覧モードを終了' : '閲覧モード';
+  const label = enabled ? '閲覧モードを終了' : '閲覧モード';
+  byId('reading').setAttribute('aria-label', label);
+  byId('reading').querySelector('.wide-label').textContent = label;
+  byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
 };
 byId('navigation').onsubmit = event => { event.preventDefault(); displayPage(byId('page').value); };
 for (const button of document.querySelectorAll('[data-page]')) {
@@ -740,7 +883,7 @@ search.onsubmit = event => event.preventDefault();
 document.addEventListener('keydown', event => {
   const commandKey = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
-  if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
+  if (event.defaultPrevented || event.isComposing || !pages.length || !menu.hidden || document.querySelector('dialog[open]')) return;
   if (commandKey && key === 's') {
     event.preventDefault();
     if (event.shiftKey) byId('save-active-file').click();
