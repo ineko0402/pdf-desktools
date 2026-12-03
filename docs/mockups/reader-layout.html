@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF DeskTools — レイアウト確認</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;font:14px system-ui,sans-serif;color:#17283a;background:#f5f8fc}header,footer{background:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ccd6e1}header strong{margin-right:auto}button,input,select{font:inherit;color:inherit}button,select,input{padding:5px 8px;border:1px solid #a8b8cb;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#eaf2fe}button[aria-pressed=true],button[aria-selected=true],button[aria-current=true]{background:#e1edff;border-color:#5388cc}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2269bc;outline-offset:2px}[hidden]{display:none!important}
+main{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;min-height:0}main.left-closed{grid-template-columns:34px minmax(0,1fr) 245px}main.right-folded{grid-template-columns:205px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}
+aside{min-width:0;overflow:auto;padding:12px}aside.left{border-right:1px solid #bdcbd9}aside.right{border-left:1px solid #bdcbd9}.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:600}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}fieldset{margin:10px 0 0;border:1px solid #c7d2df;border-radius:5px;min-width:0;padding:8px}input[type=range],select{width:100%}hr{border:0;border-top:1px solid #c7d2df;margin:6px 0}.rail{display:none;padding:4px;align-content:start;gap:6px;background:#f5f8fc}.left-closed .left-panel,.right-folded .right-panel,.reading aside{display:none}.left-closed .left-rail,.right-folded .right-rail{display:grid}.reading .rail{display:none}.left-rail{grid-column:1}.right-rail{grid-column:3}.preview{position:relative;min-width:0;min-height:0;background:#dce5ef;overflow:auto;padding:24px 18px}.paper{margin:0 auto;width:min(100%,550px);aspect-ratio:1/.82;background:#fff;box-shadow:0 2px 10px #273b5133;position:relative;padding:6%;color:#202d3b}.sheet-grid,.thumb-grid{background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/25% 25%;border-right:1px solid #b8c3ce;border-bottom:1px solid #b8c3ce}.sheet-grid{position:absolute;inset:6%}.page-label{position:absolute;z-index:2;bottom:8%;left:8%}.mark{position:absolute;top:30%;left:24%;border:1px dashed #3577c7;padding:4px 8px;color:#b42432;background:#fff9;font-weight:600}.arrow{position:absolute;top:47%;left:53%;color:#296abb;font-size:26px}.thumbs{display:grid;gap:6px}.thumbs button{display:grid;justify-items:center;gap:4px}.thumb-grid{width:65px;height:46px;background-color:#fff}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{padding-inline:4px}details summary{cursor:pointer;padding:6px 0}.search{position:sticky;top:0;z-index:1;margin:0 0 14px auto;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #a8b8cb;box-shadow:0 2px 8px #273b5126;border-radius:5px;padding:6px}.search input{width:130px;min-width:0}.search span{color:#465b72}
+footer{border-top:1px solid #ccd6e1;border-bottom:0;min-width:0}.navigation{display:flex;align-items:center;gap:4px}.navigation input{width:3em;text-align:center}.footer-end{justify-self:end}.status{color:#465b72}@media(max-width:700px){main{grid-template-columns:135px minmax(0,1fr) 185px}main.left-closed{grid-template-columns:34px minmax(0,1fr) 185px}main.right-folded{grid-template-columns:135px minmax(0,1fr) 44px}main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside,.preview{padding:8px}}@media(max-width:490px){main,main.left-closed,main.right-folded,main.left-closed.right-folded{grid-template-columns:34px minmax(0,1fr) 44px}main.reading{grid-template-columns:minmax(0,1fr)}aside.left-panel,aside.right-panel{position:absolute;z-index:2;top:45px;bottom:55px;max-width:65vw;background:#f5f8fc;box-shadow:0 2px 10px #273b5133}aside.left-panel{left:0;width:167px}aside.right-panel{right:0;width:205px}.preview{padding-top:12px}}
+header{min-width:0;flex-wrap:nowrap;background:#eaf0f6;padding-bottom:0;gap:6px}
+header strong{margin-right:0;white-space:nowrap}
+header>button{flex:none;white-space:nowrap;margin-bottom:5px}
+.file-tabs{align-self:stretch;display:flex;align-items:end;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+.file-tab{display:flex;align-items:center;flex:0 0 auto;max-width:100%;min-width:0;border:1px solid #c1ccda;border-bottom:0;border-radius:7px 7px 0 0;background:#e0e8f1}
+.file-tab:has([aria-current=true]){background:#fff;border-color:#849fbe}
+.file-tab button{background:none;border:0;border-radius:0;white-space:nowrap}
+.file-tab button[aria-current=true]{font-weight:600}
+.file-tab button:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.file-tab button:last-child{flex:none;padding-inline:6px}
+.file-tab button:hover{background:#d7e7f9}
+.preview-pane{grid-column:2;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dce5ef}
+.reading .preview-pane{grid-column:1}
+.navigation{justify-content:center;padding:5px 2px;background:#eaf0f6;border-top:1px solid #c1ccda;white-space:nowrap}
+.navigation button{padding-inline:5px}
+.navigation input{width:2.7em}
+#page-total{font-variant-numeric:tabular-nums}
+#context-actions{position:fixed;z-index:6;display:grid;gap:3px;max-width:calc(100vw - 12px);padding:5px;background:#fff;border:1px solid #a8b8cb;border-radius:5px;box-shadow:0 3px 14px #17283a35}
+#context-actions button{text-align:left;border-color:transparent}
+.context-target{outline:2px solid #5388cc;outline-offset:-2px}
+#rename-dialog{max-width:calc(100vw - 24px);width:350px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#rename-dialog::backdrop{background:#17283a55}
+#rename-dialog h2{margin:0}
+#empty-preview{text-align:center;margin:35px auto}
+.no-document :is(.right-panel,.right-rail){visibility:hidden}
+.compact-label{display:none}
+.area-mark{position:absolute;top:60%;left:15%;padding:2px 5px;background:rgb(255 215 42/.45)}
+
+.privacy-note,.privacy-summary{margin:0;padding:8px;background:#eaf2fe;border-radius:4px}
+.privacy-source{margin:0;overflow-wrap:anywhere}
+#privacy-panel label.choice{display:flex;align-items:start;gap:5px}
+#privacy-panel label.choice input{flex:none}
+#privacy-panel summary{font-weight:600}
+.redaction-mark{position:absolute;z-index:2;top:56%;left:26%;width:44%;padding:4px;background:#17283ad9;color:white;outline:2px dashed #1963ab;font-size:12px;text-align:center}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 auto 12px;width:min(100%,550px)}
+.timecard{position:absolute;z-index:1;inset:10%;background:#fff;font-size:clamp(11px,1.25vw,15px)}
+.timecard h2{margin:0 0 12px;font-size:1.3em}
+.timecard p{margin:0 0 6px}
+.timecard table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}
+.timecard :is(td,th){border:1px solid #b8c3ce;padding:5px;text-align:left}
+.change-note{margin:0;padding:7px;background:#eaf2fe;border-radius:4px;overflow-wrap:anywhere}
+.thumb-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px}
+.deleting .thumb-row{grid-template-columns:auto minmax(0,1fr)}
+.thumb-row input{margin:0}.thumb-row button{min-width:0;overflow-wrap:anywhere}
+.thumb-source{font-size:11px;color:#465b72}
+.replacement-badge{color:#235d9c;font-size:11px}
+#save-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#save-preview::backdrop{background:#17283a55}
+#save-preview h2,#save-preview p{margin:0}
+.opened-file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.opened-file button:first-child{text-align:left;min-width:0;overflow-wrap:anywhere}
+.opened-file small{display:block;color:#465b72}
+#outline-list button{width:100%;text-align:left}
+#settings-preview{max-width:calc(100vw - 32px);width:380px;border:1px solid #a8b8cb;border-radius:6px;color:inherit}
+#settings-preview::backdrop{background:#17283a55}
+#settings-preview h2,#settings-preview p{margin:0}
+#settings-preview label.inline{display:flex;align-items:center}
+.page-view-controls{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.page-view-controls button{font-size:12px;padding-inline:6px}
+.thumbs button{width:100%;text-align:left}
+.thumb-preview{position:relative;display:block;width:100%;max-width:210px}
+.thumb-preview .thumb-grid{display:block;width:100%;height:auto;aspect-ratio:1/.73;background:#fff;border:1px solid #c7d2df;padding:9% 11%}
+.thumb-document-title,.thumb-document-name{display:block;font-size:7px;line-height:1.4;color:#263a50}
+.thumb-document-title{font-weight:700}
+.thumb-document-table{display:block;height:52%;margin-top:4%;border:1px solid #b8c3ce;background:linear-gradient(#b8c3ce 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,#b8c3ce 1px,transparent 1px) 0 0/33.3% 100%}
+.thumb-number{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:3px;background:#17283ae8;color:#fff;font-variant-numeric:tabular-nums}
+.thumb-list-label{font-size:12px}
+.thumbs:not(.list-view) .thumb-list-label,.list-view .thumb-preview{display:none}
+.list-view button{justify-items:start}
+.list-view .thumb-list-label{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:3px 5px;width:100%;align-items:baseline}
+.thumb-list-label small{grid-column:2;font-size:11px;color:#465b72}
+.paper{padding:0}
+.footer-end{margin-left:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;white-space:nowrap}
+.footer-end select{width:auto}
+.status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:680px){
+  #search-open .wide-label{display:none}
+  #search-open .compact-label{display:inline}
+  .footer-end [data-zoom]{display:none}
+}
+@media(max-width:490px){
+  main{position:relative}
+  main aside.left-panel,main aside.right-panel{top:0;bottom:0}
+  header{padding-inline:6px}
+  header strong{font-size:12px}
+  #reading .wide-label{display:none}
+  #reading .compact-label{display:inline}
+  .navigation{gap:2px}
+  .navigation button{padding-inline:3px}
+}
+.search select{width:auto;max-width:100%}
+.recent-list{display:grid;gap:5px;margin-top:5px}
+.recent-list small{display:block;color:#465b72;overflow-wrap:anywhere}
+.recent-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.recent-entry button:first-child{text-align:left;overflow-wrap:anywhere}
+.recent-list p{margin:0;color:#465b72}
+#empty-preview .recent-list{margin:8px auto;max-width:min(320px,100%);text-align:left}
+</style>
+<header><strong>PDF DeskTools</strong><nav class="file-tabs" id="file-tabs" aria-label="開いているファイル"></nav><button id="reading" aria-pressed="false" aria-label="閲覧モード"><span class="wide-label">閲覧モード</span><span class="compact-label" aria-hidden="true">閲覧</span></button><button id="open-settings">設定</button></header>
+<main id="workspace">
+  <aside class="left left-panel" aria-label="ファイル・ページ一覧">
+    <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ">‹</button></div>
+    <div class="stack">
+      <button id="open-sample">PDFを開く</button>
+      <details>
+        <summary>最近開いたPDF</summary>
+        <div id="recent-files" class="recent-list"></div>
+      </details>
+      <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
+    </div>
+    <fieldset><legend>出力順</legend>
+      <div class="tools"><button id="show-pages" aria-pressed="true">ページ一覧</button><button id="show-outline" aria-pressed="false">PDFの目次</button></div>
+      <div id="outline-list" class="stack" hidden><button id="outline-start">タイムカード</button></div>
+      <div id="page-view-controls" class="page-view-controls" role="group" aria-label="出力順の表示形式">
+        <button data-page-view="thumbnail" aria-pressed="true">サムネイル</button>
+        <button data-page-view="list" aria-pressed="false">一覧</button>
+      </div>
+      <div id="thumbs" class="thumbs"></div>
+    </fieldset>
+  </aside>
+  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く">▤</button></aside>
+  <div class="preview-pane">
+  <section class="preview" tabindex="0" aria-label="プレビュー">
+    <form class="search" id="search" hidden>
+      <input id="search-text" type="search" aria-label="検索する文字" placeholder="例：佐藤" autocomplete="off">
+      <select id="search-scope" aria-label="検索範囲">
+        <option value="file">表示中のPDF</option>
+        <option value="all">開いているPDFすべて</option>
+      </select>
+      <button>検索</button>
+      <span id="search-count" aria-live="polite"></span>
+      <button type="button" id="previous-match" aria-label="前の一致" disabled>↑</button>
+      <button type="button" id="next-match" aria-label="次の一致" disabled>↓</button>
+      <button type="button" data-action="search" aria-label="検索バーを閉じる">×</button>
+    </form>
+    <div class="comparison" id="comparison" hidden aria-label="差し替え前後のプレビュー">
+      <button id="compare-old" aria-pressed="true">差し替え前</button><button id="compare-new" aria-pressed="false">差し替え後</button>
+    </div>
+    <div class="paper"><div id="timecard" class="timecard" hidden>
+      <h2>タイムカード</h2>
+      <p>対象月　2026年11月</p><p>氏名　<span id="card-name"></span></p>
+      <table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th></tr></thead>
+      <tbody><tr><td>11/18</td><td>09:00</td><td>18:00</td></tr>
+      <tr><td>11/19</td><td>09:00</td><td id="card-time"></td></tr>
+      <tr><td>11/20</td><td>09:00</td><td>18:00</td></tr></tbody></table>
+    </div><div class="sheet-grid"></div><span class="page-label" id="sample-label"></span><span class="mark">✓ 確認済み</span><span class="arrow">↗</span><span class="area-mark" id="area-mark" hidden>提出期限を確認</span><span class="redaction-mark" id="redaction-preview" hidden>墨消し予定</span></div>
+    <div id="empty-preview" hidden><button id="open-from-preview">PDFを開く</button><h2>最近開いたPDF</h2><div id="recent-empty" class="recent-list"></div></div>
+  </section>
+  <form id="navigation" class="navigation" aria-label="ページ移動">
+    <button type="button" data-page="first" title="先頭ページ" aria-label="先頭ページ">|‹</button>
+    <button type="button" data-page="previous" title="前のページ" aria-label="前のページ">‹</button>
+    <input id="page" type="number" min="1" max="4" value="2" aria-label="ページ番号"><span id="page-total">/ 4</span>
+    <button type="button" data-page="next" title="次のページ" aria-label="次のページ">›</button>
+    <button type="button" data-page="last" title="最終ページ" aria-label="最終ページ">›|</button>
+  </form>
+  </div>
+  <aside class="right right-panel" aria-label="ツールパネル">
+    <div class="side-heading">ツールパネル <button data-action="right" aria-label="ツールパネルを折りたたむ" title="ツールパネルを折りたたむ">›</button></div>
+    <div class="tabs" aria-label="ツール" id="tabs"></div>
+    <section class="stack" data-panel="表示" hidden>
+      <label>拡大率 <select id="panel-zoom"></select></label>
+      <label><span><input type="checkbox"> 連続表示</span></label>
+      <button id="view-defaults-preview">既定の表示を変更</button>
+    </section>
+    <section class="stack" data-panel="ページ" hidden>
+      <p class="change-note" id="page-selection"></p>
+      <div class="tools" id="page-tools">
+        <button data-edit="add" aria-pressed="false">＋ 追加</button>
+        <button data-edit="replace" aria-pressed="false">⇄ 差し替え</button>
+        <button data-edit="delete" aria-pressed="false">− 削除</button>
+      </div>
+      <div class="stack" id="page-edit" hidden>
+        <div class="stack" id="incoming-file">
+          <label>ファイル（サンプル）<select id="replacement-file">
+            <option value="">ファイルを選択</option>
+            <option value="single">タイムカード_修正版.pdf（1ページ）</option>
+            <option value="multi">タイムカード_まとめて修正.pdf（2ページ）</option>
+          </select></label>
+          <label id="incoming-page-row" hidden>使うページ<select id="incoming-page">
+            <option value="0">1ページ目 · 山田 花子</option>
+            <option value="1">2ページ目 · 佐藤 太郎</option>
+          </select></label>
+        </div>
+        <label id="insert-row" hidden>挿入位置<select id="insert-position">
+          <option value="before">選択ページの前</option><option value="after">選択ページの後</option><option value="end">末尾</option>
+        </select></label>
+        <p class="change-note" id="page-edit-summary"></p>
+        <button id="return-to-replacement" hidden>差し替え対象に戻る</button>
+        <div class="stack"><button id="apply-page-edit" disabled></button><button id="cancel-page-edit">キャンセル</button></div>
+      </div>
+      <div class="tools"><button id="undo-page-edit" disabled>元に戻す</button><button disabled>やり直す</button></div>
+      <hr>
+      <label>回転角度<select><option>右に90°</option><option>左に90°</option><option>180°</option></select></label>
+      <button disabled>表示中のページを回転</button><button disabled>このファイルの全ページを回転</button>
+      <details><summary>ページの移動・複製</summary><div class="stack">
+        <div class="tools"><button disabled>上へ</button><button disabled>下へ</button></div>
+        <label>移動先のページ番号<input type="number" value="1" min="1"></label>
+        <button disabled>チェックしたページを移動</button><button disabled>チェックしたページを回転</button>
+        <button disabled>表示中のページを複製</button>
+      </div></details>
+    </section>
+    <section class="stack" data-panel="書き込み" hidden>
+      <div class="tools" id="writing-tools"></div>
+      <div class="stack" id="properties">
+        <label>配置した要素<select><option>定型文</option><option>矢印</option></select></label>
+        <label>不透明度 <input type="range" min="0" max="100" value="100"></label>
+        <div class="tools"><button disabled>前面へ</button><button disabled>背面へ</button></div>
+        <button disabled>選択した書き込みを更新</button><button disabled>選択した書き込みを削除</button>
+      </div>
+      <div class="stack" id="text-controls" hidden>
+        <label>種類<select><option>定型文</option><option>FAX番号</option><option>チェックマーク</option></select></label>
+        <label>フォント<select><option>Noto Sans JP</option><option>Noto Serif JP</option></select></label>
+        <label>サイズ（pt）<input type="number" value="18" min="6"></label>
+        <label>文字色<input type="color" value="#b42432"></label>
+        <label>文面<input value="確認済み"></label>
+        <button disabled>追加位置を指定</button>
+        <details><summary>プリセット</summary><div class="stack">
+          <label>名前<input placeholder="確認済み"></label><button disabled>このページのスタンプを登録</button>
+          <select aria-label="保存済みプリセット"><option>確認済み</option><option>営業所への連絡</option></select>
+          <button disabled>このページに適用</button><button disabled>プリセットを削除</button>
+        </div></details>
+      </div>
+      <div class="stack" id="shape-controls" hidden><label>図形<select><option>矢印</option><option>線</option><option>四角</option></select></label><label>線の色<input type="color" value="#296abb"></label></div>
+      <fieldset class="stack" id="area-tools" hidden>
+        <legend>範囲のマーク</legend>
+        <div>ハイライト</div>
+        <div class="stack" id="highlight-controls">
+          <label>色<input id="highlight-color" type="color" value="#ffd72a"></label>
+          <label>不透明度 <input id="highlight-opacity" type="range" min="0" max="100" value="45"></label>
+        </div>
+      </fieldset>
+    </section>
+    <section class="stack" data-panel="出力" hidden>
+      <fieldset class="stack"><legend>表示中のファイル</legend>
+        <p class="privacy-source" id="active-save-scope"></p>
+        <button id="save-active-file">このファイルを別名保存</button>
+        <button disabled>印刷用PDFを開く</button>
+      </fieldset>
+      <fieldset class="stack"><legend>結合</legend>
+        <p class="privacy-source" id="merged-save-scope"></p>
+        <button id="save-merged-list">一覧を結合して保存</button>
+      </fieldset>
+      <fieldset class="stack"><legend>範囲を指定して出力</legend><label>範囲<select><option>表示中のページ</option><option>指定したページ</option><option>全ページ</option></select></label><button disabled>PDFに抽出</button><button disabled>ページごとに分割</button><label>画像形式<select><option>PNG</option><option>JPEG</option></select></label><button disabled>画像を出力</button></fieldset>
+      <button id="privacy-open">公開前チェックを開く</button>
+    </section>
+    <section class="stack" data-panel="公開前チェック" id="privacy-panel" aria-label="公開前チェック" hidden>
+      <button id="privacy-back">‹ 出力に戻る</button>
+      <strong>公開前チェック</strong>
+      <p class="privacy-source">元のPDF <span id="privacy-source"></span></p>
+      <p class="privacy-note">選んだ削除は、別名保存するPDFに適用します。元のPDFは変更されません。</p>
+      <details open>
+        <summary>ドキュメント情報</summary>
+        <div class="stack">
+          <label class="choice"><input type="checkbox" data-cleanup="タイトル">タイトルを削除<br>スタンプ検証</label>
+          <label class="choice"><input type="checkbox" data-cleanup="作成者名">作成者名を削除<br>検証チーム</label>
+          <label class="choice"><input type="checkbox" data-cleanup="件名・キーワード">件名・キーワードを削除<br>検証用</label>
+        </div>
+      </details>
+      <details>
+        <summary>コメント・添付ファイル</summary>
+        <label class="choice"><input type="checkbox" data-cleanup="コメント">コメントを削除（2件）</label>
+        <label class="choice"><input type="checkbox" data-cleanup="添付ファイル">添付ファイルを削除（1件）</label>
+      </details>
+      <details>
+        <summary>しおり・リンク</summary>
+        <p>しおり 2件 · 内部リンク 1件</p>
+        <p>外部リンク 1件 · example.org/guide</p>
+        <label class="choice"><input type="checkbox" data-cleanup="外部リンク">外部リンクを削除（1件）</label>
+      </details>
+      <fieldset class="stack"><legend>墨消し</legend>
+        <button id="plan-redaction">表示中のページに墨消し予定を追加</button>
+        <button id="remove-redaction" hidden>このページの墨消し予定を取り消す</button>
+      </fieldset>
+      <p class="privacy-summary" id="cleanup-summary" aria-live="polite"></p>
+      <button id="save-clean-copy" disabled>削除を適用して別名保存</button>
+      <small>確認用のサンプルです</small>
+    </section>
+  </aside>
+  <aside class="rail right-rail" id="rail" aria-label="折りたたんだツールパネル"></aside>
+</main>
+<dialog id="settings-preview" aria-labelledby="settings-heading">
+  <form class="stack" method="dialog">
+    <h2 id="settings-heading">閲覧の設定</h2>
+    <label class="inline"><input type="checkbox"> 前回の閲覧位置と拡大率を復元する</label>
+    <label>既定の拡大率<select><option>100%</option><option>幅に合わせて表示</option><option>1ページ全体を表示</option></select></label>
+    <button type="button" disabled>保存した閲覧位置を消去</button>
+    <hr>
+    <label class="inline"><input id="record-recent" type="checkbox"> 最近開いたPDFを記録する</label>
+    <button type="button" id="clear-recent">履歴をすべて消去</button>
+    <div class="tools"><button value="cancel">キャンセル</button><button value="save">設定を保存</button></div>
+  </form>
+</dialog>
+<dialog id="save-preview" aria-labelledby="save-preview-title">
+  <form class="stack" method="dialog">
+    <h2 id="save-preview-title"></h2>
+    <p id="save-preview-scope"></p>
+    <label>保存名<input id="save-preview-filename" type="text"></label>
+    <small>確認用のサンプルです</small>
+    <button autofocus>閉じる</button>
+  </form>
+</dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-heading">
+  <form id="rename-form" class="stack">
+    <h2 id="rename-heading">名前を変更</h2>
+    <label>PDF名（拡張子なし）<input id="rename-preview" required autofocus></label>
+    <div class="tools"><button type="button" id="cancel-rename">キャンセル</button><button>変更</button></div>
+  </form>
+</dialog>
+<div id="context-actions" role="menu" aria-label="操作" hidden></div>
+<footer>
+  <span class="status" id="status" aria-live="polite">レイアウト確認 · サンプル</span>
+  <div class="footer-end">
+    <button data-zoom="width" aria-pressed="false">幅に合わせる</button>
+    <button data-zoom="page" aria-pressed="true">1ページ全体</button>
+    <select id="footer-zoom" aria-label="拡大率"></select>
+    <button data-action="search" aria-controls="search" aria-expanded="false" id="search-open" aria-label="検索" title="検索（Ctrl+F）"><span class="wide-label">検索</span><span class="compact-label" aria-hidden="true">⌕</span></button>
+  </div>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+const workspace = byId('workspace');
+if (matchMedia('(max-width:490px)').matches) workspace.classList.add('left-closed', 'right-folded');
+const search = byId('search');
+const preview = document.querySelector('.preview');
+const paper = document.querySelector('.paper');
+const searchScope = byId('search-scope');
+const searchText = byId('search-text');
+let matches = [];
+let matchIndex = 0;
+function resetMatches() {
+  matches = [];
+  byId('search-count').textContent = '';
+  byId('previous-match').disabled = byId('next-match').disabled = true;
+}
+let zoom = 'page';
+const zoomSteps = [50, 75, 100, 125, 150, 200];
+const zoomSelects = [byId('panel-zoom'), byId('footer-zoom')];
+const fitButtons = [...document.querySelectorAll('[data-zoom]')];
+for (const select of zoomSelects) {
+  select.add(new Option('幅に合わせて表示', 'width'));
+  select.add(new Option('1ページ全体を表示', 'page'));
+  for (const step of zoomSteps) select.add(new Option(step + '%', step));
+  select.onchange = () => setZoom(select.value);
+}
+function fitWidths() {
+  const style = getComputedStyle(preview);
+  const width = preview.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const controls = [search, byId('comparison')];
+  const controlsHeight = controls.reduce((height, control) =>
+    height + (control.hidden ? 0 : control.offsetHeight + parseFloat(getComputedStyle(control).marginBottom)), 0);
+  const height = preview.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - controlsHeight;
+  return { width, page: Math.min(width, height / .82) };
+}
+function resizePaper() {
+  const fitted = fitWidths();
+  const width = zoom === 'width' ? fitted.width : zoom === 'page' ? fitted.page : 5.5 * Number(zoom);
+  paper.style.width = Math.floor(Math.max(1, width)) + 'px';
+}
+function setZoom(value) {
+  zoom = String(value);
+  for (const select of zoomSelects) select.value = zoom;
+  for (const button of fitButtons) button.setAttribute('aria-pressed', String(button.dataset.zoom === zoom));
+  resizePaper();
+}
+function stepZoom(increase) {
+  const current = zoom === 'width' || zoom === 'page' ? fitWidths()[zoom] / 5.5 : Number(zoom);
+  const tolerance = 1 / 5.5;
+  const step = increase ? zoomSteps.find(value => value > current + tolerance)
+    : zoomSteps.findLast(value => value < current - tolerance);
+  if (step !== undefined) setZoom(step);
+}
+for (const button of fitButtons) button.onclick = () => setZoom(button.dataset.zoom);
+const paperObserver = new ResizeObserver(resizePaper);
+for (const element of [preview, search, byId('comparison')]) paperObserver.observe(element);
+setZoom(zoom);
+for (const button of document.querySelectorAll('[data-page-view]')) {
+  button.onclick = () => {
+    byId('thumbs').classList.toggle('list-view', button.dataset.pageView === 'list');
+    for (const option of document.querySelectorAll('[data-page-view]')) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+  };
+}
+const files = [
+  { name:'スタンプ検証', folder:'ドキュメント / 11月' },
+  { name:'スタンプ検証2', folder:'ドキュメント / 修正版' },
+];
+const recentKey = 'pdf-desktools-mock-recent';
+let history = { enabled:true, indices:[1, 0] };
+try {
+  const saved = JSON.parse(localStorage.getItem(recentKey));
+  if (saved) history = saved;
+} catch {}
+function saveRecent() {
+  try { localStorage.setItem(recentKey, JSON.stringify(history)); } catch {}
+  renderRecent();
+}
+function renderRecent() {
+  for (const list of [byId('recent-files'), byId('recent-empty')]) {
+    list.replaceChildren();
+    for (const index of history.indices) {
+      const file = files[index];
+      const row = document.createElement('div');
+      row.className = 'recent-entry';
+      const open = document.createElement('button');
+      open.textContent = file.name + '.pdf';
+      const folder = document.createElement('small');
+      folder.textContent = file.folder;
+      open.append(folder);
+      open.onclick = () => openSample(index);
+      const remove = document.createElement('button');
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', file.name + '.pdf を履歴から削除');
+      remove.title = '履歴から削除';
+      remove.onclick = () => {
+        history.indices = history.indices.filter(item => item !== index);
+        saveRecent();
+      };
+      row.append(open, remove);
+      list.append(row);
+    }
+    if (!history.indices.length) {
+      const empty = document.createElement('p');
+      empty.textContent = history.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
+      list.append(empty);
+    }
+  }
+  byId('clear-recent').disabled = !history.indices.length;
+}
+renderRecent();
+let pages = [
+  { file:0, index:1, name:'山田 花子', time:'18:00' }, { file:0, index:2, name:'佐藤 太郎', time:'17:00' },
+  { file:1, index:1, name:'山田 花子', time:'18:00' }, { file:1, index:2, name:'佐藤 太郎', time:'18:00' },
+];
+let page = 2;
+let currentFile = -1;
+let privacyOpen = false;
+let pageEdit = '';
+let showReplacement = false;
+let replacementTarget;
+let undoEdit;
+const cleanupByFile = new Map();
+const plannedRedactions = new Set();
+const checkedPages = new Set();
+function jumpFile(index) {
+  const first = pages.findIndex(item => item.file === index);
+  if (first >= 0) displayPage(first + 1);
+}
+const menu = byId('context-actions');
+let menuTarget;
+function dismissMenu(restoreFocus = false) {
+  if (!menuTarget) return;
+  menuTarget.classList.remove('context-target');
+  if (restoreFocus) menuTarget.focus();
+  menuTarget = undefined;
+  menu.hidden = true;
+}
+function bindMenu(target, actions) {
+  target.oncontextmenu = event => {
+    event.preventDefault();
+    dismissMenu();
+    menuTarget = target;
+    target.classList.add('context-target');
+    menu.replaceChildren();
+    for (const [label, action] of actions) {
+      const button = document.createElement('button');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = label;
+      button.onclick = () => { dismissMenu(true); action(); };
+      menu.append(button);
+    }
+    menu.hidden = false;
+    const anchor = target.getBoundingClientRect();
+    const x = event.clientX || anchor.left;
+    const y = event.clientY || anchor.bottom;
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px';
+    menu.firstElementChild.focus();
+  };
+}
+document.addEventListener('pointerdown', event => {
+  if (!menu.contains(event.target)) dismissMenu();
+});
+window.addEventListener('resize', () => dismissMenu());
+menu.onkeydown = event => {
+  const buttons = [...menu.children];
+  const index = buttons.indexOf(document.activeElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
+    if (event.key === 'Escape') event.preventDefault();
+    dismissMenu(true);
+  }
+};
+const renameDialog = byId('rename-dialog');
+const renameInput = byId('rename-preview');
+let renameFile;
+function showRename(index) {
+  renameFile = index;
+  renameInput.value = files[index].name;
+  renameDialog.showModal();
+  renameInput.select();
+}
+byId('cancel-rename').onclick = () => renameDialog.close();
+byId('rename-form').onsubmit = event => {
+  event.preventDefault();
+  const name = renameInput.value.trim();
+  if (!name) return;
+  files[renameFile].name = name;
+  renderRecent();
+  renameDialog.close();
+  renderThumbs();
+  displayPage(page);
+};
+function closeFiles(indices) {
+  cancelPageEdit();
+  undoEdit = { pages: pages.slice(), page };
+  const previous = activePage();
+  pages = pages.filter(item => !indices.includes(item.file));
+  renderThumbs();
+  displayPage(Math.max(0, pages.indexOf(previous)) + 1);
+  byId('status').textContent = indices.length === 1 ? files[indices[0]].name + '.pdf を閉じました。' : 'ほかのPDFを閉じました。';
+}
+function fileActions(index, includeOthers = false) {
+  const actions = [['名前を変更', () => showRename(index)], ['このPDFを閉じる', () => closeFiles([index])]];
+  const others = [...new Set(pages.map(item => item.file))].filter(file => file !== index);
+  if (includeOthers && others.length) actions.push(['ほかのPDFを閉じる', () => closeFiles(others)]);
+  return actions;
+}
+function closeButton(index) {
+  const close = document.createElement('button');
+  close.textContent = '×';
+  close.title = files[index].name + '.pdf を閉じる';
+  close.setAttribute('aria-label', close.title);
+  close.onclick = () => closeFiles([index]);
+  return close;
+}
+function renderFileTabs() {
+  const tabs = byId('file-tabs');
+  tabs.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    if (!pages.some(item => item.file === index)) continue;
+    const tab = document.createElement('div');
+    tab.className = 'file-tab';
+    const button = document.createElement('button');
+    button.textContent = file.name;
+    button.title = file.name + '.pdf';
+    button.setAttribute('aria-current', String(index === currentFile));
+    button.onclick = () => jumpFile(index);
+    bindMenu(button, fileActions(index, true));
+    tab.append(button, closeButton(index));
+    tabs.append(tab);
+    if (index === currentFile) tab.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+}
+const settings = byId('settings-preview');
+const recordRecent = byId('record-recent');
+const showSettings = () => {
+  settings.returnValue = '';
+  recordRecent.checked = history.enabled;
+  settings.showModal();
+};
+settings.addEventListener('close', () => {
+  if (settings.returnValue !== 'save') return;
+  history.enabled = recordRecent.checked;
+  if (!history.enabled) history.indices = [];
+  saveRecent();
+});
+byId('clear-recent').onclick = () => {
+  history.indices = [];
+  saveRecent();
+};
+byId('open-settings').onclick = byId('view-defaults-preview').onclick = showSettings;
+byId('outline-start').onclick = () => jumpFile(currentFile);
+for (const [id, outline] of [['show-pages', false], ['show-outline', true]]) {
+  byId(id).onclick = () => {
+    byId('outline-list').hidden = !outline;
+    byId('thumbs').hidden = outline;
+    byId('page-view-controls').hidden = outline;
+    byId('show-pages').setAttribute('aria-pressed', String(!outline));
+    byId('show-outline').setAttribute('aria-pressed', String(outline));
+  };
+}
+function openSample(index) {
+  if (!pages.some(item => item.file === index)) {
+    pages.push({ file:index, index:1, name:'山田 花子', time:'18:00' },
+      { file:index, index:2, name:'佐藤 太郎', time:index === 0 ? '17:00' : '18:00' });
+    undoEdit = undefined;
+    renderThumbs();
+  }
+  if (history.enabled) {
+    history.indices = [index, ...history.indices.filter(item => item !== index)];
+    saveRecent();
+  }
+  jumpFile(index);
+}
+byId('open-sample').onclick = () => {
+  const missing = files.findIndex((_, index) => !pages.some(item => item.file === index));
+  if (missing >= 0) openSample(missing);
+  else byId('status').textContent = 'サンプルの2ファイルが開いています。';
+};
+byId('open-from-preview').onclick = () => byId('open-sample').click();
+const activePage = () => pages[page - 1];
+function displayPage(number) {
+  preview.scrollTo(0, 0);
+  page = Math.min(pages.length, Math.max(1, Math.trunc(Number(number)) || 1));
+  showReplacement = false;
+  byId('page').value = page;
+  byId('page').max = pages.length;
+  byId('page-total').textContent = '/ ' + pages.length;
+  const fileIndex = activePage()?.file ?? -1;
+  const empty = fileIndex < 0;
+  workspace.classList.toggle('no-document', empty);
+  paper.hidden = empty;
+  byId('empty-preview').hidden = !empty;
+  byId('navigation').hidden = empty;
+  byId('search-open').disabled = empty;
+  if (empty) {
+    search.hidden = true;
+    byId('search-open').setAttribute('aria-expanded', 'false');
+  }
+  if (fileIndex !== currentFile) {
+    if (searchScope.value === 'file') resetMatches();
+    if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
+    currentFile = fileIndex;
+    for (const box of document.querySelectorAll('[data-cleanup]')) {
+      box.checked = cleanupByFile.get(fileIndex)?.includes(box.dataset.cleanup) ?? false;
+    }
+  }
+  renderFileTabs();
+  renderOpenedFiles();
+  if (empty) {
+    byId('open-from-preview').focus();
+    return;
+  }
+  byId('privacy-source').textContent = files[fileIndex].name + '.pdf';
+  refreshSaveScopes();
+  refreshCleanup();
+  for (const [index, button] of [...byId('thumbs').querySelectorAll('button')].entries()) button.setAttribute('aria-current', String(index + 1 === page));
+  refreshPageEdit();
+}
+function renderOpenedFiles() {
+  const list = byId('opened-files');
+  list.replaceChildren();
+  for (const [index, file] of files.entries()) {
+    const count = pages.filter(item => item.file === index).length;
+    if (!count) continue;
+    const row = document.createElement('div');
+    row.className = 'opened-file';
+    const select = document.createElement('button');
+    select.setAttribute('aria-current', String(index === currentFile));
+    select.textContent = file.name + '.pdf';
+    select.onclick = () => jumpFile(index);
+    const size = document.createElement('small');
+    size.textContent = count + 'ページ';
+    select.append(size);
+    bindMenu(select, fileActions(index));
+    row.append(select, closeButton(index));
+    list.append(row);
+  }
+}
+function activeSaveScope() {
+  const count = pages.filter(item => item.file === currentFile).length;
+  return files[currentFile].name + '.pdf · ' + count + 'ページ';
+}
+function mergedSaveScope() {
+  return '一覧順で ' + new Set(pages.map(item => item.file)).size + 'ファイル・' + pages.length + 'ページ';
+}
+function refreshSaveScopes() {
+  byId('active-save-scope').textContent = activeSaveScope();
+  byId('merged-save-scope').textContent = mergedSaveScope();
+}
+function openSavePreview(title, scope, name) {
+  byId('save-preview-title').textContent = title;
+  byId('save-preview-scope').textContent = scope;
+  byId('save-preview-filename').value = name;
+  byId('save-preview').showModal();
+}
+byId('save-active-file').onclick = () =>
+  openSavePreview('このファイルを別名保存', activeSaveScope(), files[currentFile].name + '_編集.pdf');
+byId('save-merged-list').onclick = () =>
+  openSavePreview('一覧を結合して保存', mergedSaveScope(), '結合.pdf');
+
+function renderThumbs() {
+  resetMatches();
+  byId('thumbs').replaceChildren();
+  for (const [index, item] of pages.entries()) {
+    const button = document.createElement('button');
+    const thumbnail = document.createElement('span');
+    thumbnail.className = 'thumb-grid';
+    thumbnail.setAttribute('aria-hidden', 'true');
+    const miniTitle = document.createElement('span');
+    miniTitle.className = 'thumb-document-title';
+    miniTitle.textContent = 'タイムカード';
+    const miniName = document.createElement('span');
+    miniName.className = 'thumb-document-name';
+    miniName.textContent = item.name;
+    const miniTable = document.createElement('span');
+    miniTable.className = 'thumb-document-table';
+    thumbnail.append(miniTitle, miniName, miniTable);
+    const row = document.createElement('div');
+    row.className = 'thumb-row';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = checkedPages.has(item);
+    check.setAttribute('aria-label', (index + 1) + 'ページ目 ' + item.name + 'を削除対象にする');
+    check.onchange = () => {
+      if (check.checked) checkedPages.add(item);
+      else checkedPages.delete(item);
+      refreshPageEdit();
+    };
+    const number = document.createElement('span');
+    number.className = 'thumb-number';
+    number.textContent = index + 1;
+    const previewLabel = document.createElement('span');
+    previewLabel.className = 'thumb-preview';
+    previewLabel.append(thumbnail, number);
+    const listLabel = document.createElement('span');
+    listLabel.className = 'thumb-list-label';
+    const order = document.createElement('span');
+    order.textContent = index + 1;
+    const filename = document.createElement('span');
+    filename.textContent = item.source ?? files[item.file].name + '.pdf';
+    const source = document.createElement('small');
+    source.textContent = '元の ' + item.index + ' ページ目';
+    listLabel.append(order, filename, source);
+    button.setAttribute('aria-label', '出力順 ' + (index + 1) + '、' + filename.textContent + '、' + source.textContent);
+    const badge = document.createElement('small');
+    badge.className = 'replacement-badge';
+    badge.textContent = '⇄ 差し替え予定';
+    badge.hidden = true;
+    button.append(previewLabel, listLabel, badge);
+    button.onclick = () => displayPage(index + 1);
+    bindMenu(button, [['このページを差し替える', () => startPageAction('replace', index)], ['このページを削除', () => startPageAction('delete', index)]]);
+    row.append(check, button);
+    byId('thumbs').append(row);
+  }
+}
+function startPageAction(action, index) {
+  chooseTab('ページ');
+  checkedPages.clear();
+  displayPage(index + 1);
+  if (action === 'delete') checkedPages.add(activePage());
+  document.querySelector('[data-edit="' + action + '"]').click();
+  byId('page-edit-summary').scrollIntoView({block:'nearest'});
+}
+function incomingPage() {
+  const file = byId('replacement-file').value;
+  if (!file) return undefined;
+  const index = file === 'multi' ? Number(byId('incoming-page').value) : 0;
+  return { file: currentFile, name: file === 'multi' && index === 0 ? '山田 花子' : '佐藤 太郎',
+    time: '18:30', source: file === 'multi' ? 'タイムカード_まとめて修正.pdf' : 'タイムカード_修正版.pdf',
+    index: index + 1 };
+}
+function deletionTargets() {
+  return checkedPages.size ? pages.filter(item => checkedPages.has(item)) : [activePage()];
+}
+function refreshPageEdit() {
+  const deleting = pageEdit === 'delete';
+  if (!deleting) checkedPages.clear();
+  byId('thumbs').classList.toggle('deleting', deleting);
+  byId('thumbs').querySelectorAll('input').forEach((input, index) => {
+    input.hidden = !deleting;
+    input.checked = checkedPages.has(pages[index]);
+  });
+  const incoming = incomingPage();
+  const targets = deletionTargets();
+  const replacing = pageEdit === 'replace';
+  const viewingTarget = replacementTarget === activePage();
+  const comparing = replacing && viewingTarget && Boolean(incoming);
+  const targetPage = pages.indexOf(replacementTarget) + 1;
+  const badges = byId('thumbs').querySelectorAll('.replacement-badge');
+  badges.forEach((badge, index) => { badge.hidden = !replacing || index + 1 !== targetPage; });
+  byId('return-to-replacement').hidden = !replacing || viewingTarget;
+  byId('page-selection').textContent = '選択中 ' + page + 'ページ目 · ' + activePage().name;
+  byId('page-edit').hidden = !pageEdit;
+  byId('incoming-file').hidden = pageEdit === 'delete';
+  byId('incoming-page-row').hidden = byId('replacement-file').value !== 'multi';
+  byId('insert-row').hidden = pageEdit !== 'add';
+  byId('comparison').hidden = !comparing;
+  byId('compare-old').setAttribute('aria-pressed', String(!showReplacement));
+  byId('compare-new').setAttribute('aria-pressed', String(showReplacement));
+  byId('apply-page-edit').textContent =
+    { add:'ページを追加', replace:'差し替えを適用', delete:targets.length + 'ページを削除' }[pageEdit] ?? '';
+  byId('apply-page-edit').disabled = pageEdit === 'delete' ? targets.length === pages.length : !incoming || (replacing && !viewingTarget);
+  byId('undo-page-edit').disabled = !undoEdit;
+  const source = incoming ? incoming.source + ' の ' + incoming.index + 'ページ目（' + incoming.name + '）' : '';
+  byId('page-edit-summary').textContent = pageEdit === 'delete'
+    ? (targets.length === pages.length ? '少なくとも1ページ残してください。'
+      : (checkedPages.size ? 'チェックした ' + targets.length + 'ページを' : '表示中の ' + page + 'ページ目を')
+        + '編集中の一覧から削除します。')
+    : replacing && !viewingTarget ? '差し替え対象は ' + targetPage + 'ページ目（' + replacementTarget.name + '）です。'
+    : replacing && incoming ? '差し替え前　' + targetPage + 'ページ目 → 差し替え後　' + source
+    : source || 'PDFを選んでください。';
+  const card = comparing && showReplacement ? incoming : activePage();
+  byId('timecard').hidden = currentTab !== 'ページ';
+  byId('card-name').textContent = card.name;
+  byId('card-time').textContent = card.time;
+  byId('sample-label').textContent = page + '. ' + activePage().name;
+}
+let currentTab;
+for (const button of document.querySelectorAll('[data-edit]')) button.onclick = () => {
+  pageEdit = button.dataset.edit;
+  replacementTarget = pageEdit === 'replace' ? activePage() : undefined;
+  showReplacement = false;
+  byId('replacement-file').value = '';
+  for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', String(option === button));
+  refreshPageEdit();
+};
+for (const id of ['replacement-file', 'incoming-page', 'insert-position']) byId(id).onchange = () => {
+  showReplacement = false;
+  refreshPageEdit();
+};
+for (const id of ['compare-old', 'compare-new']) byId(id).onclick = () => {
+  showReplacement = id === 'compare-new';
+  refreshPageEdit();
+};
+function cancelPageEdit() {
+  pageEdit = '';
+  replacementTarget = undefined;
+  showReplacement = false;
+  for (const option of document.querySelectorAll('[data-edit]')) option.setAttribute('aria-pressed', 'false');
+  refreshPageEdit();
+}
+byId('cancel-page-edit').onclick = cancelPageEdit;
+byId('return-to-replacement').onclick = () => {
+  displayPage(pages.indexOf(replacementTarget) + 1);
+  byId('replacement-file').focus();
+};
+byId('apply-page-edit').onclick = () => {
+  if (byId('apply-page-edit').disabled) return;
+  const incoming = incomingPage();
+  undoEdit = { pages: pages.slice(), page };
+  let target = page - 1;
+  if (pageEdit === 'add') {
+    const position = byId('insert-position').value;
+    target = position === 'end' ? pages.length : target + Number(position === 'after');
+    pages.splice(target, 0, incoming);
+  } else if (pageEdit === 'replace') {
+    if (checkedPages.delete(activePage())) checkedPages.add(incoming);
+    pages.splice(target, 1, incoming);
+    replacementTarget = incoming;
+  } else {
+    const removed = new Set(deletionTargets());
+    const visible = activePage();
+    const remainingBefore = pages.slice(0, target).filter(item => !removed.has(item)).length;
+    pages = pages.filter(item => !removed.has(item));
+    target = removed.has(visible) ? remainingBefore : pages.indexOf(visible);
+    checkedPages.clear();
+  }
+  renderThumbs();
+  displayPage(target + 1);
+  byId('status').textContent = 'ページ一覧に反映しました（サンプル）。';
+  cancelPageEdit();
+};
+byId('undo-page-edit').onclick = () => {
+  cancelPageEdit();
+  pages = undoEdit.pages;
+  const target = undoEdit.page;
+  undoEdit = undefined;
+  renderThumbs();
+  displayPage(target);
+  byId('status').textContent = 'ページ一覧を元に戻しました。';
+};
+renderThumbs();
+displayPage(page);
+const tabs = { 表示:'◫', ページ:'▤', 書き込み:'✎', 出力:'↗' };
+function chooseTab(name) {
+  if (currentTab === 'ページ' && name !== 'ページ' && pageEdit) cancelPageEdit();
+  currentTab = name;
+  refreshPageEdit();
+  privacyOpen = name === '公開前チェック';
+  refreshCleanup();
+  workspace.classList.remove('right-folded');
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
+  for (const button of byId('tabs').children) button.setAttribute('aria-selected', String(button.dataset.name === (privacyOpen ? '出力' : name)));
+}
+for (const [name, icon] of Object.entries(tabs)) {
+  for (const [parent, label] of [[byId('tabs'), icon + ' ' + name], [byId('rail'), icon]]) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.dataset.name = name;
+    button.onclick = () => {
+      chooseTab(name);
+      [...byId('tabs').children].find(tab => tab.dataset.name === name)?.focus();
+    };
+    parent.append(button);
+  }
+}
+chooseTab('ページ');
+const tools = { '選択・移動':'properties', テキスト:'text-controls', 図形:'shape-controls', 'ハイライト':'area-tools' };
+for (const [name, target] of Object.entries(tools)) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.setAttribute('aria-pressed', String(target === 'properties'));
+  button.onclick = () => {
+    for (const id of Object.values(tools)) byId(id).hidden = id !== target;
+    byId('area-mark').hidden = target !== 'area-tools';
+    if (target === 'area-tools') updateAreaMark();
+    for (const option of byId('writing-tools').children) option.setAttribute('aria-pressed', String(option === button));
+  };
+  byId('writing-tools').append(button);
+}
+function updateAreaMark() {
+  byId('area-mark').style.background =
+    'color-mix(in srgb, ' + byId('highlight-color').value + ' ' + byId('highlight-opacity').value + '%, transparent)';
+}
+byId('highlight-opacity').oninput = byId('highlight-color').oninput = updateAreaMark;
+
+function checkedCleanup() {
+  return [...document.querySelectorAll('[data-cleanup]:checked')];
+}
+function refreshCleanup() {
+  const selected = checkedCleanup();
+  const filePages = pages.filter(item => item.file === currentFile && plannedRedactions.has(item)).length;
+  const count = selected.length + filePages;
+  const onPage = plannedRedactions.has(activePage());
+  byId('redaction-preview').hidden = !privacyOpen || !onPage;
+  byId('plan-redaction').hidden = onPage;
+  byId('remove-redaction').hidden = !onPage;
+  byId('save-clean-copy').disabled = !count;
+  byId('cleanup-summary').textContent = count
+    ? '別名保存時に削除する項目 ' + selected.length + '件 · 墨消し予定 ' + filePages + 'ページ'
+    : '出力PDFから削除する項目を選んでください。';
+}
+byId('privacy-open').onclick = () => {
+  chooseTab('公開前チェック');
+  byId('privacy-back').focus();
+};
+byId('privacy-back').onclick = () => {
+  chooseTab('出力');
+  byId('privacy-open').focus();
+};
+for (const checkbox of document.querySelectorAll('[data-cleanup]')) checkbox.onchange = refreshCleanup;
+byId('plan-redaction').onclick = () => {
+  plannedRedactions.add(activePage());
+  refreshCleanup();
+  byId('remove-redaction').focus();
+};
+byId('remove-redaction').onclick = () => {
+  plannedRedactions.delete(activePage());
+  refreshCleanup();
+  byId('plan-redaction').focus();
+};
+byId('save-clean-copy').onclick = () => {
+  byId('cleanup-summary').textContent = 'この設定で公開用のPDFを別名保存します（保存画面のイメージ）。';
+};
+function toggleSearch() {
+  search.hidden = !search.hidden;
+  resetMatches();
+  if (!search.hidden) searchScope.value = 'file';
+  else searchText.value = '';
+  byId('search-open').setAttribute('aria-expanded', String(!search.hidden));
+  byId(search.hidden ? 'search-open' : 'search-text').focus();
+}
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.onclick = () => {
+    if (button.dataset.action === 'search') return toggleSearch();
+    workspace.classList.toggle(button.dataset.action === 'left' ? 'left-closed' : 'right-folded');
+  };
+}
+byId('reading').onclick = () => {
+  const enabled = workspace.classList.toggle('reading');
+  byId('reading').setAttribute('aria-pressed', String(enabled));
+  const label = enabled ? '閲覧モードを終了' : '閲覧モード';
+  byId('reading').setAttribute('aria-label', label);
+  byId('reading').querySelector('.wide-label').textContent = label;
+  byId('reading').querySelector('.compact-label').textContent = enabled ? '閲覧終了' : '閲覧';
+};
+byId('navigation').onsubmit = event => { event.preventDefault(); displayPage(byId('page').value); };
+for (const button of document.querySelectorAll('[data-page]')) {
+  button.onclick = () => displayPage({first:1,previous:page-1,next:page+1,last:pages.length}[button.dataset.page]);
+}
+function showMatch(index) {
+  matchIndex = (index + matches.length) % matches.length;
+  displayPage(pages.indexOf(matches[matchIndex]) + 1);
+  byId('search-count').textContent = (matchIndex + 1) + ' / ' + matches.length;
+}
+searchScope.onchange = searchText.oninput = resetMatches;
+search.onsubmit = event => {
+  event.preventDefault();
+  resetMatches();
+  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const query = normalize(searchText.value);
+  if (!query) return;
+  matches = pages.filter(item => (searchScope.value === 'all' || item.file === currentFile)
+    && normalize('タイムカード ' + item.name + ' ' + item.time).includes(query));
+  if (!matches.length) {
+    byId('search-count').textContent = '一致なし';
+    return;
+  }
+  byId('previous-match').disabled = byId('next-match').disabled = matches.length < 2;
+  showMatch(0);
+};
+byId('previous-match').onclick = () => showMatch(matchIndex - 1);
+byId('next-match').onclick = () => showMatch(matchIndex + 1);
+document.addEventListener('keydown', event => {
+  const commandKey = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (event.defaultPrevented || event.isComposing || !pages.length || !menu.hidden || document.querySelector('dialog[open]')) return;
+  if (commandKey && key === 's') {
+    event.preventDefault();
+    if (event.shiftKey) byId('save-active-file').click();
+    else openSavePreview('このファイルを上書き保存', activeSaveScope(), files[currentFile].name + '.pdf');
+  } else if (commandKey && ['+', '=', '-'].includes(key)) {
+    event.preventDefault();
+    stepZoom(key !== '-');
+  } else if (commandKey && key === 'f') {
+    event.preventDefault();
+    if (search.hidden) toggleSearch();
+    else byId('search-text').focus();
+  } else if (event.key === 'Escape' && !search.hidden) toggleSearch();
+  else if (!commandKey && !event.altKey && !event.target.closest('input, textarea, select, [contenteditable]')) {
+    if (key === 'pageup' || key === 'pagedown') {
+      event.preventDefault();
+      displayPage(page + (key === 'pageup' ? -1 : 1));
+    } else if (key === ' ' && !event.target.closest('a, summary, button:focus-visible')) {
+      event.preventDefault();
+      const direction = event.shiftKey ? -1 : 1;
+      const bottom = preview.scrollHeight - preview.clientHeight;
+      if (direction > 0 && preview.scrollTop >= bottom - 1 && page < pages.length) displayPage(page + 1);
+      else if (direction < 0 && preview.scrollTop < 1 && page > 1) {
+        displayPage(page - 1);
+        preview.scrollTop = preview.scrollHeight;
+      } else preview.scrollTop += direction * Math.round(preview.clientHeight * .9);
+    }
+  }
+});
+</script>
+</html>
