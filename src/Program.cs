@@ -9,10 +9,19 @@ namespace PdfDeskTools;
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new DeskForm(args));
+        StartupOptions startup;
+        try { startup = StartupOptions.Parse(args); }
+        catch (ArgumentException error)
+        {
+            StartupOptions.ShowHelp(error: error.Message);
+            return 2;
+        }
+        if (startup.Help) StartupOptions.ShowHelp();
+        else Application.Run(new DeskForm(startup));
+        return 0;
     }
 }
 
@@ -23,15 +32,17 @@ internal sealed class DeskForm : Form
     private CoreWebView2Environment? environment;
     private bool handlingOutput;
     private bool hasUnsavedEdits;
+    private readonly StartupOptions startup;
     private readonly Queue<string> startupFiles;
     private readonly Dictionary<string, string> sources = new();
     private string? imageFolder;
     private static string PresetPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfDeskTools", "presets.json");
 
-    public DeskForm(IEnumerable<string> startupPaths)
+    public DeskForm(StartupOptions startup)
     {
-        startupFiles = new Queue<string>(startupPaths);
+        this.startup = startup;
+        startupFiles = new Queue<string>(startup.Paths);
         Text = "PDF DeskTools";
         Width = 1150;
         Height = 850;
@@ -129,6 +140,24 @@ internal sealed class DeskForm : Form
                 return ids.Where(sources.ContainsKey).ToArray();
             case "rename":
                 return Rename(request.GetProperty("id").GetString()!, request.GetProperty("name").GetString()!);
+            case "startup-options":
+                return new { view = startup.View, zoom = startup.Zoom, page = startup.Page,
+                    noHistory = startup.NoHistory, noRestore = startup.NoRestore };
+            case "startup-help":
+                StartupOptions.ShowHelp(this);
+                return null;
+            case "source-paths":
+                return request.GetProperty("ids").EnumerateArray()
+                    .Select(id => sources.GetValueOrDefault(id.GetString()!)).ToArray();
+            case "open-recent":
+                var recentPath = request.GetProperty("path").GetString()!;
+                foreach (var document in request.GetProperty("openIds").EnumerateArray())
+                {
+                    var id = document.GetString()!;
+                    if (sources.TryGetValue(id, out var openPath) && StringComparer.OrdinalIgnoreCase.Equals(openPath, recentPath))
+                        return new { existingId = id };
+                }
+                return ReadPdf(recentPath);
             case "startup-next":
                 return NextStartupFile();
             case "register-open-with":
@@ -164,14 +193,17 @@ internal sealed class DeskForm : Form
 
     private object? NextStartupFile()
     {
-        if (!startupFiles.TryDequeue(out var argument))
-            return null;
+        return startupFiles.TryDequeue(out var argument) ? ReadPdf(argument) : null;
+    }
+
+    private object ReadPdf(string argument)
+    {
         var name = Path.GetFileName(argument);
         try
         {
             var path = Path.GetFullPath(argument);
             if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("起動時に指定できるのはPDFです。");
+                throw new IOException("ここから開けるのはPDFです。");
             var bytes = File.ReadAllBytes(path);
             var id = Guid.NewGuid().ToString();
             sources[id] = path;

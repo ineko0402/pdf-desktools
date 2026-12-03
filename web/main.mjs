@@ -7,6 +7,7 @@ import { addTextLayer, readerPage } from './reader.mjs';
 
 import { rasterPublicCopy } from './public-copy.mjs';
 import { findText, hitRange } from './search.mjs';
+import { loadRecentFiles, recordRecentFiles, saveRecentFiles } from './recent-files.mjs';
 import { clearPositions, getPosition, loadSettings, pdfKey, savePosition, saveSettings } from './view-settings.mjs';
 
 GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
@@ -439,7 +440,7 @@ function askHost(action, payload = {}, files) {
   });
 }
 
-async function addFiles(files, nativeIds) {
+async function addFiles(files, nativeIds, options = {}) {
   if (!files.length) return;
   await resetPageEdit();
   const ids = nativeIds ?? files.map(() => crypto.randomUUID());
@@ -448,13 +449,15 @@ async function addFiles(files, nativeIds) {
   const next = [...edits];
   const nextSources = new Map(sources);
   const failures = [];
+  const opened = [];
   for (const [index, file] of files.entries()) {
     try {
       const data = await inputPdf(file.name, new Uint8Array(await file.arrayBuffer()));
       const count = await sourcePageCount(data);
       if (!count) throw new Error('ページがありません。');
       const sourceId = ids[index];
-      nextSources.set(sourceId, { data, name: file.name, isPdf: /\.pdf$/i.test(file.name), renameable: registered.includes(sourceId) });
+      nextSources.set(sourceId, { data, name: file.name, isPdf: /\.pdf$/i.test(file.name), renameable: registered.includes(sourceId), noRestore: options.noRestore === true });
+      opened.push(sourceId);
       for (let sourceIndex = 0; sourceIndex < count; sourceIndex++) {
         next.push({ id: crypto.randomUUID(), sourceId, sourceIndex, rotation: 0, stamps: [] });
       }
@@ -468,7 +471,7 @@ async function addFiles(files, nativeIds) {
     const source = nextSources.get(first.sourceId);
     const alreadyOpen = edits.length > 0;
     ui.zoom.value = viewSettings.zoom;
-    if (viewSettings.restore && source.isPdf) {
+    if (viewSettings.restore && source.isPdf && !source.noRestore) {
       source.viewKey = await pdfKey(source.data);
       const position = getPosition(source.viewKey);
       if (position) {
@@ -476,14 +479,27 @@ async function addFiles(files, nativeIds) {
         ui.zoom.value = position.zoom;
       }
     }
+    if (options.page != null) {
+      const requested = next.find(page => page.sourceId === first.sourceId && page.sourceIndex === options.page - 1);
+      target = requested ?? first;
+      if (!requested) failures.push(`${source.name}（${options.page}ページ目がないため、先頭ページを開きました。）`);
+    }
+    if (options.zoom != null) ui.zoom.value = options.zoom;
     await commit(next, nextSources, target.id, undefined, alreadyOpen);
+    if (host && !options.noHistory && loadRecentFiles().enabled && opened.length) {
+      try {
+        recordRecentFiles(await askHost('source-paths', { ids: opened }));
+      } catch (error) {
+        failures.push(`最近開いたPDFに記録できませんでした。（${error.message}）`);
+      }
+    }
     if (!alreadyOpen) resetHistory(nextSources.size === 1 && source.isPdf);
     for (const id of ids) {
       if (nextSources.get(id)?.isPdf) savedDocuments.set(id, next.filter(page => owner(page) === id));
     }
     ui.empty.hidden = true;
   }
-  if (failures.length) showError(`追加できないファイルがあります。\n${failures.join('\n')}`);
+  if (failures.length) showError(`PDFを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
 }
 
 function refreshFiles() {
@@ -931,7 +947,7 @@ ui.exclude.onclick = () => operation(async () => {
 });
 
 document.addEventListener('keydown', event => {
-  if (busy || redactionMode || event.defaultPrevented || event.isComposing || ui.settings.open || ui.privacyDialog.open ||
+  if (busy || redactionMode || event.defaultPrevented || event.isComposing || ui.settings.open || ui.recentDialog.open || ui.privacyDialog.open ||
       event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])')) return;
   const key = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -1502,7 +1518,7 @@ function setSearch(open) {
 ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
-  if (!current() || ui.settings.open || ui.privacyDialog.open || event.isComposing) return;
+  if (!current() || ui.settings.open || ui.recentDialog.open || ui.privacyDialog.open || event.isComposing) return;
   if (redactionMode) {
     if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
     return;
@@ -1597,7 +1613,7 @@ function rememberPosition() {
   const generation = ++positionGeneration;
   const page = current();
   const source = sources.get(page?.sourceId);
-  if (!viewSettings.restore || !source?.isPdf) return;
+  if (!viewSettings.restore || !source?.isPdf || source.noRestore || sources.get(owner(page))?.noRestore) return;
   const zoom = ui.zoom.value;
   const store = () => {
     if (viewSettings.restore && generation === positionGeneration && ui.zoom.value === zoom) {
@@ -1621,6 +1637,7 @@ function rememberPosition() {
 
 function openSettings(focusZoom = false) {
   ui.restorePosition.checked = viewSettings.restore;
+  ui.recordRecent.checked = loadRecentFiles().enabled;
   ui.defaultZoom.value = viewSettings.zoom;
   ui.settingsStatus.textContent = '';
   ui.settings.returnValue = '';
@@ -1630,6 +1647,69 @@ function openSettings(focusZoom = false) {
 
 ui.defaultZoom.replaceChildren(...[...ui.zoom.options].map(option => new Option(option.text, option.value)));
 ui.settingsOpen.onclick = () => openSettings();
+ui.startupHelp.disabled = ui.recentOpen.disabled = !host;
+ui.startupHelp.onclick = async () => {
+  try { await askHost('startup-help'); }
+  catch (error) { ui.settingsStatus.textContent = error.message; }
+};
+ui.clearRecent.onclick = () => {
+  try {
+    saveRecentFiles(loadRecentFiles().enabled, []);
+    ui.settingsStatus.textContent = '最近開いたPDFの履歴を消去しました。';
+  } catch (error) { ui.settingsStatus.textContent = error.message; }
+};
+function renderRecentFiles() {
+  const recent = loadRecentFiles();
+  const elements = recent.paths.map(path => {
+    const separator = path.lastIndexOf('\\');
+    const row = document.createElement('div');
+    row.className = 'recent-file';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.textContent = path.slice(separator + 1);
+    open.title = path;
+    const folder = document.createElement('small');
+    folder.textContent = path.slice(0, separator);
+    open.append(folder);
+    open.onclick = () => operation(async () => {
+      try {
+        const openIds = [...new Set(edits.map(owner))];
+        const entry = await askHost('open-recent', { path, openIds });
+        if (entry.error) throw new Error(entry.error);
+        if (entry.existingId) {
+          const target = owner(current()) === entry.existingId
+            ? current() : edits.find(page => owner(page) === entry.existingId);
+          await choosePage(target.id);
+          recordRecentFiles([path]);
+        } else await addFiles([startupFile(entry)], [entry.id]);
+        ui.recentDialog.close();
+      } catch (error) {
+        ui.recentStatus.textContent = `${open.firstChild.textContent} を開けませんでした。（${error.message}）`;
+      }
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '履歴から削除';
+    remove.setAttribute('aria-label', `${open.firstChild.textContent} を履歴から削除`);
+    remove.onclick = () => {
+      try {
+        const latest = loadRecentFiles();
+        saveRecentFiles(latest.enabled, latest.paths.filter(item => item !== path));
+        renderRecentFiles();
+        ui.recentDialog.querySelector('button')?.focus();
+      } catch (error) { ui.recentStatus.textContent = error.message; }
+    };
+    row.append(open, remove);
+    return row;
+  });
+  ui.recentList.replaceChildren(...elements);
+  if (!elements.length) ui.recentList.textContent = recent.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
+}
+ui.recentOpen.onclick = () => {
+  ui.recentStatus.textContent = '';
+  renderRecentFiles();
+  ui.recentDialog.showModal();
+};
 ui.viewDefaults.onclick = () => openSettings(true);
 ui.registerOpenWith.disabled = !host;
 ui.registerOpenWith.onclick = async () => {
@@ -1657,6 +1737,7 @@ ui.settings.onclose = () => {
   try {
     const next = { restore: ui.restorePosition.checked, zoom: ui.defaultZoom.value };
     const enabling = next.restore && !viewSettings.restore;
+    saveRecentFiles(ui.recordRecent.checked, loadRecentFiles().paths);
     saveSettings(next);
     viewSettings = next;
     if (!next.restore) { clearTimeout(positionTimer); positionGeneration++; }
@@ -1724,7 +1805,7 @@ ui.collapse.onclick = () => {
   setPanels(!ui.filesPanel.hidden, false);
   ui.toolsRail.querySelector('button').focus();
 };
-ui.viewMode.onclick = () => {
+function toggleViewMode() {
   if (panelStateBeforeReading) {
     const { files, tools } = panelStateBeforeReading;
     panelStateBeforeReading = undefined;
@@ -1733,7 +1814,8 @@ ui.viewMode.onclick = () => {
     panelStateBeforeReading = { files: !ui.filesPanel.hidden, tools: !ui.tools.hidden };
     setPanels(false, false);
   }
-};
+}
+ui.viewMode.onclick = toggleViewMode;
 
 function resizeFiles(width) {
   filesWidth = Math.min(460, Math.max(180, Math.round(width)));
@@ -1774,6 +1856,10 @@ new ResizeObserver(() => {
   resizeTimer = setTimeout(renderResizedPreview, 120);
 }).observe(ui.preview);
 
+function startupFile(entry) {
+  return new File([Uint8Array.fromBase64(entry.data)], entry.name, { type: 'application/pdf' });
+}
+
 refreshPresets();
 if (host) operation(async () => {
   const errors = [];
@@ -1783,17 +1869,19 @@ if (host) operation(async () => {
   } catch (error) {
     errors.push(error.message);
   }
+  const options = await askHost('startup-options') ?? {};
+  if (options.view) toggleViewMode();
+  if (options.zoom != null) ui.zoom.value = options.zoom;
   const files = [];
   const ids = [];
   for (let entry = await askHost('startup-next'); entry; entry = await askHost('startup-next')) {
     if (entry.error) {
       errors.push(`${entry.name}（${entry.error}）`);
     } else {
-      const bytes = Uint8Array.fromBase64(entry.data);
-      files.push(new File([bytes], entry.name, { type: 'application/pdf' }));
+      files.push(startupFile(entry));
       ids.push(entry.id);
     }
   }
-  await addFiles(files, ids);
+  await addFiles(files, ids, options);
   if (errors.length) showError([ui.errorMessage.textContent, ...errors].filter(Boolean).join('\n'));
 });
