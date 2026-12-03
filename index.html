@@ -236,6 +236,61 @@ main.reading { grid-template-columns: minmax(0, 1fr); }
 [data-theme=dark] .preview-pane .navigation { background: var(--floating); border-color: var(--control-border); }
 [data-theme=dark] .floating-tools button { background: var(--floating); border-color: var(--control-border); color: #d8e6f4; }
 [data-theme=dark] .floating-tools button:is(:hover,[aria-pressed=true]) { background: var(--selection); color: var(--highlight); }
+.sidebar-actions > button, .sidebar-open-actions button { text-align: left; min-width: 0; }
+#sidebar-search { background: #e6eef2; border-color: transparent; padding: 8px; }
+.sidebar-open-actions { display: grid; gap: 5px; }
+#open-sample { background: #e3f5ef; border-color: #b2dace; color: #16564d; font-weight: 620; }
+#organize-pages { width: 100%; text-align: left; margin: 0 0 8px; }
+.organizer { max-width: 940px; margin: 0 auto; }
+.organizer-header {
+  background: var(--floating); padding: 13px; border: 1px solid var(--control-border);
+  border-radius: 12px; margin-bottom: 12px; box-shadow: var(--float-shadow);
+}
+.organizer-heading, .organizer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.organizer-heading { justify-content: space-between; }
+.organizer-heading div { min-width: 0; }
+.organizer-heading h2 { font-size: 17px; margin: 0 0 2px; }
+#organizer-file { margin: 0; color: #4c6374; overflow-wrap: anywhere; }
+.organizer-tools { border-top: 1px solid var(--control-border); margin-top: 11px; padding-top: 10px; }
+.organizer-select-all { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#organizer-count { color: #4c6374; }
+#organizer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#organizer-actions button { background: var(--selection); border-color: var(--control-border); }
+#organizer-actions [data-batch=delete] { color: #963a38; }
+.organizer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px; }
+.organizer-card { position: relative; background: var(--floating); border: 1px solid var(--control-border); border-radius: 10px; min-width: 0; }
+.organizer-card:has(.organizer-view[aria-current=true]) { outline: 2px solid var(--highlight); outline-offset: 1px; }
+.organizer-card:has(input:checked) { background: var(--selection); }
+.organizer-view {
+  display: grid; gap: 5px; justify-items: center; width: 100%; padding: 10px;
+  border: none; background: transparent; text-align: center;
+}
+.organizer-view:hover { background: transparent; }
+.organizer-card:has(input:checked) .organizer-sheet { opacity: .8; }
+.organizer-checkbox {
+  position: absolute; top: 8px; left: 8px; z-index: 1; width: 18px; height: 18px;
+  margin: 0; accent-color: var(--highlight); cursor: pointer;
+}
+.organizer-sheet-space {
+  display: grid; place-items: center; width: 100%; height: 115px; overflow: hidden;
+  border-radius: 5px; background: var(--canvas);
+}
+.organizer-sheet {
+  display: grid; gap: 4px; align-content: start; padding: 9px; width: 87px; height: 70px;
+  background: white; color: #263a50; border: 1px solid #c7d2df; font-size: 8px;
+  text-align: left; transform: rotate(var(--rotation, 0deg));
+}
+.organizer-sheet .thumb-document-table { height: 24px; }
+.organizer-page-title { overflow-wrap: anywhere; }
+.organizer-page-meta { color: #4c6374; font-size: 12px; }
+#organizer-delete { width: 380px; max-width: calc(100vw - 24px); border: 1px solid #a8b8cb; border-radius: 6px; }
+#organizer-delete h2, #organizer-delete p { margin: 0; }
+#organizer-delete::backdrop { background: #17283a55; }
+[data-theme=dark] #sidebar-search { background: #303e50; color: inherit; }
+[data-theme=dark] #open-sample { background: #304c51; border-color: #55797e; color: #b8eddf; }
+[data-theme=dark] :is(#organizer-file,#organizer-count,.organizer-page-meta) { color: #b9d2f0; }
+[data-theme=dark] .organizer-view { background: transparent; }
+[data-theme=dark] #organizer-actions [data-batch=delete] { color: #ffc0bd; }
 </style>
 <!--
 Material Symbols Outlined by Google, https://github.com/google/material-design-icons
@@ -490,9 +545,12 @@ SVGs are embedded as symbols and inherit the control color.
 <main id="workspace">
   <aside class="left left-panel" aria-label="ファイル・ページ一覧">
     <div class="side-heading">ファイル・ページ一覧 <button data-action="left" aria-label="一覧を折りたたむ" title="一覧を折りたたむ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg></button></div>
-    <div class="stack">
+    <div class="stack sidebar-actions">
+      <button id="sidebar-search" data-action="search" aria-controls="search" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg> PDF内を検索</button>
+      <div class="sidebar-open-actions">
       <button id="open-sample"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>PDFを開く</button>
       <button id="open-recent" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
+      </div>
       <div id="opened-files" class="stack" aria-label="開いているファイル"></div>
     </div>
     <fieldset><legend>表示中のPDFのページ</legend>
@@ -502,10 +560,11 @@ SVGs are embedded as symbols and inherit the control color.
         <button data-page-view="thumbnail" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button>
         <button data-page-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
       </div>
+      <button id="organize-pages" aria-controls="organizer" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg> ページを整理</button>
       <div id="thumbs" class="thumbs"></div>
     </fieldset>
   </aside>
-  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-haspopup="dialog" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
+  <aside class="rail left-rail" aria-label="折りたたんだページ一覧"><button data-action="left" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-search" data-action="search" aria-label="PDF内を検索" title="PDF内を検索" aria-controls="search" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-haspopup="dialog" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></aside>
   <div class="preview-pane">
   <section class="preview" tabindex="0" aria-label="プレビュー">
     <form class="search" id="search" hidden>
@@ -520,6 +579,26 @@ SVGs are embedded as symbols and inherit the control color.
       <button type="button" id="next-match" aria-label="次の一致" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-keyboard_arrow_down"></use></svg></button>
       <button type="button" data-action="search" aria-label="検索バーを閉じる"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg></button>
     </form>
+    <section id="organizer" class="organizer" aria-labelledby="organizer-title" hidden>
+      <div class="organizer-header">
+        <div class="organizer-heading">
+          <div><h2 id="organizer-title">ページを整理</h2><p id="organizer-file"></p></div>
+          <button id="organizer-back" type="button">プレビューに戻る</button>
+        </div>
+        <div class="organizer-tools">
+          <label class="organizer-select-all"><input id="organizer-all" type="checkbox"> すべて選択</label>
+          <span id="organizer-count" aria-live="polite">0ページを選択中</span>
+          <div id="organizer-actions" role="group" aria-label="選択ページの操作" hidden>
+            <button data-batch="left" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-rotate_left"></use></svg> 左に回転</button>
+            <button data-batch="right" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-rotate_right"></use></svg> 右に回転</button>
+            <button data-batch="duplicate" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-content_copy"></use></svg> 複製</button>
+            <button data-batch="delete" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-delete"></use></svg> 削除</button>
+          </div>
+          <button id="organizer-undo" type="button" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-undo"></use></svg> 元に戻す</button>
+        </div>
+      </div>
+      <div class="organizer-grid" id="organizer-grid" aria-label="表示中のPDFのサムネイル"></div>
+    </section>
     <div class="comparison" id="comparison" hidden aria-label="差し替え前後のプレビュー">
       <button id="compare-old" aria-pressed="true">差し替え前</button><button id="compare-new" aria-pressed="false">差し替え後</button>
     </div>
@@ -706,6 +785,13 @@ SVGs are embedded as symbols and inherit the control color.
     <p class="sample-path" id="folder-path"></p>
     <small>画面モックのサンプルパスです。</small>
     <button>閉じる</button>
+  </form>
+</dialog>
+<dialog id="organizer-delete" aria-labelledby="organizer-delete-title">
+  <form method="dialog" class="stack">
+    <h2 id="organizer-delete-title">ページを削除</h2>
+    <p id="organizer-delete-note"></p>
+    <div class="dialog-actions"><button value="cancel" autofocus>キャンセル</button><button value="delete">削除</button></div>
   </form>
 </dialog>
 <dialog id="close-preview" aria-labelledby="close-preview-title">
@@ -921,9 +1007,16 @@ let pages = [
   { file:1, index:1, name:'山田 花子', time:'18:00' }, { file:1, index:2, name:'佐藤 太郎', time:'18:00' },
 ];
 const diskPages = new Map(files.map((_, index) => [index, pages.filter(item => item.file === index)]));
+const bulkSample = files.length;
+files.push({ name:'タイムカード_全員分', originalName:'タイムカード_全員分', folder:'ドキュメント / サンプル' });
+diskPages.set(bulkSample, ['山田 花子','佐藤 太郎','鈴木 美咲','高橋 健','田中 葵','伊藤 直樹','渡辺 優子','山本 翔']
+  .map((name, index) => ({ file:bulkSample, index:index + 1, name, time:'18:00' })));
 diskPages.set(0, diskPages.get(0).map(item => item.index === 2 ? { ...item, time:'16:00' } : item));
 let page = 2;
 let currentFile = -1;
+let organizing = false;
+let organizerPanelWasFolded = false;
+const organizedSelection = new Set();
 let privacyOpen = false;
 let pageEdit = '';
 let showReplacement = false;
@@ -1159,15 +1252,22 @@ function displayPage(number) {
   const fileIndex = activePage()?.file ?? -1;
   const empty = fileIndex < 0;
   workspace.classList.toggle('no-document', empty);
-  paper.hidden = empty;
+  if (empty) leaveOrganizer();
+  paper.hidden = empty || organizing;
+  byId('organizer').hidden = !organizing;
+  byId('organize-pages').disabled = empty;
+  byId('organize-pages').setAttribute('aria-expanded', String(organizing));
   byId('empty-preview').hidden = !empty;
-  byId('navigation').hidden = empty;
-  byId('search-open').disabled = empty;
+  byId('navigation').hidden = empty || organizing;
+  for (const control of [byId('search-open'), byId('sidebar-search'), byId('rail-search')]) control.disabled = empty;
   if (empty) {
     search.hidden = true;
-    byId('search-open').setAttribute('aria-expanded', 'false');
+    for (const control of [byId('search-open'), byId('sidebar-search'), byId('rail-search')]) {
+      control.setAttribute('aria-expanded', 'false');
+    }
   }
   if (fileIndex !== currentFile) {
+    organizedSelection.clear();
     if (searchScope.value === 'file') resetMatches();
     if (currentFile >= 0) cleanupByFile.set(currentFile, checkedCleanup().map(box => box.dataset.cleanup));
     currentFile = fileIndex;
@@ -1192,6 +1292,7 @@ function displayPage(number) {
   renderFileTabs();
   updateSaveLocation();
   renderOpenedFiles();
+  if (organizing) renderOrganizer();
   if (empty) {
     byId('open-from-preview').focus();
     return;
@@ -1472,6 +1573,157 @@ byId('show-recovery').onclick = async () => {
   byId('status').textContent = '未保存の編集を復元しました（サンプル）。';
 };
 
+function refreshOrganizerTools() {
+  const shown = documentPages();
+  const count = shown.filter(item => organizedSelection.has(item)).length;
+  const all = byId('organizer-all');
+  all.checked = count > 0 && count === shown.length;
+  all.indeterminate = count > 0 && count < shown.length;
+  byId('organizer-count').textContent = count + 'ページを選択中';
+  byId('organizer-actions').hidden = !count;
+  const remove = byId('organizer-actions').querySelector('[data-batch=delete]');
+  remove.disabled = count === shown.length;
+  remove.title = remove.disabled ? '少なくとも1ページ残してください' : '';
+  byId('organizer-undo').disabled = !undoEdit;
+}
+function renderOrganizer() {
+  const grid = byId('organizer-grid');
+  grid.replaceChildren();
+  const list = documentPages();
+  byId('organizer-file').textContent = files[currentFile].name + '.pdf · ' + list.length + 'ページ';
+  for (const [index, item] of list.entries()) {
+    const number = index + 1;
+    const card = document.createElement('div');
+    card.className = 'organizer-card';
+
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.className = 'organizer-checkbox';
+    check.checked = organizedSelection.has(item);
+    check.setAttribute('aria-label', number + 'ページ目を選択');
+    check.onchange = () => {
+      if (check.checked) organizedSelection.add(item);
+      else organizedSelection.delete(item);
+      refreshOrganizerTools();
+    };
+
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'organizer-view';
+    open.title = number + 'ページ目をプレビュー';
+    open.setAttribute('aria-label', open.title + ' · ' + item.name);
+    open.setAttribute('aria-current', String(item === activePage()));
+    open.onclick = () => {
+      leaveOrganizer();
+      displayPage(pages.indexOf(item) + 1);
+      preview.focus();
+    };
+
+    const paperSpace = document.createElement('span');
+    paperSpace.className = 'organizer-sheet-space';
+    paperSpace.setAttribute('aria-hidden', 'true');
+    const sheet = document.createElement('span');
+    sheet.className = 'organizer-sheet';
+    sheet.style.setProperty('--rotation', (item.rotation ?? 0) + 'deg');
+    const title = document.createElement('strong');
+    title.textContent = 'タイムカード';
+    const name = document.createElement('span');
+    name.textContent = item.name;
+    const table = document.createElement('span');
+    table.className = 'thumb-document-table';
+    sheet.append(title, name, table);
+    paperSpace.append(sheet);
+
+    const caption = document.createElement('span');
+    caption.className = 'organizer-page-title';
+    caption.textContent = number + 'ページ · ' + item.name;
+    const meta = document.createElement('small');
+    meta.className = 'organizer-page-meta';
+    meta.textContent = [item.rotation ? '回転 ' + item.rotation + '°' : '',
+      plannedRedactions.has(item) ? '墨消し予定' : ''].filter(Boolean).join(' · ');
+    meta.hidden = !meta.textContent;
+    open.append(paperSpace, caption, meta);
+    card.append(open, check);
+    grid.append(card);
+  }
+  refreshOrganizerTools();
+}
+function leaveOrganizer() {
+  if (!organizing) return;
+  organizing = false;
+  workspace.classList.toggle('right-folded', organizerPanelWasFolded);
+  refreshToolSelection();
+}
+byId('organize-pages').onclick = () => {
+  if (organizing) return byId('organizer-back').click();
+  cancelPageEdit();
+  organizerPanelWasFolded = workspace.classList.contains('right-folded');
+  organizing = true;
+  workspace.classList.add('right-folded');
+  refreshToolSelection();
+  displayPage(page);
+  byId('organizer-all').focus();
+};
+byId('organizer-back').onclick = () => {
+  leaveOrganizer();
+  displayPage(page);
+  byId('organize-pages').focus();
+};
+byId('organizer-all').onchange = event => {
+  const checked = event.target.checked;
+  for (const [index, item] of documentPages().entries()) {
+    if (checked) organizedSelection.add(item);
+    else organizedSelection.delete(item);
+    byId('organizer-grid').children[index].querySelector('input').checked = checked;
+  }
+  refreshOrganizerTools();
+};
+byId('organizer-undo').onclick = () => {
+  organizedSelection.clear();
+  byId('undo-page-edit').click();
+};
+for (const button of byId('organizer-actions').querySelectorAll('[data-batch]')) {
+  button.onclick = async () => {
+    const selected = documentPages().filter(item => organizedSelection.has(item));
+    if (!selected.length) return;
+    const action = button.dataset.batch;
+    const previous = activePage();
+    const previousIndex = documentPage() - 1;
+    if (action === 'delete') {
+      if (selected.length === documentPages().length) return;
+      byId('organizer-delete-note').textContent = selected.length + 'ページを編集中のPDFから削除します。';
+      if (await dialogChoice(byId('organizer-delete')) !== 'delete') return;
+    }
+    undoEdit = { pages:pages.slice(), page, unsaved:files.map(file => file.unsaved) };
+    const oldSelection = new Set(selected);
+    organizedSelection.clear();
+    let next = previous;
+    pages = pages.flatMap(item => {
+      if (!oldSelection.has(item)) return [item];
+      if (action === 'delete') return [];
+      if (action === 'duplicate') {
+        const duplicate = { ...item };
+        if (plannedRedactions.has(item)) plannedRedactions.add(duplicate);
+        organizedSelection.add(duplicate);
+        return [item, duplicate];
+      }
+      const rotation = ((item.rotation ?? 0) + (action === 'left' ? 270 : 90)) % 360;
+      const rotated = { ...item, rotation };
+      if (plannedRedactions.has(item)) plannedRedactions.add(rotated);
+      if (item === previous) next = rotated;
+      organizedSelection.add(rotated);
+      return [rotated];
+    });
+    files[currentFile].unsaved = true;
+    if (!pages.includes(next)) next = documentPages()[Math.min(previousIndex, documentPages().length - 1)];
+    resetMatches();
+    displayPage(pages.indexOf(next) + 1);
+    byId('status').textContent = selected.length + 'ページを' +
+      ({ left:'左に回転', right:'右に回転', duplicate:'複製', delete:'削除' }[action]) + 'しました（サンプル）。';
+    if (button.hidden || button.closest('[hidden]')) byId('organizer-all').focus();
+  };
+}
+
 function renderThumbs() {
   byId('thumbs').replaceChildren();
   for (const [index, item] of documentPages().entries()) {
@@ -1676,6 +1928,10 @@ function refreshToolSelection() {
 function chooseTab(name, show = true) {
   if (currentTab === 'ページ' && name !== 'ページ' && pageEdit) cancelPageEdit();
   currentTab = name;
+  if (organizing && name !== 'ページ') {
+    leaveOrganizer();
+    displayPage(page);
+  }
   refreshPageEdit();
   privacyOpen = name === '公開前チェック';
   refreshCleanup();
@@ -1765,8 +2021,12 @@ function toggleSearch() {
   resetMatches();
   if (!search.hidden) searchScope.value = 'file';
   else searchText.value = '';
-  byId('search-open').setAttribute('aria-expanded', String(!search.hidden));
-  byId(search.hidden ? 'search-open' : 'search-text').focus();
+  for (const control of [byId('search-open'), byId('sidebar-search'), byId('rail-search')]) {
+    control.setAttribute('aria-expanded', String(!search.hidden));
+  }
+  const searchButton = workspace.classList.contains('reading') ? 'search-open'
+    : workspace.classList.contains('left-closed') ? 'rail-search' : 'sidebar-search';
+  byId(search.hidden ? searchButton : 'search-text').focus();
 }
 for (const button of document.querySelectorAll('[data-action]')) {
   button.onclick = () => {
@@ -1780,6 +2040,10 @@ for (const button of document.querySelectorAll('[data-action]')) {
 }
 byId('reading').onclick = () => {
   const enabled = workspace.classList.toggle('reading');
+  if (enabled && organizing) {
+    leaveOrganizer();
+    displayPage(page);
+  }
   byId('reading').setAttribute('aria-pressed', String(enabled));
   const label = enabled ? '閲覧モードを終了' : '閲覧モード';
   byId('reading').setAttribute('aria-label', label);
