@@ -1,6 +1,6 @@
 const settingsKey = 'pdf-desktools-view-settings';
 const positionsKey = 'pdf-desktools-view-positions';
-const zooms = new Set(['fit', 'whole', '0.75', '1', '1.5', '2']);
+const zooms = new Set(['fit', 'whole', '0.75', '1', '1.25', '1.5', '2']);
 
 function read(key) {
   try {
@@ -12,7 +12,7 @@ function read(key) {
 
 export function loadSettings() {
   const settings = read(settingsKey);
-  return { restore: settings.restore === true, zoom: zooms.has(settings.zoom) ? settings.zoom : '1',
+  return { restore: settings.restore === true, continuous: settings.continuous === true, zoom: zooms.has(settings.zoom) ? settings.zoom : '1',
     theme: ['light', 'dark'].includes(settings.theme) ? settings.theme : 'system' };
 }
 
