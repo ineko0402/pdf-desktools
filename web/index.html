@@ -272,9 +272,11 @@
       </fieldset>
       <button id="privacy-open" class="open-panel" aria-controls="privacy-panel">公開前チェックを開く</button>
       <fieldset><legend>範囲を指定して出力</legend>
+        <label>範囲 <select id="image-scope"><option value="selected">チェックしたページ</option><option value="current">表示中のページ</option><option value="all">表示中のPDFの全ページ</option><option value="range">ページ番号で指定</option></select></label>
         <button id="select-for-output" aria-pressed="false">出力するページを選ぶ</button>
-        <label>範囲 <select id="image-scope"><option value="selected">チェックしたページ</option><option value="current">表示中のページ</option><option value="all">表示中のPDFの全ページ</option></select></label>
+        <label id="output-range-row" hidden>ページ番号 <input id="output-range" placeholder="例：1, 3–5"></label>
         <p id="scope-summary" aria-live="polite"></p>
+        <ul id="output-targets" aria-label="チェックした出力対象" hidden></ul>
         <button id="extract"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-file_download"></use></svg> 1つのPDFに抽出</button>
         <button id="split"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-call_split"></use></svg> ページごとにPDFへ分割</button>
         <label>画像形式 <select id="image-format"><option value="png">PNG</option><option value="jpg">JPEG</option></select></label>

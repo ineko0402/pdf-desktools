@@ -130,6 +130,7 @@ let pageEdit;
 let pendingSource;
 let organizerOwner;
 let organizerToolsWereOpen = false;
+let organizerWasContinuous = false;
 let outlineShown = false;
 const redactions = new Map();
 let redactionMode = false;
@@ -250,6 +251,7 @@ function chooseStamp(stamp) {
   selected = stamp;
   placing = false;
   if (stamp) {
+    selectWritingTool('select');
     ui.kind.value = stamp.kind;
     ui.copy.value = stamp.text;
     ui.font.value = stamp.font ?? 'sans';
@@ -698,7 +700,7 @@ function refreshFiles() {
   refreshControls();
 }
 
-async function choosePage(id) {
+async function choosePage(id, { preserveScroll = false } = {}) {
   const index = edits.findIndex(page => page.id === id);
   if (index < 0) return;
   const switching = owner(edits[index]) !== owner(current());
@@ -710,7 +712,7 @@ async function choosePage(id) {
     document.getElementById(`reading-${id}`)?.scrollIntoView({ block: 'start' });
   } else {
     await render(edits[index]);
-    ui.preview.scrollTo(0, 0);
+    if (!preserveScroll) ui.preview.scrollTo(0, 0);
   }
   pageIndex = index;
   refreshFiles();
@@ -783,8 +785,14 @@ function createThumbnailRow(page) {
   badge.hidden = true;
   button.append(thumbnail, title, badge);
   button.onclick = () => operation(async () => {
-    if (organizerOwner && pageEdit) pageEdit.id = page.id;
-    else if (organizerOwner) await leaveOrganizer();
+    if (organizerOwner && pageEdit) {
+      const scroll = ui.preview.scrollTop;
+      pageEdit.id = page.id;
+      await choosePage(page.id, { preserveScroll:true });
+      ui.preview.scrollTop = scroll;
+      return;
+    }
+    if (organizerOwner) await leaveOrganizer();
     await choosePage(page.id);
   });
   bindPageActions(button, page.id);
@@ -834,15 +842,20 @@ function refreshPages() {
     entry.row.remove();
     entry.thumbnail.dataset.stale = 'true';
   }
+  const numbersByDocument = new Map();
   for (const [index, page] of list.entries()) {
     if (!thumbnailRows.has(page.id)) thumbnailRows.set(page.id, createThumbnailRow(page));
     const entry = thumbnailRows.get(page.id);
-    entry.title.textContent = `${index + 1}. ${sources.get(owner(page)).name} / ${page.sourceIndex + 1}`;
-    entry.number.textContent = index + 1;
+    const id = owner(page);
+    const number = (numbersByDocument.get(id) ?? 0) + 1;
+    numbersByDocument.set(id, number);
+    const filename = sources.get(id).name;
+    entry.title.textContent = `${number}. ${filename} / ${page.sourceIndex + 1}`;
+    entry.number.textContent = number;
     entry.button.title = entry.title.textContent;
     entry.button.setAttribute('aria-label', entry.title.textContent);
     entry.included.checked = exportSelection.has(page.id);
-    entry.included.setAttribute('aria-label', `${index + 1}ページを選択`);
+    entry.included.setAttribute('aria-label', `${filename} の ${number}ページ目を選択`);
     entry.grip.hidden = !organizerOwner || Boolean(pageEdit);
     entry.grip.setAttribute('aria-label', `${index + 1}ページ目を移動`);
     const old = thumbnailEdits.get(entry.thumbnail);
@@ -1044,6 +1057,7 @@ function setSelectionMode(mode) {
   selectionMode = mode;
   exportSelection = mode === 'batch' ? editSelection : outputSelection;
   ui.pages.classList.toggle('selecting', Boolean(mode) && !pageEdit);
+  ui.pages.classList.toggle('output-picking', mode === 'output');
   ui.selectForOutput.setAttribute('aria-pressed', String(mode === 'output'));
   ui.selectForOutput.textContent = mode === 'output' ? '出力ページの選択を閉じる' : '出力するページを選ぶ';
   refreshPages();
@@ -1101,7 +1115,8 @@ async function resetPageEdit() {
 async function openOrganizer() {
   if (organizerOwner || !current()) return;
   if (panelStateBeforeReading) toggleViewMode();
-  if (ui.reading.checked) {
+  organizerWasContinuous = ui.reading.checked;
+  if (organizerWasContinuous) {
     ui.reading.checked = false;
     await changeReading(false);
   }
@@ -1128,6 +1143,10 @@ async function leaveOrganizer(restoreTools = true) {
   setSelectionMode(undefined);
   await resetPageEdit();
   if (restoreTools) setPanels(!ui.filesPanel.hidden, organizerToolsWereOpen);
+  if (organizerWasContinuous && current()) {
+    ui.reading.checked = true;
+    await changeReading(true);
+  }
 }
 
 async function activatePageEdit(mode) {
@@ -1280,7 +1299,13 @@ ui.zoom.onchange = () => operation(async () => {
   else { await render(current()); drawMarkers(); }
   rememberPosition();
 });
+const writingButtons = [...ui.panelStamp.querySelectorAll('[data-writing]')];
+function selectWritingTool(mode) {
+  for (const button of writingButtons) button.setAttribute('aria-pressed', String(button.dataset.writing === mode));
+}
 ui.kind.onchange = () => {
+  const kind = ui.kind.value;
+  selectWritingTool(kind === 'highlight' ? kind : isShape(kind) ? 'arrow' : 'note');
   ui.copy.value = examples[ui.kind.value] ?? '';
   if (ui.kind.value === 'highlight') {
     ui.color.value = '#ffd72a';
@@ -1289,7 +1314,7 @@ ui.kind.onchange = () => {
   refreshControls();
 };
 ui.stampOpacity.oninput = () => { ui.stampOpacityValue.value = ui.stampOpacity.value + '%'; };
-for (const button of ui.panelStamp.querySelectorAll('[data-writing]')) {
+for (const button of writingButtons) {
   button.onclick = () => {
     const mode = button.dataset.writing;
     if (mode === 'select') {
@@ -1300,9 +1325,7 @@ for (const button of ui.panelStamp.querySelectorAll('[data-writing]')) {
       ui.kind.value = mode;
       ui.kind.onchange();
     }
-    for (const option of ui.panelStamp.querySelectorAll('[data-writing]')) {
-      option.setAttribute('aria-pressed', String(option === button));
-    }
+    selectWritingTool(mode);
   };
 }
 ui.stamps.onchange = () => chooseStamp(current().stamps.find(stamp => stamp.id === ui.stamps.value));
@@ -1584,16 +1607,8 @@ function mergePages() {
       result.push(...list);
       continue;
     }
-    const indices = new Set();
-    for (const token of entry.range.normalize('NFKC').split(',')) {
-      const match = token.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
-      const first = Number(match?.[1]);
-      const last = Number(match?.[2] ?? match?.[1]);
-      if (!match || first < 1 || last < first || last > list.length) {
-        throw new Error(`${sources.get(entry.id).name} のページ範囲を確認してください。`);
-      }
-      for (let index = first; index <= last; index++) indices.add(index - 1);
-    }
+    const indices = parsePageRange(entry.range, list.length);
+    if (!indices) throw new Error(`${sources.get(entry.id).name} のページ範囲を確認してください。`);
     result.push(...list.filter((_, index) => indices.has(index)));
   }
   return result;
@@ -1758,31 +1773,65 @@ async function pageImage(pdf, index, format) {
   return new Uint8Array(await blob.arrayBuffer()).toBase64();
 }
 
+function parsePageRange(value, count) {
+  const indices = new Set();
+  for (const token of value.normalize('NFKC').split(',')) {
+    const match = token.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    const first = Number(match?.[1]);
+    const last = Number(match?.[2] ?? match?.[1]);
+    if (!match || first < 1 || last < first || last > count) return undefined;
+    for (let page = first; page <= last; page++) indices.add(page - 1);
+  }
+  return indices;
+}
+
 function selectedIndices() {
-  if (ui.imageScope.value === 'all') return visiblePages().map(page => edits.indexOf(page));
-  if (ui.imageScope.value === 'current') return [pageIndex];
-  const indexById = new Map(edits.map((page, index) => [page.id, index]));
-  const picked = [...outputSelection].map(id => indexById.get(id)).filter(index => index !== undefined);
-  return picked.length ? picked : [pageIndex];
+  if (!current()) return [];
+  const scope = ui.imageScope.value;
+  if (scope === 'current') return [pageIndex];
+  if (scope === 'selected') {
+    const indexById = new Map(edits.map((page, index) => [page.id, index]));
+    return [...outputSelection].map(id => indexById.get(id)).filter(index => index !== undefined);
+  }
+  const list = visiblePages();
+  if (scope === 'all') return list.map(page => edits.indexOf(page));
+  const range = parsePageRange(ui.outputRange.value, list.length);
+  return range ? [...range].map(index => edits.indexOf(list[index])) : [];
 }
 
 function refreshScopeSummary() {
-  if (!current()) {
-    ui.scopeSummary.textContent = 'ファイルを追加してください。';
-  } else if (ui.imageScope.value === 'all') {
-    ui.scopeSummary.textContent = `表示中のPDFの全${visiblePages().length}ページを出力します。`;
-  } else if (ui.imageScope.value === 'selected' && selectedIndices().length && outputSelection.size) {
-    ui.scopeSummary.textContent = `${selectedIndices().length}ページをチェックした順に出力します。`;
-  } else {
-    const prefix = ui.imageScope.value === 'selected' ? 'チェックがないため、' : '';
-    ui.scopeSummary.textContent = `${prefix}表示中の${visiblePages().indexOf(current()) + 1}ページ目を出力します。`;
+  const scope = ui.imageScope.value;
+  const indices = selectedIndices();
+  const targets = scope === 'selected' ? indices.map(index => {
+    const page = edits[index];
+    const row = document.createElement('li');
+    row.textContent = `${sources.get(owner(page)).name} の ${pagesFor(owner(page)).indexOf(page) + 1}ページ目`;
+    return row;
+  }) : [];
+  ui.outputTargets.replaceChildren(...targets);
+  ui.outputTargets.hidden = !targets.length;
+  ui.outputRangeRow.hidden = scope !== 'range';
+  ui.outputRange.disabled = busy || !current() || redactionMode;
+  ui.selectForOutput.hidden = scope !== 'selected';
+  ui.selectForOutput.disabled = busy || !current() || redactionMode;
+  for (const button of [ui.export, ui.extract, ui.split]) {
+    button.disabled = busy || redactionMode || !indices.length;
   }
+  ui.scopeSummary.textContent = !current() ? 'ファイルを追加してください。'
+    : indices.length ? `${indices.length}ページを出力します。`
+    : scope === 'selected' ? '出力するページをチェックしてください。'
+    : '表示中のPDFにあるページ番号を入力してください。';
 }
 
-ui.imageScope.onchange = refreshScopeSummary;
+ui.imageScope.onchange = () => {
+  if (ui.imageScope.value !== 'selected' && selectionMode === 'output') setSelectionMode(undefined);
+  else refreshScopeSummary();
+};
+ui.outputRange.oninput = refreshScopeSummary;
 
 async function exportFiles(format, produce) {
   const indices = selectedIndices();
+  if (!indices.length) return;
   requireNormalOutput(indices.map(index => edits[index]));
   const digits = Math.max(3, String(edits.length).length);
   const items = indices.map(index => {
@@ -1818,6 +1867,7 @@ ui.export.onclick = () => operation(async () => {
 });
 ui.extract.onclick = () => operation(async () => {
   const pages = selectedIndices().map(index => edits[index]);
+  if (!pages.length) return;
   requireNormalOutput(pages);
   const data = await composePdf(sources, pages, fontData);
   const result = await askHost('save', { filename: 'ページ抽出.pdf', data: data.toBase64() });

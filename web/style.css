@@ -272,7 +272,12 @@ canvas { color-scheme: light; }
 @container (min-width: 540px) {
   .organizer-layout:has(#page-edit:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(180px, .65fr); align-items: start; }
 }
+@container (max-width: 539px) {
+  #page-edit { order: -1; position: sticky; top: 0; z-index: 3; max-height: 45dvh; overflow: auto; }
+}
 #organizer-pages { min-width: 0; }
+#output-targets { margin: 0; padding-inline-start: 1.35em; max-height: 9em; overflow: auto; overflow-wrap: anywhere; }
+#output-range { width: 100%; }
 #organizer-pages #pages { grid-template-columns: repeat(auto-fit,minmax(min(132px,100%),1fr)); gap: 8px; }
 #organizer-pages #pages li { position: relative; display: block; }
 #organizer-pages .page-button { width: 100%; }
@@ -308,3 +313,4 @@ main.tools-hidden:not(.reading-mode) { --tools-width: 0px; }
 }
 #tool-title { margin: 0; font-size: 1.1rem; }
 #organizer-batch label, .zoom-controls label { display: inline-flex; align-items: center; gap: 4px; }
+#pages.output-picking .thumbnail-title { display: block; }
