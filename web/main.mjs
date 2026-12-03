@@ -1472,6 +1472,12 @@ host?.addEventListener('message', event => {
     status(event.data);
     return;
   }
+  if (event.data.command === 'save-as') {
+    if (!busy && current() && !redactionMode && ui.contextActions.hidden && !document.querySelector('dialog[open]')) {
+      ui.save.click();
+    }
+    return;
+  }
   const { requestId, result, error } = event.data;
   const request = requests.get(requestId);
   if (!request) return;

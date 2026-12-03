@@ -50,12 +50,23 @@ internal sealed class DeskForm : Form
         Height = 850;
         Controls.Add(editor);
         Shown += InitializeEditor;
+        editor.KeyDown += HandleEditorKeyDown;
         FormClosing += (_, args) =>
         {
             if (args.CloseReason == CloseReason.UserClosing && hasUnsavedEdits)
                 args.Cancel = MessageBox.Show(this, "未保存の編集があります。編集中の変更を破棄して終了しますか？",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes;
         };
+    }
+
+    private void HandleEditorKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.KeyData != Keys.F12) return;
+        args.SuppressKeyPress = true;
+        if (handlingOutput) return;
+
+        // The browser is blocked during the WebView2 accelerator callback.
+        BeginInvoke(() => editor.CoreWebView2?.PostWebMessageAsJson("""{ "command": "save-as" }"""));
     }
 
     private async void InitializeEditor(object? sender, EventArgs args)
