@@ -249,6 +249,10 @@ canvas { color-scheme: light; }
 .reading-mode #preview-pane { --control-rail: 0px; }
 #files-panel { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 #files-panel > button { flex: none; }
+#sidebar-find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; flex: none; }
+#sidebar-query { min-width: 0; width: 100%; }
+#sidebar-search { display: grid; place-items: center; }
+
 #files-panel-content, #pages-panel-content { min-height: 0; overflow: auto; }
 #pages-panel-content > button { width: 100%; margin-block-end: 5px; }
 #page-list { margin: 0; padding: 4px 0; border: 0; }
