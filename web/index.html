@@ -114,7 +114,7 @@
 <main id="workspace">
   <aside id="files-panel" aria-label="ファイルとページ">
     <button id="toggle-files" type="button" aria-controls="files-panel"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg> ファイル一覧を折りたたむ</button>
-    <button id="open-files" type="button" title="PDF・PNG・JPEGを開く">
+    <button id="open-files" type="button" title="PDFを開く、または画像をPDFのページとして取り込む">
       <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>
       PDFを開く
     </button>
@@ -150,7 +150,8 @@
   <nav id="tools-rail" class="floating-tools" aria-label="ツール"></nav>
   <section id="preview" tabindex="0" aria-label="PDFプレビュー">
     <div id="empty">
-      <p>PDF・PNG・JPEGをここにドロップ</p>
+      <p>PDFをここにドロップして開く</p>
+      <p>PNG・JPEGをドロップすると、PDFのページとして取り込みます。</p>
       <button id="empty-open"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg> PDFを開く</button>
       <button id="empty-recent"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
     </div>
@@ -322,7 +323,7 @@
 </dialog>
 <footer>
   <button id="save-location" hidden></button>
-  <span id="status" role="status">PDF・PNG・JPEGを追加してください。</span>
+  <span id="status" role="status">PDFを開くか、画像をPDFのページとして取り込めます。</span>
   <div class="footer-controls">
     <button id="open-search" aria-label="検索" title="検索" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg> <span>検索</span></button>
   </div>

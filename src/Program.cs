@@ -243,7 +243,7 @@ internal sealed class DeskForm : Form
         {
             var path = Path.GetFullPath(argument);
             if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("ここから開けるのはPDFです。");
+                throw new IOException("外部から開けるのはPDFです。PNG・JPEGはアプリ内にドロップすると、PDFのページとして取り込めます。");
             var bytes = File.ReadAllBytes(path);
             var id = Guid.NewGuid().ToString();
             sources[id] = path;
