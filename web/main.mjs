@@ -627,7 +627,7 @@ async function addFiles(files, nativeIds, options = {}) {
     if (!alreadyOpen) resetHistory();
     ui.empty.hidden = true;
   }
-  if (failures.length) showError(`ファイルを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
+  if (failures.length) showError(`PDFを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
 }
 
 function refreshFiles() {
@@ -1041,7 +1041,7 @@ async function closeDocument(id) {
   resetHistory();
   await releaseClosedSources();
   refreshNavigation();
-  status('PDFを開くか、画像をPDFのページとして取り込めます。');
+  status('開いているPDFはありません。');
   return true;
 }
 async function releaseClosedSources() {
