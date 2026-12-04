@@ -120,7 +120,10 @@
     </button>
     <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" hidden>
     <button id="recent-open" type="button" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
-    <button id="sidebar-search" type="button" aria-controls="search-bar">PDF内を検索</button>
+    <form id="sidebar-find" role="search" aria-label="表示中のPDFを検索">
+      <input id="sidebar-query" type="search" aria-label="PDF内を検索" placeholder="PDF内を検索" required>
+      <button id="sidebar-search" type="submit" aria-label="検索" title="表示中のPDFを検索" aria-controls="search-bar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg></button>
+    </form>
     <section id="files-panel-content" role="tabpanel" aria-labelledby="sidebar-files" hidden>
       <div id="files" aria-label="開いているファイル"></div>
     </section>

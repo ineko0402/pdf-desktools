@@ -192,7 +192,9 @@ function refreshControls() {
   ui.sidebarSwitch.inert = busy || redactionMode;
   ui.organizerBatch.inert = busy;
   ui.mergeSave.inert = busy || redactionMode;
-  ui.openSearch.disabled = ui.sidebarSearch.disabled = !current() || Boolean(organizerOwner) || redactionMode;
+  const searchUnavailable = !current() || Boolean(organizerOwner) || redactionMode;
+  ui.openSearch.disabled = ui.sidebarQuery.disabled = searchUnavailable;
+  ui.sidebarSearch.disabled = searchUnavailable || busy;
   ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
   ui.pageTotal.textContent = list.length ? `/ ${list.length}` : '';
   const checked = list.filter(page => editSelection.has(page.id)).length;
@@ -2012,18 +2014,17 @@ ui.findForm.onsubmit = event => {
 ui.previousMatch.onclick = () => operation(() => goToMatch(matchIndex - 1));
 ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
 
-function setSearch(open) {
+function setSearch(open, { focus = true } = {}) {
   ui.searchBar.hidden = !open;
   ui.openSearch.setAttribute('aria-expanded', String(open));
-  ui.sidebarSearch.setAttribute('aria-expanded', String(open));
   if (open) {
     ui.searchScope.value = 'document';
-    ui.query.focus();
+    if (focus) ui.query.focus();
   }
   else {
     clearSearch();
     refreshControls();
-    (ui.filesPanel.hidden ? ui.openSearch : ui.sidebarSearch).focus();
+    (ui.filesPanel.hidden || ui.sidebarQuery.disabled ? ui.openSearch : ui.sidebarQuery).focus();
   }
 }
 
@@ -2031,7 +2032,17 @@ ui.searchScope.onchange = () => {
   clearSearch();
   refreshControls();
 };
-ui.openSearch.onclick = ui.sidebarSearch.onclick = () => setSearch(ui.searchBar.hidden);
+ui.openSearch.onclick = () => setSearch(ui.searchBar.hidden);
+ui.sidebarQuery.oninput = () => { ui.query.value = ui.sidebarQuery.value; };
+ui.query.oninput = () => { ui.sidebarQuery.value = ui.query.value; };
+ui.sidebarFind.onsubmit = event => {
+  event.preventDefault();
+  const query = ui.sidebarQuery.value.trim();
+  if (!query || ui.sidebarSearch.disabled) return;
+  setSearch(true, { focus:false });
+  ui.query.value = query;
+  ui.findForm.requestSubmit();
+};
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
   if (!current() || ui.settings.open || ui.recentDialog.open || ui.renameDialog.open || !ui.contextActions.hidden || event.isComposing) return;
