@@ -73,7 +73,7 @@ ui.contextActions.onkeydown = event => {
   }
 };
 
-const labels = { check: 'チェックマーク', fax: 'FAX番号', note: '定型文', line: '線', arrow: '矢印', rectangle: '四角', highlight: 'ハイライト' };
+const labels = { check: 'チェックマーク', fax: 'FAX番号', note: 'テキストボックス', line: '線', arrow: '矢印', rectangle: '四角', highlight: 'ハイライト' };
 const examples = { check: '', fax: 'FAX 000-0000-0000', note: '営業所の皆さまへ\n月次資料をご確認ください。\n確認後、ご返信をお願いします。' };
 let viewport;
 let outputBytes;
@@ -129,7 +129,9 @@ let selectionMode;
 let pageEdit;
 let pendingSource;
 let organizerOwner;
-let organizerToolsWereOpen = false;
+let organizerReader;
+let merging = false;
+let mergeReader;
 let organizerWasContinuous = false;
 let outlineShown = false;
 const redactions = new Map();
@@ -173,7 +175,13 @@ function refreshControls() {
   }
   ui.openFiles.disabled = ui.railOpen.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
   ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
-  ui.pageForm.hidden = !current() || Boolean(organizerOwner);
+  const inWorkspace = Boolean(organizerOwner) || merging;
+  ui.pageForm.hidden = !current() || inWorkspace;
+  ui.toolbarEdit.disabled = busy || !current() || redactionMode || merging;
+  ui.toolbarEdit.setAttribute('aria-pressed', String(Boolean(organizerOwner)));
+  ui.mergeWorkspace.inert = busy;
+  ui.documentTabs.inert = merging || redactionMode;
+  ui.toolbarFiles.disabled = inWorkspace || redactionMode || Boolean(panelStateBeforeReading);
   ui.privacyBack.disabled = busy || redactionMode;
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
@@ -192,10 +200,14 @@ function refreshControls() {
   ui.sidebarSwitch.inert = busy || redactionMode;
   ui.organizerBatch.inert = busy;
   ui.mergeSave.inert = busy || redactionMode;
-  const searchUnavailable = !current() || Boolean(organizerOwner) || redactionMode;
+  const searchUnavailable = !current() || inWorkspace || redactionMode;
+  if (searchUnavailable && !ui.searchBar.hidden) setSearch(false, { focus:false, refresh:false });
   ui.openSearch.disabled = ui.sidebarQuery.disabled = searchUnavailable;
+  ui.toolbarOpen.disabled = ui.openFiles.disabled || merging;
+  ui.toolbarFiles.disabled = redactionMode || Boolean(panelStateBeforeReading);
   ui.sidebarSearch.disabled = searchUnavailable || busy;
-  ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
+  ui.viewMode.disabled = inWorkspace || redactionMode;
+  ui.settingsOpen.disabled = redactionMode;
   ui.pageTotal.textContent = list.length ? `/ ${list.length}` : '';
   const checked = list.filter(page => editSelection.has(page.id)).length;
   ui.organizerCount.textContent = `${checked}ページを選択中`;
@@ -211,7 +223,7 @@ function refreshControls() {
   ui.up.disabled = busy || !list.some((page, index) => index > 0 && editSelection.has(page.id) && !editSelection.has(list[index - 1].id));
   ui.down.disabled = busy || !list.some((page, index) => index + 1 < list.length && editSelection.has(page.id) && !editSelection.has(list[index + 1].id));
   ui.previousMatch.disabled = ui.nextMatch.disabled = busy || !searchHits.length;
-  ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '';
+  ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '一致なし';
   ui.add.disabled = busy || !current() || ui.reading.checked;
   ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
   ui.stampOpacityValue.value = ui.stampOpacity.value + '%';
@@ -227,7 +239,7 @@ function refreshControls() {
     ui.pages.inert = ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = true;
     ui.openFiles.disabled = ui.open.disabled = ui.openSearch.disabled = true;
   } else {
-    ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = false;
+    ui.files.inert = ui.pageForm.inert = ui.tools.inert = false;
   }
   ui.rename.disabled = busy || !sources.get(owner(current()))?.renameable;
   ui.savePreset.disabled = busy || !current()?.stamps.length;
@@ -237,6 +249,11 @@ function refreshControls() {
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
   refreshPageEditControls();
+  ui.fileMenuToggle.disabled = busy || merging || redactionMode;
+  for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
+    const target = document.getElementById(item.dataset.command);
+    item.disabled = busy || redactionMode || target.disabled || (!current() && item.dataset.command !== 'open-files' && item.dataset.command !== 'recent-open');
+  }
   ui.sheet.classList.toggle('placing', placing);
 }
 
@@ -568,7 +585,7 @@ function askHost(action, payload = {}, files) {
 }
 
 async function addFiles(files, nativeIds, options = {}) {
-  if (!files.length) return;
+  if (!files.length || merging) return;
   await leaveOrganizer();
   await resetPageEdit();
   const ids = nativeIds ?? files.map(() => crypto.randomUUID());
@@ -794,7 +811,10 @@ function createThumbnailRow(page) {
       ui.preview.scrollTop = scroll;
       return;
     }
-    if (organizerOwner) await leaveOrganizer();
+    if (organizerOwner) {
+      included.click();
+      return;
+    }
     await choosePage(page.id);
   });
   bindPageActions(button, page.id);
@@ -877,6 +897,11 @@ function refreshPages() {
 
 function bindPageActions(button, id) {
   bindContext(button, () => [
+    ...(organizerOwner ? [['このページを閲覧', () => operation(async () => {
+      await leaveOrganizer();
+      await choosePage(id);
+      ui.preview.focus();
+    })]] : []),
     ['このページを差し替える', () => operation(async () => {
       await choosePage(id);
       await openOrganizer();
@@ -1114,9 +1139,14 @@ async function resetPageEdit() {
   refreshControls();
 }
 
+function captureReader() {
+  return { id:current()?.id, position:visiblePages().indexOf(current()), scroll:ui.preview.scrollTop,
+    files:!ui.filesPanel.hidden, tools:!ui.tools.hidden };
+}
+
 async function openOrganizer() {
-  if (organizerOwner || !current()) return;
-  if (panelStateBeforeReading) toggleViewMode();
+  if (organizerOwner || merging || !current()) return;
+  organizerReader = captureReader();
   organizerWasContinuous = ui.reading.checked;
   if (organizerWasContinuous) {
     ui.reading.checked = false;
@@ -1124,8 +1154,7 @@ async function openOrganizer() {
   }
   if (!ui.searchBar.hidden) setSearch(false);
   organizerOwner = owner(current());
-  organizerToolsWereOpen = !ui.tools.hidden;
-  setPanels(!ui.filesPanel.hidden, false);
+  setPanels(false, false);
   ui.organizerDocument.textContent = sources.get(organizerOwner).name;
   ui.workspace.classList.add('organizing');
   ui.organizer.hidden = false;
@@ -1144,7 +1173,7 @@ async function leaveOrganizer(restoreTools = true) {
   editSelection.clear();
   setSelectionMode(undefined);
   await resetPageEdit();
-  if (restoreTools) setPanels(!ui.filesPanel.hidden, organizerToolsWereOpen);
+  setPanels(organizerReader.files, restoreTools ? organizerReader.tools : !ui.tools.hidden);
   if (organizerWasContinuous && current()) {
     ui.reading.checked = true;
     await changeReading(true);
@@ -1159,8 +1188,23 @@ async function activatePageEdit(mode) {
   ui.editFile.focus();
 }
 
+async function returnFromOrganizer() {
+  const before = organizerReader;
+  await leaveOrganizer();
+  const list = visiblePages();
+  const target = list.find(page => page.id === before.id) ?? list[Math.min(before.position, list.length - 1)];
+  if (target && target !== current()) await choosePage(target.id);
+  if (target?.id === before.id) ui.preview.scrollTop = before.scroll;
+}
 ui.startOrganizer.onclick = () => operation(openOrganizer);
-ui.organizerBack.onclick = () => operation(async () => { await leaveOrganizer(); ui.startOrganizer.focus(); });
+ui.toolbarEdit.onclick = ui.organizerBack.onclick = async () => {
+  if (organizerOwner) {
+    await operation(returnFromOrganizer);
+    ui.toolbarEdit.focus();
+  } else {
+    await operation(openOrganizer);
+  }
+};
 ui.startInsert.onclick = () => operation(() => activatePageEdit('insert'));
 ui.startReplace.onclick = () => operation(() => activatePageEdit('replace'));
 ui.cancelPageEdit.onclick = () => operation(async () => { await resetPageEdit(); ui.startInsert.focus(); });
@@ -1622,7 +1666,7 @@ async function updateMergePreview(reset = false) {
   try { list = mergePages(); }
   catch (failure) { error = failure.message; }
   const count = mergeEntries.filter(entry => entry.checked).length;
-  ui.mergeExport.disabled = busy || count < 2 || Boolean(error);
+  ui.mergeExport.disabled = count < 2 || Boolean(error);
   ui.mergeStatus.textContent = error ?? (count < 2 ? '結合するPDFを2件以上選んでください。' : `${count}件 · ${list.length}ページ`);
   mergeIndex = reset ? 0 : Math.max(0, Math.min(mergeIndex, list.length - 1));
   const page = list[mergeIndex];
@@ -1632,6 +1676,7 @@ async function updateMergePreview(reset = false) {
   ui.mergePreview.hidden = !page;
   const request = ++mergePreviewRequest;
   ui.mergePreview.replaceChildren();
+  thumbnailEdits.delete(ui.mergePreview);
   if (!page) return;
   thumbnailEdits.set(ui.mergePreview, page);
   try { await drawThumbnail(page, ui.mergePreview); }
@@ -1677,22 +1722,42 @@ function renderMerge() {
   }));
 }
 
-ui.mergeSave.onclick = () => {
-  mergeEntries = [...new Set(edits.map(owner))].map(id => ({ id, checked:id === owner(current()), range:'' }));
-  renderMerge();
-  ui.mergeDialog.showModal();
-  updateMergePreview(true);
+ui.mergeSave.onclick = async () => {
+  await operation(async () => {
+    if (merging || !current()) return;
+    if (organizerOwner) await returnFromOrganizer();
+    mergeReader = captureReader();
+    merging = true;
+    if (!ui.searchBar.hidden) setSearch(false, { focus:false });
+    setPanels(false, false);
+    ui.workspace.classList.add('merging');
+    ui.mergeWorkspace.hidden = false;
+    ui.preview.scrollTop = 0;
+    mergeEntries = [...new Set(edits.map(owner))].map(id => ({ id, checked:id === owner(current()), range:'' }));
+    renderMerge();
+    await updateMergePreview(true);
+  });
+  if (merging) ui.mergeHeading.focus();
 };
-ui.mergeCancel.onclick = () => ui.mergeDialog.close();
-ui.mergeDialog.onclose = () => {
+function leaveMerge() {
+  merging = false;
+  ui.mergeWorkspace.hidden = true;
+  ui.workspace.classList.remove('merging');
   mergePreviewRequest++;
   thumbnailEdits.delete(ui.mergePreview);
   ui.mergePreview.replaceChildren();
+  setPanels(mergeReader.files, mergeReader.tools);
+  ui.preview.scrollTop = mergeReader.scroll;
+  refreshControls();
+}
+ui.mergeCancel.onclick = () => {
+  leaveMerge();
+  ui.fileMenuToggle.focus();
 };
 ui.mergePrev.onclick = () => { mergeIndex--; updateMergePreview(); };
 ui.mergeNext.onclick = () => { mergeIndex++; updateMergePreview(); };
 ui.mergeExport.onclick = async () => {
-  ui.mergeDialog.querySelectorAll('input,button').forEach(control => { control.inert = true; });
+  if (!merging || busy || ui.mergeExport.disabled) return;
   await operation(async () => {
     try {
       const list = mergePages();
@@ -1702,14 +1767,14 @@ ui.mergeExport.onclick = async () => {
       if (!result) return;
       if (list.length === edits.length && list.every((page, index) => page === edits[index])) savedOrder = edits.slice();
       status(result.message ?? result);
-      ui.mergeDialog.close();
+      leaveMerge();
     } catch (error) {
       ui.mergeStatus.textContent = error.message;
     }
   });
-  ui.mergeDialog.querySelectorAll('input,button').forEach(control => { control.inert = false; });
+  if (merging) ui.mergeExport.focus();
+  else ui.fileMenuToggle.focus();
 };
-ui.mergeDialog.oncancel = event => { if (busy) event.preventDefault(); };
 ui.print.onclick = () => operation(() => outputDocument('print', owner(current())));
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
@@ -1717,7 +1782,7 @@ host?.addEventListener('message', event => {
     return;
   }
   if (event.data.command === 'save-as') {
-    if (!busy && current() && !redactionMode && ui.contextActions.hidden && !document.querySelector('dialog[open]')) {
+    if (!busy && !merging && current() && !redactionMode && ui.contextActions.hidden && !document.querySelector('dialog[open]')) {
       ui.save.click();
     }
     return;
@@ -1948,6 +2013,7 @@ ui.preview.addEventListener('scroll', () => {
 });
 
 function clearSearch() {
+  ui.searchResults.hidden = true;
   searchHits = [];
   searchedDocument = undefined;
   matchIndex = -1;
@@ -2007,6 +2073,7 @@ ui.findForm.onsubmit = event => {
     clearSearch();
     searchedDocument = ui.searchScope.value === 'document' ? id : undefined;
     searchHits = hits;
+    ui.searchResults.hidden = false;
     if (hits.length) await goToMatch(0);
     else status('一致する文字がありません。');
   });
@@ -2014,17 +2081,81 @@ ui.findForm.onsubmit = event => {
 ui.previousMatch.onclick = () => operation(() => goToMatch(matchIndex - 1));
 ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
 
-function setSearch(open, { focus = true } = {}) {
+function positionToolbarPopup(popup, trigger) {
+  if (popup.hidden) return;
+  const anchor = trigger.getBoundingClientRect();
+  const left = Math.max(8, Math.min(anchor.left, innerWidth - popup.offsetWidth - 8));
+  popup.style.left = `${left}px`;
+  popup.style.top = `${anchor.bottom + 4}px`;
+}
+
+function setFileMenu(open, focus = true) {
+  ui.fileMenu.hidden = !open;
+  ui.fileMenuToggle.setAttribute('aria-expanded', String(open));
+  if (open) {
+    positionToolbarPopup(ui.fileMenu, ui.fileMenuToggle);
+    ui.fileMenu.querySelector('button:enabled')?.focus();
+  } else if (focus) ui.fileMenuToggle.focus();
+}
+
+ui.fileMenuToggle.onclick = () => setFileMenu(ui.fileMenu.hidden);
+ui.toolbarOpen.onclick = () => ui.openFiles.click();
+ui.fileMenu.onclick = event => {
+  const item = event.target.closest('button[data-command]');
+  if (!item || item.disabled) return;
+  setFileMenu(false);
+  const name = item.dataset.command;
+  if (name === 'panel-output' || name === 'privacy-open') {
+    operation(async () => {
+      if (organizerOwner) await leaveOrganizer(false);
+      if (panelStateBeforeReading) toggleViewMode();
+      setPanels(!ui.filesPanel.hidden, true);
+      if (name === 'privacy-open') {
+        ui.removeMetadata.checked = false;
+        await resetPageEdit();
+        await openPrivacy();
+        ui.privacyBack.focus();
+      } else {
+        selectTab('output');
+        ui.privacyOpen.focus();
+      }
+    });
+  } else document.getElementById(name).click();
+};
+ui.fileMenu.onkeydown = event => {
+  if (!['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  const rows = [...ui.fileMenu.querySelectorAll('button:enabled')];
+  if (!rows.length) return;
+  const index = rows.indexOf(document.activeElement);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1
+    : (index + (event.key === 'ArrowUp' ? -1 : 1) + rows.length) % rows.length;
+  rows[next].focus();
+};
+document.addEventListener('pointerdown', event => {
+  if (!ui.fileMenu.hidden && !event.target.closest('#file-menu, #file-menu-toggle')) setFileMenu(false, false);
+});
+function alignReaderPopups() {
+  positionToolbarPopup(ui.searchBar, ui.openSearch);
+  positionToolbarPopup(ui.fileMenu, ui.fileMenuToggle);
+}
+new ResizeObserver(alignReaderPopups).observe(document.querySelector('.view-bar'));
+window.addEventListener('resize', alignReaderPopups);
+
+let searchFromSidebar = false;
+function setSearch(open, { focus = true, fromSidebar = false, refresh = true } = {}) {
   ui.searchBar.hidden = !open;
   ui.openSearch.setAttribute('aria-expanded', String(open));
   if (open) {
+    searchFromSidebar = fromSidebar;
     ui.searchScope.value = 'document';
+    positionToolbarPopup(ui.searchBar, ui.openSearch);
     if (focus) ui.query.focus();
   }
   else {
     clearSearch();
-    refreshControls();
-    (ui.filesPanel.hidden || ui.sidebarQuery.disabled ? ui.openSearch : ui.sidebarQuery).focus();
+    if (refresh) refreshControls();
+    if (focus) (searchFromSidebar && !ui.filesPanel.hidden && !ui.sidebarQuery.disabled ? ui.sidebarQuery : ui.openSearch).focus();
   }
 }
 
@@ -2039,12 +2170,31 @@ ui.sidebarFind.onsubmit = event => {
   event.preventDefault();
   const query = ui.sidebarQuery.value.trim();
   if (!query || ui.sidebarSearch.disabled) return;
-  setSearch(true, { focus:false });
+  setSearch(true, { focus:false, fromSidebar:true });
   ui.query.value = query;
   ui.findForm.requestSubmit();
 };
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
+  if (merging) {
+    if (event.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      ui.mergeCancel.click();
+    }
+    return;
+  }
+  if (event.key === 'Escape' && !ui.fileMenu.hidden) {
+    event.preventDefault();
+    setFileMenu(false);
+    return;
+  }
+  if (!event.defaultPrevented && !event.isComposing && !busy && !redactionMode &&
+      !document.querySelector('dialog[open]') && event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'o') {
+    event.preventDefault();
+    setFileMenu(false, false);
+    ui.openFiles.click();
+    return;
+  }
   if (!current() || ui.settings.open || ui.recentDialog.open || ui.renameDialog.open || !ui.contextActions.hidden || event.isComposing) return;
   if (redactionMode) {
     if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
@@ -2383,9 +2533,14 @@ function setPanels(files, tools) {
   ui.workspace.classList.toggle('files-hidden', !files);
   ui.workspace.classList.toggle('tools-hidden', !tools);
   ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
+  ui.toolbarFiles.setAttribute('aria-pressed', String(files));
+  ui.toolbarFiles.disabled = reading || merging || Boolean(organizerOwner) || redactionMode;
   ui.tools.hidden = !tools;
-  ui.filesRailPanel.hidden = files || reading;
-  ui.toolsRail.hidden = ui.sidebarSwitch.hidden = reading;
+  const inWorkspace = merging || Boolean(organizerOwner);
+  ui.filesRailPanel.hidden = files || reading || inWorkspace;
+  ui.toolsRail.hidden = ui.sidebarSwitch.hidden = reading || inWorkspace;
+  ui.workspace.classList.toggle('central-workspace', inWorkspace);
+
   refreshToolButtons();
   ui.viewMode.setAttribute('aria-pressed', String(reading));
   const label = reading ? '閲覧モードを終了' : '閲覧モード';
@@ -2395,6 +2550,10 @@ function setPanels(files, tools) {
   ui.viewMode.querySelector('use').setAttribute('href', reading ? '#icon-fullscreen_exit' : '#icon-fullscreen');
 }
 
+ui.toolbarFiles.onclick = () => {
+  if (ui.filesPanel.hidden) selectSidebar(ui.sidebarPages);
+  else setPanels(false, !ui.tools.hidden);
+};
 ui.toggleFiles.onclick = () => {
   setPanels(false, !ui.tools.hidden);
   ui.filesRail.focus();
@@ -2501,7 +2660,7 @@ function startupFile(entry) {
   return new File([Uint8Array.fromBase64(entry.data)], entry.name, { type: 'application/pdf' });
 }
 
-setPanels(true, false);
+setPanels(false, false);
 refreshPresets();
 if (host) operation(async () => {
   const errors = [];
