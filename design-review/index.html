@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF DeskTools — デザイン案</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px "Yu Gothic UI","Segoe UI",system-ui,sans-serif;color:#223047;--base:#f6f8fb;--canvas:#e9eef5;--main:#24518a;--accent:#006d62;--tint:#e1ebf8;--line:#ccd5e0;--muted:#4b5d72;--danger:#a32b30}
+:root[data-theme=teal]{--base:#f3f8f7;--canvas:#e5efee;--main:#14645e;--accent:#885014;--tint:#d8ede8}
+:root[data-theme=ink]{--base:#f7f6fa;--canvas:#ebeaf1;--main:#3b435d;--accent:#6a4088;--tint:#e6e4f1}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--base)}
+button,input,select{font:inherit;color:inherit}
+button,select,input{border:1px solid var(--line);border-radius:6px;background:#fff}
+button{min-height:32px;padding:4px 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:hover:not(:disabled){background:var(--tint)}
+button:disabled{opacity:.48;cursor:default}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--tint);border-color:var(--main);color:var(--main)}
+[hidden]{display:none!important}
+.titlebar,.toolbar,footer{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.titlebar{justify-content:space-between;padding-block:7px}
+.titlebar strong{white-space:nowrap}
+.toolbar{background:white;flex-wrap:wrap}
+.icon{width:17px;height:17px;fill:currentColor;flex:none}
+.icon-only{width:33px;padding:4px}
+.group{display:flex;align-items:center;gap:5px}
+.spacer{flex:1}
+select{padding:4px}
+input{padding:5px 7px;min-width:0}
+#number{width:4ch;text-align:center;padding-inline:2px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
+.workspace:has(#nav:not([hidden])){grid-template-columns:180px minmax(0,1fr)}
+.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 220px}
+.workspace:has(#nav:not([hidden])):has(#writing:not([hidden])){grid-template-columns:180px minmax(0,1fr) 220px}
+aside{overflow:auto;background:var(--base);padding:10px;border-inline-end:1px solid var(--line)}
+aside h2{font-size:14px;margin:3px 0 9px}
+#writing{border-inline-start:1px solid var(--line);border-inline-end:0}
+#writing button{width:100%;margin-bottom:5px}
+#preview{min-width:0;overflow:auto;background:var(--canvas);padding:13px 14px 24px;scroll-padding:55px}
+#search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:4px;max-width:100%;width:max-content;flex-wrap:wrap;margin:0 0 10px auto;background:#fff;padding:6px;border:1px solid var(--line);border-radius:8px}
+#search input{width:13ch}
+#match{font-size:12px;color:var(--muted)}
+#paper{box-sizing:border-box;width:var(--paper-width,516px);min-height:var(--paper-height,575px);margin-inline:auto;background:white;padding:8%;padding:min(6%,42px);box-shadow:0 2px 9px #21374423;border:1px solid var(--line)}
+#paper h1{font-size:24px;margin:0 0 18px}
+#paper p{margin:0 0 13px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border:1px solid #b5bfca;padding:5px;text-align:left}
+th{background:#f1f4f7}
+mark{background:#ffe08a}
+#thumbs,#grid{display:grid;gap:7px}
+#thumbs button{width:100%}
+#editor{max-width:1020px;margin:auto}
+.editor-head,.editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+.editor-head h1{font-size:18px;margin:0}
+.editor-actions{background:var(--base);border:1px solid var(--line);border-radius:8px;padding:8px}
+#grid{grid-template-columns:repeat(auto-fill,minmax(min(135px,100%),1fr))}
+.card{position:relative;background:white;border:1px solid var(--line);border-radius:8px;padding:7px}
+.card:has(input:checked){border-color:var(--main);background:var(--tint)}
+.card input{position:absolute;top:9px;left:8px;accent-color:var(--main)}
+.card button{width:100%;min-height:90px;display:grid;white-space:normal}
+.mini{margin:auto;display:block;width:48px;height:57px;border:1px solid var(--line);background:repeating-linear-gradient(white 0 8px,#d6dde5 8px 9px)}
+footer{justify-content:space-between;border-top:1px solid var(--line);border-bottom:0;color:var(--muted);font-size:12px}
+footer span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog{width:min(430px,calc(100% - 24px));border:1px solid var(--line);border-radius:10px;padding:18px;color:inherit;box-shadow:0 16px 48px #162b4c40}
+dialog::backdrop{background:#18243f66}
+dialog h2{font-size:17px;margin:0 0 10px}
+dialog .group{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.primary{background:var(--accent);color:white;border-color:var(--accent)}
+.primary:hover:not(:disabled),.danger:hover:not(:disabled){filter:brightness(.88);background:var(--accent)}
+.danger,.danger:hover:not(:disabled){background:var(--danger);color:white;border-color:var(--danger)}
+.swatch-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.swatches{display:flex;gap:3px}.swatches i{width:20px;height:18px;border:1px solid #8e98a5;border-radius:3px}
+#file-menu{position:absolute;z-index:5;inset:76px auto auto 14px;background:white;padding:6px;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #25375026}
+#file-menu button{display:flex;justify-content:space-between;width:100%;margin-bottom:3px;text-align:left}
+kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
+@media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}#search input{width:10ch}}
+</style>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="icon-add" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></symbol>
+<symbol id="icon-chevron_left" viewBox="0 -960 960 960"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-chevron_right" viewBox="0 -960 960 960"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></symbol>
+<symbol id="icon-close" viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-delete" viewBox="0 -960 960 960"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></symbol>
+<symbol id="icon-description" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></symbol>
+<symbol id="icon-draw" viewBox="0 -960 960 960"><path d="M160-120v-170l527-526q12-12 27-18t30-6q16 0 30.5 6t25.5 18l56 56q12 11 18 25.5t6 30.5q0 15-6 30t-18 27L330-120H160Zm80-80h56l393-392-28-29-29-28-392 393v56Zm560-503-57-57 57 57Zm-139 82-29-28 57 57-28-29ZM560-120q74 0 137-37t63-103q0-36-19-62t-51-45l-59 59q23 10 36 22t13 26q0 23-36.5 41.5T560-200q-17 0-28.5 11.5T520-160q0 17 11.5 28.5T560-120ZM183-426l60-60q-20-8-31.5-16.5T200-520q0-12 18-24t76-37q88-38 117-69t29-70q0-55-44-87.5T280-840q-45 0-80.5 16T145-785q-11 13-9 29t15 26q13 11 29 9t27-13q14-14 31-20t42-6q41 0 60.5 12t19.5 28q0 14-17.5 25.5T262-654q-80 35-111 63.5T120-520q0 32 17 54.5t46 39.5Z"/></symbol>
+<symbol id="icon-folder_open" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></symbol>
+<symbol id="icon-grid_view" viewBox="0 -960 960 960"><path d="M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z"/></symbol>
+<symbol id="icon-search" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></symbol>
+<symbol id="icon-swap_horiz" viewBox="0 -960 960 960"><path d="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/></symbol>
+<symbol id="icon-undo" viewBox="0 -960 960 960"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></symbol>
+</svg>
+<div class="titlebar"><strong>PDF DeskTools</strong><button id="palette">配色案</button></div>
+<div class="toolbar" aria-label="PDFの操作">
+  <button id="file" aria-expanded="false">ファイル</button>
+  <button id="open" data-icon="folder_open" title="開く（Ctrl+O）">開く</button>
+  <button id="find" data-icon="search" title="検索（Ctrl+F）" aria-expanded="false">検索</button>
+  <button id="pages" data-icon="grid_view" aria-controls="nav" aria-pressed="false">ページ一覧</button>
+  <div class="spacer"></div>
+  <form id="page-form" class="group" aria-label="ページ移動">
+    <button id="prev" type="button" class="icon-only" data-icon="chevron_left" aria-label="前のページ" title="前のページ"></button>
+    <input id="number" type="text" inputmode="numeric" aria-label="ページ番号">
+    <span id="total"></span>
+    <button id="next" type="button" class="icon-only" data-icon="chevron_right" aria-label="次のページ" title="次のページ"></button>
+  </form>
+  <div class="group" aria-label="表示倍率">
+    <button id="minus" class="icon-only" aria-label="縮小" title="縮小">−</button>
+    <select id="zoom" aria-label="拡大率"><option value="page">全体表示</option><option value="width">幅に合わせる</option><option value="75">75%</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
+    <button id="plus" class="icon-only" aria-label="拡大" title="拡大">＋</button>
+  </div>
+  <div class="spacer"></div>
+  <button id="edit" data-icon="description">ページを編集</button>
+  <button id="write" data-icon="draw" aria-pressed="false">書き込み</button>
+</div>
+<nav id="file-menu" aria-label="ファイルの操作" hidden>
+  <button data-file="open">開く… <kbd>Ctrl+O</kbd></button>
+  <button data-file="save">名前を付けて保存… <kbd>F12</kbd></button>
+  <button data-file="print">印刷… <kbd>Ctrl+P</kbd></button>
+  <button data-file="merge">PDFを結合…</button>
+  <button data-file="export">抽出・画像出力…</button>
+  <button data-file="privacy">公開前チェック…</button>
+</nav>
+<main class="workspace">
+  <aside id="nav" aria-label="ページ一覧" hidden><h2>ページ一覧</h2><div id="thumbs"></div></aside>
+  <section id="preview" tabindex="0" aria-label="プレビュー">
+    <form id="search" role="search" hidden><input id="query" type="search" aria-label="検索語" placeholder="PDF内を検索" required>
+      <button class="icon-only" data-icon="search" aria-label="検索を実行" title="検索を実行"></button>
+      <button type="button" id="match-prev" class="icon-only" data-icon="chevron_left" aria-label="前の一致" title="前の一致"></button>
+      <button type="button" id="match-next" class="icon-only" data-icon="chevron_right" aria-label="次の一致" title="次の一致"></button>
+      <span id="match" aria-live="polite"></span><button type="button" id="search-close" class="icon-only" data-icon="close" aria-label="検索を閉じる" title="検索を閉じる"></button>
+    </form>
+    <article id="paper"></article>
+    <section id="editor" hidden aria-label="ページ編集">
+      <div class="editor-head"><h1>ページを編集</h1><span id="edit-doc"></span><span class="spacer"></span><button id="back">閲覧に戻る</button></div>
+      <div class="editor-actions">
+        <label><input type="checkbox" id="all"> すべて選択</label><span id="selected" aria-live="polite"></span>
+        <button id="add" data-icon="add">追加…</button><button id="replace" data-icon="swap_horiz">差し替え…</button>
+        <button id="remove" data-icon="delete">削除…</button><button id="undo" data-icon="undo">元に戻す</button>
+      </div>
+      <div id="grid"></div>
+    </section>
+  </section>
+  <aside id="writing" aria-label="書き込み" hidden><h2>書き込み</h2>
+    <button data-mark="定型文">定型文</button><button data-mark="ハイライト">ハイライト</button><button data-mark="矢印">矢印</button>
+    <button id="close-writing">閉じる</button>
+  </aside>
+</main>
+<footer><span id="filename"></span><span id="status" role="status" aria-live="polite"></span></footer>
+<dialog id="appearance" aria-labelledby="appearance-title"><form method="dialog"><h2 id="appearance-title">配色案</h2>
+  <p>左から、ベース・メイン・アクセント。</p>
+  <label class="swatch-row"><span><input type="radio" name="theme" value="blue" checked> スレート × ブルー</span><span class="swatches"><i style="background:#f6f8fb"></i><i style="background:#24518a"></i><i style="background:#006d62"></i></span></label>
+  <label class="swatch-row"><span><input type="radio" name="theme" value="teal"> ミスト × ティール</span><span class="swatches"><i style="background:#f3f8f7"></i><i style="background:#14645e"></i><i style="background:#885014"></i></span></label>
+  <label class="swatch-row"><span><input type="radio" name="theme" value="ink"> ペーパー × インク</span><span class="swatches"><i style="background:#f7f6fa"></i><i style="background:#3b435d"></i><i style="background:#6a4088"></i></span></label>
+  <div class="group"><button>閉じる</button></div>
+</form></dialog>
+<dialog id="confirmation" aria-labelledby="delete-title" aria-describedby="delete-message"><form method="dialog"><h2 id="delete-title">ページを削除しますか？</h2><p id="delete-message"></p><div class="group"><button value="cancel" autofocus>キャンセル</button><button value="delete" class="danger">削除する</button></div></form></dialog>
+<dialog id="file-dialog" aria-labelledby="file-title"><form method="dialog"><h2 id="file-title"></h2><p id="file-description"></p><label id="sample-choice">サンプルPDF <select id="sample"><option value="0">タイムカード_11月.pdf</option><option value="1">タイムカード_12月.pdf</option></select></label><div class="group"><button value="cancel">閉じる</button><button id="file-apply" value="apply" class="primary">開く</button></div></form></dialog>
+<script>
+const byId = id => document.getElementById(id);
+for (const button of document.querySelectorAll('[data-icon]')) {
+  button.insertAdjacentHTML('afterbegin', '<svg class="icon" aria-hidden="true"><use href="#icon-' + button.dataset.icon + '"></use></svg>');
+}
+const names = ['山田 花子','佐藤 太郎','鈴木 美咲','高橋 健','田中 葵','伊藤 直樹','渡辺 優子','山本 翔','中村 結衣','小林 智也','加藤 彩','吉田 悠'];
+const documents = ['11月','12月'].map((month, index) => ({
+  title:'タイムカード_' + month + '.pdf', month,
+  pages:names.slice(0, index ? 8 : 12).map((name, id) => ({name,id:id + 1, memo:index ? '修正版' : id % 3 === 1 ? '勤務時間の確認' : '提出済み'})),
+  undo:[],
+}));
+let documentIndex = 0, page = 0, editing = false, matches = [], matchIndex = 0, term = '', fileAction;
+const checked = new Set();
+const preview = byId('preview');
+const doc = () => documents[documentIndex];
+const status = value => { byId('status').textContent = value; };
+function setPage(index) {
+  page = Math.max(0, Math.min(doc().pages.length - 1, index));
+  render();
+  if (!editing) preview.scrollTop = 0;
+}
+function clearResults() {
+  matches = [];
+  term = '';
+  byId('match').textContent = '';
+  byId('match-prev').disabled = byId('match-next').disabled = true;
+}
+function highlighted(element, value) {
+  const index = term ? value.indexOf(term) : -1;
+  if (index < 0) return element.append(value);
+  const mark = document.createElement('mark');
+  mark.textContent = value.slice(index, index + term.length);
+  element.append(value.slice(0,index),mark,value.slice(index + term.length));
+}
+function renderPaper() {
+  const item = doc().pages[page];
+  const paper = byId('paper');
+  paper.innerHTML = '<h1>タイムカード</h1><p></p><p></p><table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th></tr></thead><tbody></tbody></table><p style="margin-top:13px"></p>';
+  const fields = paper.querySelectorAll('p');
+  fields[0].textContent = '対象月　2026年' + doc().month;
+  highlighted(fields[1], '氏名　' + item.name);
+  highlighted(fields[2], '備考　' + item.memo);
+  const body = paper.querySelector('tbody');
+  for (const day of [16,17,18,19,20,24,25,26,27,30]) {
+    const row = body.insertRow();
+    for (const value of [doc().month + day + '日','09:00', item.id === 2 && day === 19 ? '17:00' : '18:00']) row.insertCell().textContent = value;
+  }
+  previewSize();
+}
+function previewSize() {
+  const value = byId('zoom').value;
+  const width = Math.max(140, preview.clientWidth - 30);
+  const limit = Math.min(516,width,Math.max(140,(preview.clientHeight-45)*.84));
+  const pixels = value === 'page' ? limit : value === 'width' ? width : 560 * Number(value) / 100;
+  preview.style.setProperty('--paper-width', pixels+'px');
+  preview.style.setProperty('--paper-height', (pixels*1.12)+'px');
+}
+new ResizeObserver(previewSize).observe(preview);
+function renderThumbs() {
+  byId('thumbs').replaceChildren(...doc().pages.map((item,index) => {
+    const button = document.createElement('button');
+    button.textContent = (index+1) + 'ページ';
+    button.setAttribute('aria-current',String(index === page));
+    button.onclick = () => setPage(index);
+    return button;
+  }));
+}
+function selectionState() {
+  byId('selected').textContent = checked.size+'ページを選択中';
+  byId('all').checked = checked.size === doc().pages.length;
+  byId('all').indeterminate = checked.size > 0 && !byId('all').checked;
+  byId('remove').disabled = !checked.size || checked.size === doc().pages.length;
+  byId('replace').disabled = checked.size !== 1;
+  byId('undo').disabled = !doc().undo.length;
+}
+function renderGrid() {
+  byId('edit-doc').textContent = doc().title;
+  byId('grid').replaceChildren(...doc().pages.map((item,index) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked.has(item);
+    input.setAttribute('aria-label',(index + 1)+'ページ目を選択');
+    input.onchange = () => { if(input.checked) checked.add(item); else checked.delete(item); selectionState(); };
+    const button = document.createElement('button');
+    button.innerHTML = '<span class="mini" aria-hidden="true"></span>';
+    button.append((index+1)+' · '+item.name);
+    button.onclick = () => input.click();
+    card.append(input,button);
+    return card;
+  }));
+  selectionState();
+}
+function render() {
+  byId('filename').textContent = doc().title;
+  byId('number').value = page+1;
+  byId('total').textContent = '/ '+doc().pages.length;
+  byId('prev').disabled = editing || page === 0;
+  byId('next').disabled = editing || page === doc().pages.length-1;
+  renderThumbs();
+  if (editing) renderGrid(); else renderPaper();
+}
+function toggleSidebar(id, trigger, show) {
+  byId(id).hidden = !show;
+  byId(trigger).setAttribute('aria-pressed',String(show));
+}
+function setEdit(show) {
+  editing = show;
+  checked.clear();
+  byId('editor').hidden = !show;
+  byId('paper').hidden = show;
+  byId('edit').disabled = show;
+  for (const id of ['find','pages','write','number','zoom','plus','minus']) byId(id).disabled = show;
+  if(show){ closeSearch(false); toggleSidebar('nav','pages',false); toggleSidebar('writing','write',false); }
+  preview.scrollTop = 0;
+  render();
+  byId(show?'back':'edit').focus();
+}
+function closeSearch(focus = true) {
+  byId('search').hidden = true;
+  byId('find').setAttribute('aria-expanded','false');
+  clearResults();
+  if(!editing) renderPaper();
+  if(focus) byId('find').focus();
+}
+function openSearch() {
+  if(editing) return;
+  byId('search').hidden = false;
+  byId('find').setAttribute('aria-expanded','true');
+  byId('query').focus();
+}
+function showMatch(index) {
+  matchIndex = (index+matches.length)%matches.length;
+  setPage(matches[matchIndex]);
+  byId('match').textContent = (matchIndex+1)+' / '+matches.length;
+}
+byId('find').onclick = openSearch;
+byId('search-close').onclick = () => closeSearch();
+byId('search').onsubmit = event => {
+  event.preventDefault();
+  term = byId('query').value.trim();
+  matches = term ? doc().pages.flatMap((item,index) => (item.name+' '+item.memo).includes(term) ? [index] : []) : [];
+  byId('match-prev').disabled = byId('match-next').disabled = matches.length < 2;
+  if(matches.length) showMatch(0); else { byId('match').textContent = '一致なし'; renderPaper(); }
+};
+byId('match-prev').onclick = () => showMatch(matchIndex-1);
+byId('match-next').onclick = () => showMatch(matchIndex+1);
+byId('pages').onclick = () => { toggleSidebar('writing','write',false);toggleSidebar('nav','pages',byId('nav').hidden); };
+byId('write').onclick = () => { toggleSidebar('nav','pages',false);toggleSidebar('writing','write',byId('writing').hidden); };
+byId('close-writing').onclick = () => { toggleSidebar('writing','write',false); byId('write').focus(); };
+for(const button of document.querySelectorAll('[data-mark]')) button.onclick = () => status(button.dataset.mark+'の配置を選ぶ操作のサンプル');
+byId('prev').onclick = () => setPage(page-1);
+byId('next').onclick = () => setPage(page+1);
+byId('page-form').onsubmit = event => { event.preventDefault();const value=byId('number').value.trim().normalize('NFKC'); if(/^\d+$/.test(value)) setPage(Number(value)-1); };
+byId('zoom').onchange = previewSize;
+const zoomSteps = ['75','100','125','150'];
+function stepZoom(direction) {
+  const index = zoomSteps.indexOf(byId('zoom').value);
+  byId('zoom').value = zoomSteps[index < 0 ? 1 : Math.max(0,Math.min(zoomSteps.length-1,index+direction))];
+  previewSize();
+}
+byId('minus').onclick = () => stepZoom(-1);
+byId('plus').onclick = () => stepZoom(1);
+byId('edit').onclick = () => setEdit(true);
+byId('back').onclick = () => setEdit(false);
+byId('all').onchange = event => { checked.clear(); if(event.target.checked) for(const item of doc().pages) checked.add(item); renderGrid();byId('all').focus(); };
+function recordEdit() { doc().undo.push(doc().pages.slice()); }
+byId('remove').onclick = () => {
+  if(byId('remove').disabled) return;
+  byId('delete-message').textContent = doc().title+' の '+doc().pages.flatMap((item,index)=>checked.has(item)?[index+1]:[]).join('、')+'ページ目を削除します。';
+  byId('confirmation').returnValue = '';
+  byId('confirmation').showModal();
+};
+byId('confirmation').onclose = () => {
+  if(byId('confirmation').returnValue !== 'delete') return;
+  recordEdit();
+  doc().pages = doc().pages.filter(item => !checked.has(item));
+  checked.clear();
+  setPage(page);
+  byId('undo').focus();
+  status('ページを削除しました。');
+};
+byId('undo').onclick = () => { doc().pages = doc().undo.pop();checked.clear();setPage(page);status('ページ編集を元に戻しました。'); };
+byId('palette').onclick = () => byId('appearance').showModal();
+byId('appearance').onchange = event => { document.documentElement.dataset.theme = event.target.value; };
+function fileMenu(open) { byId('file-menu').hidden = !open;byId('file').setAttribute('aria-expanded',String(open));if(open) byId('file-menu').firstElementChild.focus(); }
+byId('file').onclick = () => fileMenu(byId('file-menu').hidden);
+const actions = {open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック',add:'ページを追加',replace:'ページを差し替え'};
+function showFileAction(action) {
+  fileAction = action;
+  fileMenu(false);
+  byId('file-title').textContent = actions[action];
+  const sample = ['open','add','replace'].includes(action);
+  byId('sample-choice').hidden = !sample;
+  byId('file-apply').hidden = !sample;
+  byId('file-apply').textContent = action === 'open' ? '開く' : '適用';
+  byId('file-description').textContent = sample ? (action === 'open' ? '' : '選んだPDFの1ページ目を使用します。') : '操作の配置を確認するための画面です。';
+  byId('file-dialog').returnValue = '';
+  byId('file-dialog').showModal();
+}
+byId('open').onclick = () => showFileAction('open');
+byId('add').onclick = () => showFileAction('add');
+byId('replace').onclick = () => showFileAction('replace');
+for (const button of document.querySelectorAll('[data-file]')) button.onclick = () => showFileAction(button.dataset.file);
+byId('file-dialog').onclose = () => {
+  if(byId('file-dialog').returnValue !== 'apply') return;
+  const source = documents[Number(byId('sample').value)];
+  if(fileAction === 'open') { documentIndex = Number(byId('sample').value);page = 0;clearResults();setEdit(false);return; }
+  recordEdit();
+  const index = fileAction === 'replace' ? doc().pages.findIndex(item => checked.has(item)) : page+1;
+  doc().pages.splice(index,Number(fileAction === 'replace'),{...source.pages[0]});
+  checked.clear();
+  setPage(index);
+  status(fileAction === 'replace' ? 'ページを差し替えました。' : 'ページを追加しました。');
+};
+document.addEventListener('pointerdown',event=>{
+  if(!event.target.closest('#file, #file-menu')) fileMenu(false);
+});
+document.addEventListener('keydown',event=>{
+  if(document.querySelector('dialog[open]') || event.isComposing) return;
+  if(event.key === 'Escape') { if(!byId('file-menu').hidden) {fileMenu(false);byId('file').focus();} else if(!byId('search').hidden) closeSearch(); }
+  if(event.ctrlKey && ['o','f','p'].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    const key = event.key.toLowerCase();
+    if(key === 'f') openSearch(); else showFileAction(key === 'o' ? 'open' : 'print');
+  }
+  if(event.key === 'F12') {event.preventDefault();showFileAction('save');}
+  if(!editing && !event.target.closest('input,select') && ['PageUp','PageDown'].includes(event.key)){
+    event.preventDefault();setPage(page+(event.key === 'PageDown'?1:-1));
+  }
+});
+clearResults();
+render();
+</script>
+</body>
+</html>
