@@ -35,10 +35,15 @@ aside h2{font-size:14px;margin:3px 0 9px}
 #writing{border-inline-start:1px solid var(--line);border-inline-end:0}
 #writing button{width:100%;margin-bottom:5px}
 #preview{min-width:0;overflow:auto;background:var(--canvas);padding:13px 14px 24px;scroll-padding:55px}
-#search-row{flex:0 0 100%;padding-inline-start:min(var(--search-left,0px),max(0px,100% - 290px))}
-#search{display:flex;align-items:center;gap:4px;max-width:100%;width:max-content;flex-wrap:wrap;margin:0;background:#fff;padding:6px;border:1px solid var(--line);border-radius:8px}
-#search input{width:17ch;max-width:100%}
-#match{font-size:12px;color:var(--muted)}
+#search-row{position:fixed;z-index:4;width:min(252px,calc(100vw - 16px))}
+#search{display:grid;gap:5px;margin:0;background:#fff;padding:5px;border:1px solid var(--line);border-radius:7px;box-shadow:0 3px 12px #25375026}
+.search-input{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px}
+#query{width:100%}
+#search .icon-only{width:28px;min-height:28px;padding:3px}
+#search-results{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+#match{font-size:12px;color:var(--muted);margin-inline-end:auto}
+#file{border-color:transparent;background:transparent}
+#file:hover:not(:disabled),#file[aria-expanded=true]{background:var(--tint);color:var(--main)}
 #paper{box-sizing:border-box;width:var(--paper-width,516px);min-height:var(--paper-height,575px);margin-inline:auto;background:white;padding:8%;padding:min(6%,42px);box-shadow:0 2px 9px #21374423;border:1px solid var(--line)}
 #paper h1{font-size:24px;margin:0 0 18px}
 #paper p{margin:0 0 13px}
@@ -71,10 +76,10 @@ dialog .group{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .primary{background:var(--accent);color:white;border-color:var(--accent)}
 .primary:hover:not(:disabled),.danger:hover:not(:disabled){filter:brightness(.88);background:var(--accent)}
 .danger,.danger:hover:not(:disabled){background:var(--danger);color:white;border-color:var(--danger)}
-#file-menu{position:absolute;z-index:5;inset:76px auto auto 14px;background:white;padding:6px;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #25375026}
+#file-menu{position:absolute;z-index:5;background:white;padding:6px;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #25375026}
 #file-menu button{display:flex;justify-content:space-between;width:100%;margin-bottom:3px;text-align:left}
 kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
-@media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}#search input{width:10ch}}
+@media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}}
 .edit-layout,.merge-layout{display:grid;gap:12px;align-items:start}
 #source-panel{position:sticky;top:0;z-index:1;max-height:65dvh;overflow:auto}
 #source-panel,.merge-entry{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--base)}
@@ -104,9 +109,9 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 </svg>
 <div class="titlebar"><strong>PDF DeskTools</strong></div>
 <div class="toolbar" aria-label="PDFの操作">
-  <button id="file" aria-expanded="false">ファイル</button>
+  <button id="file" aria-expanded="false" aria-controls="file-menu">ファイル</button>
   <button id="open" data-icon="folder_open" title="開く（Ctrl+O）">開く</button>
-  <button id="find" data-icon="search" title="検索（Ctrl+F）" aria-expanded="false">検索</button>
+  <button id="find" aria-controls="search-row" data-icon="search" title="検索（Ctrl+F）" aria-expanded="false">検索</button>
   <button id="pages" data-icon="grid_view" aria-controls="nav" aria-pressed="false">ページ一覧</button>
   <div class="spacer"></div>
   <form id="page-form" class="group" aria-label="ページ移動">
@@ -121,14 +126,18 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
     <button id="plus" class="icon-only" aria-label="拡大" title="拡大">＋</button>
   </div>
   <div class="spacer"></div>
-  <button id="edit" data-icon="description">ページを編集</button>
+  <button id="edit" aria-pressed="false" aria-controls="editor" data-icon="description">ページを編集</button>
   <button id="write" data-icon="draw" aria-pressed="false">書き込み</button>
   <div id="search-row" hidden>
-    <form id="search" role="search"><input id="query" type="search" aria-label="検索語" placeholder="PDF内を検索" required>
-      <button class="icon-only" data-icon="search" aria-label="検索を実行" title="検索を実行"></button>
-      <button type="button" id="match-prev" class="icon-only" data-icon="chevron_left" aria-label="前の一致" title="前の一致"></button>
-      <button type="button" id="match-next" class="icon-only" data-icon="chevron_right" aria-label="次の一致" title="次の一致"></button>
-      <span id="match" aria-live="polite"></span><button type="button" id="search-close" class="icon-only" data-icon="close" aria-label="検索を閉じる" title="検索を閉じる"></button>
+    <form id="search" role="search"><div class="search-input"><input id="query" type="search" aria-label="検索語" placeholder="PDF内を検索" required>
+      <button type="submit" class="icon-only" data-icon="search" aria-label="検索を実行" title="検索を実行"></button>
+      <button type="button" id="search-close" class="icon-only" data-icon="close" aria-label="検索を閉じる" title="検索を閉じる"></button>
+      </div>
+      <div id="search-results" hidden>
+        <span id="match" aria-live="polite"></span>
+        <button type="button" id="match-prev" class="icon-only" data-icon="chevron_left" aria-label="前の一致" title="前の一致"></button>
+        <button type="button" id="match-next" class="icon-only" data-icon="chevron_right" aria-label="次の一致" title="次の一致"></button>
+      </div>
     </form>
   </div>
 </div>
@@ -227,6 +236,7 @@ function clearResults() {
   matches = [];
   term = '';
   byId('match').textContent = '';
+  byId('search-results').hidden = true;
   byId('match-prev').disabled = byId('match-next').disabled = true;
 }
 function highlighted(element, value) {
@@ -332,7 +342,9 @@ function setWorkspace(next, returnFocus, restoreScroll = true) {
   byId('editor').hidden = mode !== 'edit';
   byId('merge-workspace').hidden = mode !== 'merge';
   byId('paper').hidden = !reading;
-  for (const id of ['find','pages','write','number','zoom','plus','minus','edit']) byId(id).disabled = !reading;
+  for (const id of ['find','pages','write','number','zoom','plus','minus']) byId(id).disabled = !reading;
+  byId('edit').disabled = mode === 'merge';
+  byId('edit').setAttribute('aria-pressed',String(mode === 'edit'));
   if (!reading) closeSearch(false);
   toggleSidebar('nav','pages',reading && Boolean(readerLayout?.pages));
   toggleSidebar('writing','write',reading && Boolean(readerLayout?.writing));
@@ -348,13 +360,17 @@ function closeSearch(focus = true) {
   if(mode === 'read') renderPaper();
   if(focus) byId('find').focus();
 }
-function alignSearch() {
-  const row = byId('search-row');
-  if (row.hidden) return;
-  const left = byId('find').getBoundingClientRect().left - row.getBoundingClientRect().left;
-  row.style.setProperty('--search-left', Math.max(0, left) + 'px');
+function positionBelow(popup, trigger) {
+  if (popup.hidden) return;
+  const anchor = trigger.getBoundingClientRect();
+  popup.style.left = Math.max(8,Math.min(anchor.left,innerWidth - popup.offsetWidth - 8)) + 'px';
+  popup.style.top = anchor.bottom + 4 + 'px';
 }
-window.addEventListener('resize',alignSearch);
+function alignSearch() { positionBelow(byId('search-row'),byId('find')); }
+window.addEventListener('resize',() => {
+  alignSearch();
+  positionBelow(byId('file-menu'),byId('file'));
+});
 function openSearch() {
   if(mode !== 'read') return;
   byId('search-row').hidden = false;
@@ -367,11 +383,12 @@ function showMatch(index) {
   setPage(matches[matchIndex]);
   byId('match').textContent = (matchIndex+1)+' / '+matches.length;
 }
-byId('find').onclick = openSearch;
+byId('find').onclick = () => { if (byId('search-row').hidden) openSearch(); else closeSearch(); };
 byId('search-close').onclick = () => closeSearch();
 byId('search').onsubmit = event => {
   event.preventDefault();
   term = byId('query').value.trim();
+  byId('search-results').hidden = false;
   matches = term ? doc().pages.flatMap((item,index) => (item.name+' '+item.memo).includes(term) ? [index] : []) : [];
   byId('match-prev').disabled = byId('match-next').disabled = matches.length < 2;
   if(matches.length) showMatch(0); else { byId('match').textContent = '一致なし'; renderPaper(); }
@@ -394,7 +411,10 @@ function stepZoom(direction) {
 }
 byId('minus').onclick = () => stepZoom(-1);
 byId('plus').onclick = () => stepZoom(1);
-byId('edit').onclick = () => setWorkspace('edit','back');
+byId('edit').onclick = () => {
+  if (mode === 'edit') setWorkspace('read','edit');
+  else if (mode === 'read') setWorkspace('edit','edit');
+};
 byId('back').onclick = () => setWorkspace('read','edit');
 byId('merge-back').onclick = () => setWorkspace('read','file');
 byId('all').onchange = event => { checked.clear(); if(event.target.checked) for(const item of doc().pages) checked.add(item); renderGrid();byId('all').focus(); };
@@ -419,7 +439,16 @@ byId('undo').onclick = () => {
   renderGrid();
   status('選択を戻しました。');
 };
-function fileMenu(open) { byId('file-menu').hidden = !open;byId('file').setAttribute('aria-expanded',String(open));if(open) byId('file-menu').firstElementChild.focus(); }
+function fileMenu(open) {
+  const menu = byId('file-menu');
+  const trigger = byId('file');
+  menu.hidden = !open;
+  trigger.setAttribute('aria-expanded',String(open));
+  if (open) {
+    positionBelow(menu,trigger);
+    menu.firstElementChild.focus();
+  }
+}
 byId('file').onclick = () => fileMenu(byId('file-menu').hidden);
 const actions = {mergeSave:'結合したPDFの保存先',open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック'};
 const fields = {mergeSave:'save',save:'save',print:'print',export:'export',privacy:'privacy',テキストボックス:'text',ハイライト:'color',矢印:'color',回転:'rotate',移動:'move'};
