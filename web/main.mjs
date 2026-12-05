@@ -193,7 +193,10 @@ function refreshControls() {
   ui.organizerBatch.inert = busy;
   ui.mergeSave.inert = busy || redactionMode;
   const searchUnavailable = !current() || Boolean(organizerOwner) || redactionMode;
+  if (searchUnavailable && !ui.searchBar.hidden) setSearch(false, { focus:false, refresh:false });
   ui.openSearch.disabled = ui.sidebarQuery.disabled = searchUnavailable;
+  ui.toolbarOpen.disabled = ui.openFiles.disabled;
+  ui.toolbarFiles.disabled = redactionMode || Boolean(panelStateBeforeReading);
   ui.sidebarSearch.disabled = searchUnavailable || busy;
   ui.viewMode.disabled = ui.settingsOpen.disabled = redactionMode;
   ui.pageTotal.textContent = list.length ? `/ ${list.length}` : '';
@@ -211,7 +214,7 @@ function refreshControls() {
   ui.up.disabled = busy || !list.some((page, index) => index > 0 && editSelection.has(page.id) && !editSelection.has(list[index - 1].id));
   ui.down.disabled = busy || !list.some((page, index) => index + 1 < list.length && editSelection.has(page.id) && !editSelection.has(list[index + 1].id));
   ui.previousMatch.disabled = ui.nextMatch.disabled = busy || !searchHits.length;
-  ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '';
+  ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '一致なし';
   ui.add.disabled = busy || !current() || ui.reading.checked;
   ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
   ui.stampOpacityValue.value = ui.stampOpacity.value + '%';
@@ -237,6 +240,11 @@ function refreshControls() {
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
   refreshPageEditControls();
+  ui.fileMenuToggle.disabled = busy || redactionMode;
+  for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
+    const target = document.getElementById(item.dataset.command);
+    item.disabled = busy || redactionMode || target.disabled || (!current() && item.dataset.command !== 'open-files' && item.dataset.command !== 'recent-open');
+  }
   ui.sheet.classList.toggle('placing', placing);
 }
 
@@ -1948,6 +1956,7 @@ ui.preview.addEventListener('scroll', () => {
 });
 
 function clearSearch() {
+  ui.searchResults.hidden = true;
   searchHits = [];
   searchedDocument = undefined;
   matchIndex = -1;
@@ -2007,6 +2016,7 @@ ui.findForm.onsubmit = event => {
     clearSearch();
     searchedDocument = ui.searchScope.value === 'document' ? id : undefined;
     searchHits = hits;
+    ui.searchResults.hidden = false;
     if (hits.length) await goToMatch(0);
     else status('一致する文字がありません。');
   });
@@ -2014,17 +2024,81 @@ ui.findForm.onsubmit = event => {
 ui.previousMatch.onclick = () => operation(() => goToMatch(matchIndex - 1));
 ui.nextMatch.onclick = () => operation(() => goToMatch(matchIndex + 1));
 
-function setSearch(open, { focus = true } = {}) {
+function positionToolbarPopup(popup, trigger) {
+  if (popup.hidden) return;
+  const anchor = trigger.getBoundingClientRect();
+  const left = Math.max(8, Math.min(anchor.left, innerWidth - popup.offsetWidth - 8));
+  popup.style.left = `${left}px`;
+  popup.style.top = `${anchor.bottom + 4}px`;
+}
+
+function setFileMenu(open, focus = true) {
+  ui.fileMenu.hidden = !open;
+  ui.fileMenuToggle.setAttribute('aria-expanded', String(open));
+  if (open) {
+    positionToolbarPopup(ui.fileMenu, ui.fileMenuToggle);
+    ui.fileMenu.querySelector('button:enabled')?.focus();
+  } else if (focus) ui.fileMenuToggle.focus();
+}
+
+ui.fileMenuToggle.onclick = () => setFileMenu(ui.fileMenu.hidden);
+ui.toolbarOpen.onclick = () => ui.openFiles.click();
+ui.fileMenu.onclick = event => {
+  const item = event.target.closest('button[data-command]');
+  if (!item || item.disabled) return;
+  setFileMenu(false);
+  const name = item.dataset.command;
+  if (name === 'panel-output' || name === 'privacy-open') {
+    operation(async () => {
+      if (organizerOwner) await leaveOrganizer(false);
+      if (panelStateBeforeReading) toggleViewMode();
+      setPanels(!ui.filesPanel.hidden, true);
+      if (name === 'privacy-open') {
+        ui.removeMetadata.checked = false;
+        await resetPageEdit();
+        await openPrivacy();
+        ui.privacyBack.focus();
+      } else {
+        selectTab('output');
+        ui.privacyOpen.focus();
+      }
+    });
+  } else document.getElementById(name).click();
+};
+ui.fileMenu.onkeydown = event => {
+  if (!['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  const rows = [...ui.fileMenu.querySelectorAll('button:enabled')];
+  if (!rows.length) return;
+  const index = rows.indexOf(document.activeElement);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1
+    : (index + (event.key === 'ArrowUp' ? -1 : 1) + rows.length) % rows.length;
+  rows[next].focus();
+};
+document.addEventListener('pointerdown', event => {
+  if (!ui.fileMenu.hidden && !event.target.closest('#file-menu, #file-menu-toggle')) setFileMenu(false, false);
+});
+function alignReaderPopups() {
+  positionToolbarPopup(ui.searchBar, ui.openSearch);
+  positionToolbarPopup(ui.fileMenu, ui.fileMenuToggle);
+}
+new ResizeObserver(alignReaderPopups).observe(document.querySelector('.view-bar'));
+window.addEventListener('resize', alignReaderPopups);
+
+let searchFromSidebar = false;
+function setSearch(open, { focus = true, fromSidebar = false, refresh = true } = {}) {
   ui.searchBar.hidden = !open;
   ui.openSearch.setAttribute('aria-expanded', String(open));
   if (open) {
+    searchFromSidebar = fromSidebar;
     ui.searchScope.value = 'document';
+    positionToolbarPopup(ui.searchBar, ui.openSearch);
     if (focus) ui.query.focus();
   }
   else {
     clearSearch();
-    refreshControls();
-    (ui.filesPanel.hidden || ui.sidebarQuery.disabled ? ui.openSearch : ui.sidebarQuery).focus();
+    if (refresh) refreshControls();
+    if (focus) (searchFromSidebar && !ui.filesPanel.hidden && !ui.sidebarQuery.disabled ? ui.sidebarQuery : ui.openSearch).focus();
   }
 }
 
@@ -2039,12 +2113,24 @@ ui.sidebarFind.onsubmit = event => {
   event.preventDefault();
   const query = ui.sidebarQuery.value.trim();
   if (!query || ui.sidebarSearch.disabled) return;
-  setSearch(true, { focus:false });
+  setSearch(true, { focus:false, fromSidebar:true });
   ui.query.value = query;
   ui.findForm.requestSubmit();
 };
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !ui.fileMenu.hidden) {
+    event.preventDefault();
+    setFileMenu(false);
+    return;
+  }
+  if (!event.defaultPrevented && !event.isComposing && !busy && !redactionMode &&
+      !document.querySelector('dialog[open]') && event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'o') {
+    event.preventDefault();
+    setFileMenu(false, false);
+    ui.openFiles.click();
+    return;
+  }
   if (!current() || ui.settings.open || ui.recentDialog.open || ui.renameDialog.open || !ui.contextActions.hidden || event.isComposing) return;
   if (redactionMode) {
     if (event.key === 'Escape') { event.preventDefault(); finishRedaction(); }
@@ -2383,6 +2469,8 @@ function setPanels(files, tools) {
   ui.workspace.classList.toggle('files-hidden', !files);
   ui.workspace.classList.toggle('tools-hidden', !tools);
   ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
+  ui.toolbarFiles.setAttribute('aria-pressed', String(files));
+  ui.toolbarFiles.disabled = reading || redactionMode;
   ui.tools.hidden = !tools;
   ui.filesRailPanel.hidden = files || reading;
   ui.toolsRail.hidden = ui.sidebarSwitch.hidden = reading;
@@ -2395,6 +2483,10 @@ function setPanels(files, tools) {
   ui.viewMode.querySelector('use').setAttribute('href', reading ? '#icon-fullscreen_exit' : '#icon-fullscreen');
 }
 
+ui.toolbarFiles.onclick = () => {
+  if (ui.filesPanel.hidden) selectSidebar(ui.sidebarPages);
+  else setPanels(false, !ui.tools.hidden);
+};
 ui.toggleFiles.onclick = () => {
   setPanels(false, !ui.tools.hidden);
   ui.filesRail.focus();
@@ -2501,7 +2593,7 @@ function startupFile(entry) {
   return new File([Uint8Array.fromBase64(entry.data)], entry.name, { type: 'application/pdf' });
 }
 
-setPanels(true, false);
+setPanels(false, false);
 refreshPresets();
 if (host) operation(async () => {
   const errors = [];

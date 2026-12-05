@@ -60,6 +60,45 @@
   <nav id="document-tabs" aria-label="開いているファイル"></nav>
   <button id="view-mode" aria-pressed="false" aria-label="閲覧モード"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fullscreen"></use></svg> <span>閲覧モード</span></button>
   <button id="settings-open" type="button" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg> <span>設定</span></button>
+  <div class="reader-toolbar" aria-label="PDFの操作">
+    <div class="reader-commands">
+      <button id="file-menu-toggle" type="button" aria-controls="file-menu" aria-expanded="false">ファイル</button>
+      <button id="toolbar-open" type="button" title="開く（Ctrl+O）"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder_open"></use></svg> 開く</button>
+      <button id="open-search" aria-label="検索" title="検索" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg> <span>検索</span></button>
+      <button id="toolbar-files" type="button" aria-controls="files-panel" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg> ページ一覧</button>
+    </div>
+  <form id="page-form" aria-label="ページ移動">
+    <button type="button" data-jump="first" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
+    <button type="button" data-jump="previous" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
+    <input id="page-number" type="text" inputmode="numeric" autocomplete="off" aria-label="移動先のページ番号"><span id="page-total"></span>
+    <button type="button" data-jump="next" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
+    <button type="button" data-jump="last" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
+    <input id="page-slider" type="range" min="1" value="1" aria-label="ページ位置">
+    <div class="zoom-controls" role="group" aria-label="表示">
+      <button type="button" id="zoom-out" aria-label="縮小" title="縮小">−</button>
+    <select id="zoom" aria-label="拡大率">
+      <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
+      <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
+    </select>
+      <button type="button" id="zoom-in" aria-label="拡大" title="拡大">＋</button>
+      <label><input id="reading" type="checkbox"> 連続表示</label>
+    </div>
+  </form>
+  </div>
+  <nav id="file-menu" aria-label="ファイルの操作" hidden>
+    <button type="button" data-command="open-files">開く <kbd>Ctrl+O</kbd></button>
+    <button type="button" data-command="recent-open">最近開いたPDF</button>
+    <button type="button" data-command="save">名前を付けて保存 <kbd>F12</kbd></button>
+    <button type="button" data-command="print">印刷</button>
+    <hr>
+    <button type="button" data-command="merge-save">PDFを結合</button>
+    <button type="button" data-command="panel-output">抽出・分割・画像出力</button>
+    <button type="button" data-command="privacy-open">公開前チェック</button>
+  </nav>
+    <div id="search-bar" hidden>
+      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><select id="search-scope" aria-label="検索範囲"><option value="document">表示中のPDF</option><option value="all">開いているPDFすべて</option></select><button id="find" type="submit" aria-label="検索を実行" title="検索を実行"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button><button type="button" id="close-search" aria-label="検索を閉じる">×</button></form>
+      <div id="search-results" hidden><span id="match-count" aria-live="polite"></span><button id="previous-match">前の一致</button><button id="next-match">次の一致</button></div>
+    </div>
 </header>
 <dialog id="close-document-dialog" aria-labelledby="close-document-title">
   <form method="dialog">
@@ -158,11 +197,6 @@
       <button id="empty-open"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg> PDFを開く</button>
       <button id="empty-recent"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
     </div>
-    <div id="search-bar" hidden>
-      <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><select id="search-scope" aria-label="検索範囲"><option value="document">表示中のPDF</option><option value="all">開いているPDFすべて</option></select><button id="find" type="submit">検索</button></form>
-      <button id="previous-match">前の一致</button><button id="next-match">次の一致</button>
-      <span id="match-count" aria-live="polite"></span><button id="close-search" aria-label="検索を閉じる">×</button>
-    </div>
     <div id="redaction-banner" hidden>墨消しする範囲をドラッグしてください。 <button id="cancel-redaction">キャンセル</button></div>
     <section id="organizer" aria-labelledby="organizer-heading" hidden>
       <div class="organizer-header">
@@ -209,23 +243,6 @@
     <div id="sheet" hidden><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div>
     <div id="reader" hidden></div>
   </section>
-  <form id="page-form" aria-label="ページ移動">
-    <button type="button" data-jump="first" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
-    <button type="button" data-jump="previous" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
-    <input id="page-number" type="text" inputmode="numeric" autocomplete="off" aria-label="移動先のページ番号"><span id="page-total"></span>
-    <button type="button" data-jump="next" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
-    <button type="button" data-jump="last" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
-    <input id="page-slider" type="range" min="1" value="1" aria-label="ページ位置">
-    <div class="zoom-controls" role="group" aria-label="表示">
-      <button type="button" id="zoom-out" aria-label="縮小" title="縮小">−</button>
-    <select id="zoom" aria-label="拡大率">
-      <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
-      <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
-    </select>
-      <button type="button" id="zoom-in" aria-label="拡大" title="拡大">＋</button>
-      <label><input id="reading" type="checkbox"> 連続表示</label>
-    </div>
-  </form>
   </div>
   <aside id="tools" aria-labelledby="tool-title">
     <button id="collapse" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg> ツールパネルを折りたたむ</button>
@@ -327,9 +344,6 @@
 <footer>
   <button id="save-location" hidden></button>
   <span id="status" role="status">開いているPDFはありません。</span>
-  <div class="footer-controls">
-    <button id="open-search" aria-label="検索" title="検索" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg> <span>検索</span></button>
-  </div>
 </footer>
 </body>
 </html>
