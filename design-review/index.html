@@ -8,14 +8,16 @@
 :root{font:14px "Yu Gothic UI","Segoe UI",system-ui,sans-serif;color:#223047;--base:#f6f8fb;--canvas:#e9eef5;--main:#24518a;--accent:#006d62;--tint:#e1ebf8;--line:#ccd5e0;--muted:#4b5d72;--danger:#a32b30}
 body{margin:0;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--base)}
 button,input,select{font:inherit;color:inherit}
-button,select,input{border:1px solid var(--line);border-radius:6px;background:#fff}
-button{min-height:32px;padding:4px 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-button:hover:not(:disabled){background:var(--tint)}
+input,select,textarea{border:1px solid var(--line);border-radius:4px;background:#fff}
+button{border:0;background:transparent;border-radius:4px}
+button{min-height:29px;padding:3px 7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+button:is(:hover,:focus-visible):not(:disabled){background:var(--tint);color:var(--main)}
+button:focus-visible{outline:0;text-decoration:underline;text-underline-offset:3px}
 button:disabled{opacity:.48;cursor:default}
 :focus-visible{outline:2px solid var(--main);outline-offset:2px}
-button[aria-pressed=true],button[aria-current=true]{background:var(--tint);border-color:var(--main);color:var(--main)}
+button[aria-pressed=true],button[aria-current=true]{background:var(--tint);color:var(--main)}
 [hidden]{display:none!important}
-.titlebar,.toolbar,footer{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.titlebar,.toolbar,footer{display:flex;align-items:center;gap:8px;padding:6px 14px}
 .titlebar{justify-content:space-between;padding-block:7px}
 .titlebar strong{white-space:nowrap}
 .toolbar{background:white;flex-wrap:wrap}
@@ -30,13 +32,12 @@ input{padding:5px 7px;min-width:0}
 .workspace:has(#nav:not([hidden])){grid-template-columns:180px minmax(0,1fr)}
 .workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 220px}
 .workspace:has(#nav:not([hidden])):has(#writing:not([hidden])){grid-template-columns:180px minmax(0,1fr) 220px}
-aside{overflow:auto;background:var(--base);padding:10px;border-inline-end:1px solid var(--line)}
+aside{overflow:auto;background:var(--base);padding:10px}
 aside h2{font-size:14px;margin:3px 0 9px}
-#writing{border-inline-start:1px solid var(--line);border-inline-end:0}
 #writing button{width:100%;margin-bottom:5px}
 #preview{min-width:0;overflow:auto;background:var(--canvas);padding:13px 14px 24px;scroll-padding:55px}
 #search-row{position:fixed;z-index:4;width:min(252px,calc(100vw - 16px))}
-#search{display:grid;gap:5px;margin:0;background:#fff;padding:5px;border:1px solid var(--line);border-radius:7px;box-shadow:0 3px 12px #25375026}
+#search{display:grid;gap:5px;margin:0;background:#fff;padding:5px;border-radius:7px;box-shadow:0 3px 12px #25375026}
 .search-input{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px}
 #query{width:100%}
 #search .icon-only{width:28px;min-height:28px;padding:3px}
@@ -54,29 +55,29 @@ mark{background:#ffe08a}
 #thumbs,#grid{display:grid;gap:7px}
 #thumbs button{width:100%}
 #editor,#merge-workspace{max-width:1020px;margin:auto}
-.merge-panel{background:white;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.merge-panel{background:white;border-radius:8px;padding:12px;min-width:0}
 .merge-entry label{display:block;margin-block-end:6px}
 .merge-entry input[type=text]{width:min(100%,160px)}
 .merge-footer{display:flex;justify-content:flex-end;margin-block-start:12px}
 .editor-head,.editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
 .editor-head h1{font-size:18px;margin:0}
-.editor-actions{background:var(--base);border:1px solid var(--line);border-radius:8px;padding:8px}
+.editor-actions{gap:4px;background:var(--base);border-radius:5px;padding:4px 6px}
 #grid{grid-template-columns:repeat(auto-fill,minmax(min(135px,100%),1fr))}
-.card{position:relative;background:white;border:1px solid var(--line);border-radius:8px;padding:7px}
-.card:has(input:checked){border-color:var(--main);background:var(--tint)}
+.card{position:relative;background:white;border-radius:8px;padding:7px}
+.card:has(input:checked){background:var(--tint)}
 .card input{position:absolute;top:9px;left:8px;accent-color:var(--main)}
 .card button{width:100%;min-height:90px;display:grid;white-space:normal}
-.mini{margin:auto;display:block;width:48px;height:57px;border:1px solid var(--line);background:repeating-linear-gradient(white 0 8px,#d6dde5 8px 9px)}
-footer{justify-content:space-between;border-top:1px solid var(--line);border-bottom:0;color:var(--muted);font-size:12px}
+.mini{margin:auto;display:block;width:48px;height:57px;background:repeating-linear-gradient(white 0 8px,#d6dde5 8px 9px)}
+footer{justify-content:space-between;color:var(--muted);font-size:12px}
 footer span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-dialog{width:min(430px,calc(100% - 24px));border:1px solid var(--line);border-radius:10px;padding:18px;color:inherit;box-shadow:0 16px 48px #162b4c40}
+dialog{border:0;width:min(430px,calc(100% - 24px));border-radius:10px;padding:18px;color:inherit;box-shadow:0 16px 48px #162b4c40}
 dialog::backdrop{background:#18243f66}
 dialog h2{font-size:17px;margin:0 0 10px}
 dialog .group{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-.primary{background:var(--accent);color:white;border-color:var(--accent)}
-.primary:hover:not(:disabled),.danger:hover:not(:disabled){filter:brightness(.88);background:var(--accent)}
-.danger,.danger:hover:not(:disabled){background:var(--danger);color:white;border-color:var(--danger)}
-#file-menu{position:absolute;z-index:5;min-width:min(220px,calc(100vw - 16px));background:#fff;padding:3px;border:1px solid var(--line);border-radius:5px;box-shadow:0 4px 12px #25375020}
+.primary{background:var(--accent);color:white}
+.primary:is(:hover,:focus-visible):not(:disabled),.danger:is(:hover,:focus-visible):not(:disabled){filter:brightness(.88);background:var(--accent);color:white}
+.danger,.danger:is(:hover,:focus-visible):not(:disabled){background:var(--danger);color:white}
+#file-menu{position:absolute;z-index:5;min-width:min(220px,calc(100vw - 16px));background:#fff;padding:3px;border-radius:5px;box-shadow:0 4px 12px #25375020}
 #file-menu button{display:flex;justify-content:space-between;gap:14px;width:100%;min-height:26px;margin:0;padding:2px 7px;border:0;border-radius:3px;background:transparent;text-align:left;font-size:13px}
 #file-menu button:hover,#file-menu button:focus-visible{background:var(--tint);color:var(--main)}
 #file-menu hr{height:1px;border:0;background:var(--line);margin:3px 4px}
@@ -84,7 +85,7 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 @media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}}
 .edit-layout,.merge-layout{display:grid;gap:12px;align-items:start}
 #source-panel{position:sticky;top:0;z-index:1;max-height:65dvh;overflow:auto}
-#source-panel,.merge-entry{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--base)}
+#source-panel,.merge-entry{border-radius:8px;padding:10px;background:var(--base)}
 #source-panel h2,.merge-layout h3{font-size:14px;margin:0 0 7px}
 #source-panel label,#feature-fields label{display:grid;gap:4px;margin-bottom:6px}
 #source-panel p{margin:0 0 8px}
@@ -108,6 +109,9 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 <symbol id="icon-search" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></symbol>
 <symbol id="icon-swap_horiz" viewBox="0 -960 960 960"><path d="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/></symbol>
 <symbol id="icon-undo" viewBox="0 -960 960 960"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></symbol>
+<symbol id="icon-rotate_right" viewBox="0 -960 960 960"><path d="M522-80v-82q34-5 66.5-18t61.5-34l56 58q-42 32-88 51.5T522-80Zm-80 0Q304-98 213-199.5T122-438q0-75 28.5-140.5t77-114q48.5-48.5 114-77T482-798h6l-62-62 56-58 160 160-160 160-56-56 64-64h-8q-117 0-198.5 81.5T202-438q0 104 68 182.5T442-162v82Zm322-134-58-56q21-29 34-61.5t18-66.5h82q-5 50-24.5 96T764-214Zm76-264h-82q-5-34-18-66.5T706-606l58-56q32 39 51 86t25 98Z"/></symbol>
+<symbol id="icon-arrow_upward" viewBox="0 -960 960 960"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></symbol>
+<symbol id="icon-content_copy" viewBox="0 -960 960 960"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></symbol>
 </svg>
 <div class="titlebar"><strong>PDF DeskTools</strong></div>
 <div class="toolbar" aria-label="PDFの操作">
@@ -144,13 +148,13 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
   </div>
 </div>
 <nav id="file-menu" aria-label="ファイルの操作" hidden>
-  <button data-file="open">開く… <kbd>Ctrl+O</kbd></button>
-  <button data-file="save">名前を付けて保存… <kbd>F12</kbd></button>
-  <button data-file="print">印刷… <kbd>Ctrl+P</kbd></button>
+  <button data-file="open">開く <kbd>Ctrl+O</kbd></button>
+  <button data-file="save">名前を付けて保存 <kbd>F12</kbd></button>
+  <button data-file="print">印刷 <kbd>Ctrl+P</kbd></button>
   <hr>
-  <button data-file="merge">PDFを結合…</button>
-  <button data-file="export">抽出・画像出力…</button>
-  <button data-file="privacy">公開前チェック…</button>
+  <button data-file="merge">PDFを結合</button>
+  <button data-file="export">抽出・画像出力</button>
+  <button data-file="privacy">公開前チェック</button>
 </nav>
 <main class="workspace">
   <aside id="nav" aria-label="ページ一覧" hidden><h2>ページ一覧</h2><div id="thumbs"></div></aside>
@@ -160,11 +164,11 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
       <div class="editor-head"><h1>ページを編集</h1><span id="edit-doc"></span><span class="spacer"></span><button id="back">閲覧に戻る</button></div>
       <div class="editor-actions">
         <label><input type="checkbox" id="all"> すべて選択</label><span id="selected" aria-live="polite"></span>
-        <button id="add" data-icon="add">追加…</button><button id="replace" data-icon="swap_horiz">差し替え…</button>
-        <button id="rotate" data-edit-action="回転">回転…</button>
-        <button id="move" data-edit-action="移動">移動…</button>
-        <button id="duplicate" data-edit-action="複製">複製…</button>
-        <button id="remove" data-icon="delete">削除…</button><button id="undo" data-icon="undo">元に戻す</button>
+        <button id="add" data-icon="add">追加</button><button id="replace" data-icon="swap_horiz">差し替え</button>
+        <button id="rotate" data-icon="rotate_right" data-edit-action="回転">回転</button>
+        <button id="move" data-icon="arrow_upward" data-edit-action="移動">移動</button>
+        <button id="duplicate" data-icon="content_copy" data-edit-action="複製">複製</button>
+        <button id="remove" data-icon="delete">削除</button><button id="undo" data-icon="undo">元に戻す</button>
       </div>
       <div class="edit-layout">
         <section aria-label="編集中のPDF"><div id="grid"></div></section>
@@ -195,7 +199,7 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
           <div class="group"><button id="merge-prev" data-icon="chevron_left">前のページ</button><button id="merge-next" data-icon="chevron_right">次のページ</button></div>
         </section>
       </div>
-      <div class="merge-footer"><button id="merge-save" class="primary">結合して保存…</button></div>
+      <div class="merge-footer"><button id="merge-save" class="primary">結合して保存</button></div>
     </section>
   </section>
   <aside id="writing" aria-label="書き込み" hidden><h2>書き込み</h2>
@@ -208,7 +212,7 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 <template id="save-fields"><label>ファイル名 <input value="タイムカード_編集.pdf"></label></template>
 <template id="print-fields"><label>ページ範囲 <select><option>全ページ</option><option>表示中のページ</option></select></label></template>
 <template id="export-fields"><label>ページ範囲 <select><option>表示中のPDFの全ページ</option><option>表示中のページ</option><option>ページ番号で指定</option></select></label><label>出力形式 <select><option>PDF（抽出）</option><option>PNG</option><option>JPEG</option></select></label></template>
-<template id="privacy-fields"><p>公開用に別名保存するPDFへ適用</p><label><input type="checkbox"> 文書情報とXMPを削除</label><button type="button">墨消しする範囲を指定…</button></template>
+<template id="privacy-fields"><p>公開用に別名保存するPDFへ適用</p><label><input type="checkbox"> 文書情報とXMPを削除</label><button type="button">墨消しする範囲を指定</button></template>
 <template id="text-fields"><label>テキスト <textarea rows="3"></textarea></label><label>文字サイズ <select><option>12 pt</option><option>16 pt</option></select></label></template>
 <template id="rotate-fields"><label>回転角度 <select><option>右に90°</option><option>左に90°</option><option>180°</option></select></label></template>
 <template id="move-fields"><label>移動後の先頭ページ番号 <input type="text" inputmode="numeric"></label></template>
@@ -466,7 +470,7 @@ byId('file-menu').onkeydown = event => {
 
 const actions = {mergeSave:'結合したPDFの保存先',open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック'};
 const fields = {mergeSave:'save',save:'save',print:'print',export:'export',privacy:'privacy',テキストボックス:'text',ハイライト:'color',矢印:'color',回転:'rotate',移動:'move'};
-const actionLabels = {open:'開く',mergeSave:'保存',save:'保存',print:'印刷',export:'出力…',privacy:'公開用PDFを保存…',テキストボックス:'配置する',ハイライト:'配置する',矢印:'配置する',回転:'回転する',移動:'移動する',複製:'複製する'};
+const actionLabels = {open:'開く',mergeSave:'保存',save:'保存',print:'印刷',export:'出力',privacy:'公開用PDFを保存',テキストボックス:'配置する',ハイライト:'配置する',矢印:'配置する',回転:'回転する',移動:'移動する',複製:'複製する'};
 function showFileAction(action) {
   fileMenu(false);
   if (action === 'merge') {
