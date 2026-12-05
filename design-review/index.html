@@ -48,7 +48,11 @@ th{background:#f1f4f7}
 mark{background:#ffe08a}
 #thumbs,#grid{display:grid;gap:7px}
 #thumbs button{width:100%}
-#editor{max-width:1020px;margin:auto}
+#editor,#merge-workspace{max-width:1020px;margin:auto}
+.merge-panel{background:white;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.merge-entry label{display:block;margin-block-end:6px}
+.merge-entry input[type=text]{width:min(100%,160px)}
+.merge-footer{display:flex;justify-content:flex-end;margin-block-start:12px}
 .editor-head,.editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
 .editor-head h1{font-size:18px;margin:0}
 .editor-actions{background:var(--base);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -72,16 +76,16 @@ dialog .group{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 @media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}#search input{width:10ch}}
 .edit-layout,.merge-layout{display:grid;gap:12px;align-items:start}
+#source-panel{position:sticky;top:0;z-index:1;max-height:65dvh;overflow:auto}
 #source-panel,.merge-entry{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--base)}
 #source-panel h2,.merge-layout h3{font-size:14px;margin:0 0 7px}
 #source-panel label,#feature-fields label{display:grid;gap:4px;margin-bottom:6px}
 #source-panel p{margin:0 0 8px}
 .sample-paper{background:var(--canvas);padding:12px;text-align:center}
-.wide-dialog{width:min(700px,calc(100% - 24px))}
 .merge-entry{margin-bottom:6px}
 #feature-fields textarea{max-width:100%;font:inherit}
 @media(min-width:720px){.edit-layout:has(#source-panel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,.55fr)}.merge-layout{grid-template-columns:1fr 1fr}}
-@media(max-width:719px){#source-panel{order:-1}}
+@media(max-width:719px){#source-panel{order:-1;max-height:50dvh}}
 </style>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -156,13 +160,30 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
           <h2 id="source-heading">取り込み元</h2>
           <p>操作の配置を確認するための画面です。</p>
           <label>PDFファイル <select id="source-file"><option>タイムカード_修正版.pdf</option><option>タイムカード_12月.pdf</option></select></label>
-          <label>使うページ <select><option>1ページ目</option><option>2ページ目</option></select></label>
-          <div class="sample-paper" aria-label="取り込み元のページ見本"><div class="mini"></div></div>
+          <label>使うページ <select id="source-page"><option>1ページ目</option><option>2ページ目</option></select></label>
+          <div class="sample-paper" aria-label="取り込み元のページ見本"><div class="mini"></div><p id="source-person"></p></div>
           <label id="insert-position">挿入位置 <select><option>表示中のページの後</option><option>表示中のページの前</option><option>文書の末尾</option></select></label>
           <p id="edit-target" aria-live="polite"></p>
           <div class="group"><button id="source-close">キャンセル</button><button id="source-apply" class="primary">適用</button></div>
         </section>
       </div>
+    </section>
+    <section id="merge-workspace" hidden aria-labelledby="merge-heading">
+      <div class="editor-head"><h1 id="merge-heading">PDFを結合</h1><span class="spacer"></span><button id="merge-back">閲覧に戻る</button></div>
+      <p>操作の配置を確認するための画面です。</p>
+      <div class="merge-layout">
+        <section class="merge-panel" aria-labelledby="merge-input-heading">
+          <h3 id="merge-input-heading">結合するPDFと順番</h3>
+          <div id="merge-inputs"></div><p id="merge-summary" role="status"></p>
+        </section>
+        <section class="merge-panel" aria-labelledby="merge-preview-heading">
+          <h3 id="merge-preview-heading">結合結果のプレビュー</h3>
+          <div id="merge-sample" class="sample-paper"><div class="mini"></div><p id="merge-person"></p></div>
+          <p id="merge-page" aria-live="polite"></p>
+          <div class="group"><button id="merge-prev" data-icon="chevron_left">前のページ</button><button id="merge-next" data-icon="chevron_right">次のページ</button></div>
+        </section>
+      </div>
+      <div class="merge-footer"><button id="merge-save" class="primary">結合して保存…</button></div>
     </section>
   </section>
   <aside id="writing" aria-label="書き込み" hidden><h2>書き込み</h2>
@@ -172,15 +193,6 @@ kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
 </main>
 <footer><span id="filename"></span><span id="status" role="status" aria-live="polite"></span></footer>
 <dialog id="confirmation" aria-labelledby="delete-title" aria-describedby="delete-message"><form method="dialog"><h2 id="delete-title">ページを削除しますか？</h2><p id="delete-message"></p><p>操作の配置を確認するための画面です。</p><div class="group"><button value="cancel" autofocus>キャンセル</button><button value="delete" class="danger">削除する</button></div></form></dialog>
-<template id="merge-fields">
-  <div class="merge-layout">
-    <section><h3>結合するPDFと順番</h3>
-      <div class="merge-entry"><label><input type="checkbox" checked> タイムカード_11月.pdf</label><label>ページ範囲 <input type="text" placeholder="全ページ"></label><div class="group"><button type="button" disabled>上へ</button><button type="button">下へ</button></div></div>
-      <div class="merge-entry"><label><input type="checkbox"> タイムカード_12月.pdf</label><label>ページ範囲 <input type="text" placeholder="全ページ"></label><div class="group"><button type="button">上へ</button><button type="button" disabled>下へ</button></div></div>
-    </section>
-    <section><h3>結合結果のプレビュー</h3><div class="sample-paper"><div class="mini"></div></div><p>1 / 12 · タイムカード_11月.pdf</p></section>
-  </div>
-</template>
 <template id="save-fields"><label>ファイル名 <input value="タイムカード_編集.pdf"></label></template>
 <template id="print-fields"><label>ページ範囲 <select><option>全ページ</option><option>表示中のページ</option></select></label></template>
 <template id="export-fields"><label>ページ範囲 <select><option>表示中のPDFの全ページ</option><option>表示中のページ</option><option>ページ番号で指定</option></select></label><label>出力形式 <select><option>PDF（抽出）</option><option>PNG</option><option>JPEG</option></select></label></template>
@@ -200,7 +212,7 @@ const documents = ['11月','12月'].map((month, index) => ({
   title:'タイムカード_' + month + '.pdf', month,
   pages:names.slice(0, index ? 8 : 12).map((name, id) => ({name,id:id + 1, memo:index ? '修正版' : id % 3 === 1 ? '勤務時間の確認' : '提出済み'})),
 }));
-let documentIndex = 0, page = 0, editing = false, matches = [], matchIndex = 0, term = '', fileAction, sourceAction;
+let documentIndex = 0, page = 0, mode = 'read', matches = [], matchIndex = 0, term = '', fileAction, sourceAction;
 const checked = new Set();
 let pendingUndo;
 const preview = byId('preview');
@@ -209,7 +221,7 @@ const status = value => { byId('status').textContent = value; };
 function setPage(index) {
   page = Math.max(0, Math.min(doc().pages.length - 1, index));
   render();
-  if (!editing) preview.scrollTop = 0;
+  if (mode === 'read') preview.scrollTop = 0;
 }
 function clearResults() {
   matches = [];
@@ -267,7 +279,9 @@ function selectionState() {
   byId('undo').disabled = !pendingUndo;
   if (sourceAction === 'replace') {
     const target = doc().pages.findIndex(item => checked.has(item)) + 1;
-    byId('edit-target').textContent = checked.size === 1 ? target + 'ページ目を差し替え' : '差し替えるページを1つ選択';
+    byId('edit-target').textContent = checked.size === 1
+      ? target + 'ページ目（' + doc().pages[target - 1].name + '） → 取り込み元の' + byId('source-page').value
+      : '差し替えるページを1つ選択';
     byId('source-apply').disabled = checked.size !== 1;
   }
 }
@@ -294,34 +308,44 @@ function render() {
   byId('filename').textContent = doc().title;
   byId('number').value = page+1;
   byId('total').textContent = '/ '+doc().pages.length;
-  byId('prev').disabled = editing || page === 0;
-  byId('next').disabled = editing || page === doc().pages.length-1;
+  byId('prev').disabled = mode !== 'read' || page === 0;
+  byId('next').disabled = mode !== 'read' || page === doc().pages.length-1;
   renderThumbs();
-  if (editing) renderGrid(); else renderPaper();
+  if (mode === 'edit') renderGrid();
+  if (mode === 'read') renderPaper();
 }
 function toggleSidebar(id, trigger, show) {
   byId(id).hidden = !show;
   byId(trigger).setAttribute('aria-pressed',String(show));
 }
-function setEdit(show) {
-  editing = show;
+let readerLayout;
+function setWorkspace(next, returnFocus, restoreScroll = true) {
+  const previous = mode;
+  if (previous === 'read' && next !== 'read') {
+    readerLayout = {scroll:preview.scrollTop, pages:!byId('nav').hidden, writing:!byId('writing').hidden};
+  }
+  mode = next;
   pendingUndo = undefined;
   showSource();
   checked.clear();
-  byId('editor').hidden = !show;
-  byId('paper').hidden = show;
-  byId('edit').disabled = show;
-  for (const id of ['find','pages','write','number','zoom','plus','minus']) byId(id).disabled = show;
-  if(show){ closeSearch(false); toggleSidebar('nav','pages',false); toggleSidebar('writing','write',false); }
-  preview.scrollTop = 0;
+  const reading = mode === 'read';
+  byId('editor').hidden = mode !== 'edit';
+  byId('merge-workspace').hidden = mode !== 'merge';
+  byId('paper').hidden = !reading;
+  for (const id of ['find','pages','write','number','zoom','plus','minus','edit']) byId(id).disabled = !reading;
+  if (!reading) closeSearch(false);
+  toggleSidebar('nav','pages',reading && Boolean(readerLayout?.pages));
+  toggleSidebar('writing','write',reading && Boolean(readerLayout?.writing));
   render();
-  byId(show?'back':'edit').focus();
+  preview.scrollTop = reading && restoreScroll ? readerLayout?.scroll ?? 0 : 0;
+  if (reading) readerLayout = undefined;
+  byId(returnFocus).focus();
 }
 function closeSearch(focus = true) {
   byId('search-row').hidden = true;
   byId('find').setAttribute('aria-expanded','false');
   clearResults();
-  if(!editing) renderPaper();
+  if(mode === 'read') renderPaper();
   if(focus) byId('find').focus();
 }
 function alignSearch() {
@@ -332,7 +356,7 @@ function alignSearch() {
 }
 window.addEventListener('resize',alignSearch);
 function openSearch() {
-  if(editing) return;
+  if(mode !== 'read') return;
   byId('search-row').hidden = false;
   alignSearch();
   byId('find').setAttribute('aria-expanded','true');
@@ -370,8 +394,9 @@ function stepZoom(direction) {
 }
 byId('minus').onclick = () => stepZoom(-1);
 byId('plus').onclick = () => stepZoom(1);
-byId('edit').onclick = () => setEdit(true);
-byId('back').onclick = () => setEdit(false);
+byId('edit').onclick = () => setWorkspace('edit','back');
+byId('back').onclick = () => setWorkspace('read','edit');
+byId('merge-back').onclick = () => setWorkspace('read','file');
 byId('all').onchange = event => { checked.clear(); if(event.target.checked) for(const item of doc().pages) checked.add(item); renderGrid();byId('all').focus(); };
 byId('remove').onclick = () => {
   if(byId('remove').disabled) return;
@@ -396,22 +421,118 @@ byId('undo').onclick = () => {
 };
 function fileMenu(open) { byId('file-menu').hidden = !open;byId('file').setAttribute('aria-expanded',String(open));if(open) byId('file-menu').firstElementChild.focus(); }
 byId('file').onclick = () => fileMenu(byId('file-menu').hidden);
-const actions = {open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック'};
-const fields = {merge:'merge',save:'save',print:'print',export:'export',privacy:'privacy',テキストボックス:'text',ハイライト:'color',矢印:'color',回転:'rotate',移動:'move'};
-const actionLabels = {open:'開く',merge:'結合して保存…',save:'保存',print:'印刷',export:'出力…',privacy:'公開用PDFを保存…',テキストボックス:'配置する',ハイライト:'配置する',矢印:'配置する',回転:'回転する',移動:'移動する',複製:'複製する'};
+const actions = {mergeSave:'結合したPDFの保存先',open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック'};
+const fields = {mergeSave:'save',save:'save',print:'print',export:'export',privacy:'privacy',テキストボックス:'text',ハイライト:'color',矢印:'color',回転:'rotate',移動:'move'};
+const actionLabels = {open:'開く',mergeSave:'保存',save:'保存',print:'印刷',export:'出力…',privacy:'公開用PDFを保存…',テキストボックス:'配置する',ハイライト:'配置する',矢印:'配置する',回転:'回転する',移動:'移動する',複製:'複製する'};
 function showFileAction(action) {
-  fileAction = action;
   fileMenu(false);
+  if (action === 'merge') {
+    setWorkspace('merge','merge-back');
+    initMerge();
+    return;
+  }
+  fileAction = action;
   byId('file-title').textContent = actions[action] ?? action;
   byId('sample-choice').hidden = action !== 'open';
   const template = byId(fields[action] + '-fields');
   byId('feature-fields').replaceChildren(...(template ? [template.content.cloneNode(true)] : []));
-  byId('file-dialog').classList.toggle('wide-dialog', action === 'merge');
+  if (action === 'mergeSave') byId('feature-fields').querySelector('input').value = '結合.pdf';
   byId('file-apply').textContent = actionLabels[action];
   byId('file-dialog').returnValue = '';
   byId('file-dialog').showModal();
 }
 byId('open').onclick = () => showFileAction('open');
+let mergeEntries = [];
+let mergePage = 0;
+function initMerge() {
+  mergeEntries = documents.map((document, index) => ({document, enabled:index === documentIndex, range:''}));
+  mergePage = 0;
+  renderMergeInputs();
+  refreshMergePreview();
+}
+function renderMergeInputs() {
+  byId('merge-inputs').replaceChildren(...mergeEntries.map((entry,index) => {
+    const row = document.createElement('div');
+    row.className = 'merge-entry';
+    const label = document.createElement('label');
+    const enabled = document.createElement('input');
+    enabled.type = 'checkbox';
+    enabled.checked = entry.enabled;
+    label.append(enabled, ' ' + entry.document.title);
+    const rangeLabel = document.createElement('label');
+    const range = document.createElement('input');
+    range.type = 'text';
+    range.placeholder = '全ページ（例：1, 3–5）';
+    range.value = entry.range;
+    range.setAttribute('aria-label',entry.document.title + ' のページ範囲');
+    rangeLabel.append('ページ範囲 ',range);
+    enabled.onchange = () => { entry.enabled = enabled.checked; refreshMergePreview(true); };
+    range.oninput = () => { entry.range = range.value; refreshMergePreview(true); };
+    const controls = document.createElement('div');
+    controls.className = 'group';
+    for (const [offset,title] of [[-1,'上へ'],[1,'下へ']]) {
+      const button = document.createElement('button');
+      button.textContent = title;
+      button.setAttribute('aria-label',entry.document.title + ' を' + title);
+      const target = index + offset;
+      button.disabled = !mergeEntries[target];
+      button.onclick = () => {
+        [mergeEntries[index],mergeEntries[target]] = [mergeEntries[target],mergeEntries[index]];
+        renderMergeInputs();
+        refreshMergePreview(true);
+        byId('merge-inputs').children[target].querySelector('input').focus();
+      };
+      controls.append(button);
+    }
+    row.append(label,rangeLabel,controls);
+    return row;
+  }));
+}
+function sampleRange(value, count) {
+  if (!value.trim()) return Array.from({length:count},(_,i)=>i);
+  const indices = new Set();
+  for (const token of value.normalize('NFKC').split(',')) {
+    const match = token.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if (!match) return [];
+    const first = Number(match[1]), last = Number(match[2] ?? match[1]);
+    if (first < 1 || last < first || last > count) return [];
+    for (let i=first; i<=last; i++) indices.add(i-1);
+  }
+  return [...indices].sort((a,b)=>a-b);
+}
+function refreshMergePreview(reset = false) {
+  const chosen = mergeEntries.filter(entry=>entry.enabled);
+  const previewPages = [];
+  let invalid = false;
+  for (const {document,range} of chosen) {
+    const indices = sampleRange(range, document.pages.length);
+    if (!indices.length) invalid = true;
+    for (const index of indices) previewPages.push({title:document.title, item:document.pages[index], index});
+  }
+  if (reset) mergePage = 0;
+  mergePage = Math.max(0,Math.min(mergePage,previewPages.length-1));
+  const visible = previewPages[mergePage];
+  byId('merge-summary').textContent = invalid ? 'ページ範囲を確認してください。'
+    : chosen.length < 2 ? '結合するPDFを2件以上選んでください。' : chosen.length + '件 · ' + previewPages.length + 'ページ';
+  byId('merge-save').disabled = chosen.length < 2 || invalid;
+  byId('merge-sample').hidden = !visible;
+  byId('merge-person').textContent = visible?.item.name ?? '';
+  byId('merge-page').textContent = visible ? (mergePage+1) + ' / ' + previewPages.length + ' · ' + visible.title + ' の' + (visible.index+1) + 'ページ目' : 'プレビューするページがありません。';
+  byId('merge-prev').disabled = mergePage === 0;
+  byId('merge-next').disabled = mergePage >= previewPages.length-1;
+}
+byId('merge-prev').onclick = () => { mergePage--; refreshMergePreview(); };
+byId('merge-next').onclick = () => { mergePage++; refreshMergePreview(); };
+byId('merge-save').onclick = () => showFileAction('mergeSave');
+
+function refreshSourceSample() {
+  const sourcePage = byId('source-page').selectedIndex;
+  const sourceFile = byId('source-file').selectedIndex;
+  byId('source-person').textContent = sourceFile === 0
+    ? ['加藤 彩 · 修正版','佐藤 太郎 · 修正版'][sourcePage] : documents[1].pages[sourcePage].name;
+  selectionState();
+}
+byId('source-page').onchange = byId('source-file').onchange = refreshSourceSample;
 function showSource(action) {
   sourceAction = action;
   byId('source-panel').hidden = !action;
@@ -420,7 +541,7 @@ function showSource(action) {
   byId('insert-position').hidden = action !== 'add';
   byId('edit-target').textContent = '';
   byId('source-apply').disabled = false;
-  selectionState();
+  refreshSourceSample();
   byId('source-file').focus();
 }
 byId('add').onclick = () => showSource('add');
@@ -438,7 +559,7 @@ byId('file-dialog').onclose = () => {
     documentIndex = Number(byId('sample').value);
     page = 0;
     clearResults();
-    setEdit(false);
+    setWorkspace('read','open',false);
   }
 };
 document.addEventListener('pointerdown',event=>{
@@ -453,7 +574,7 @@ document.addEventListener('keydown',event=>{
     if(key === 'f') openSearch(); else showFileAction(key === 'o' ? 'open' : 'print');
   }
   if(event.key === 'F12') {event.preventDefault();showFileAction('save');}
-  if(!editing && !event.target.closest('input,select') && ['PageUp','PageDown'].includes(event.key)){
+  if(mode === 'read' && !event.target.closest('input,select') && ['PageUp','PageDown'].includes(event.key)){
     event.preventDefault();setPage(page+(event.key === 'PageDown'?1:-1));
   }
 });
