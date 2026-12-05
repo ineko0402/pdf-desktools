@@ -293,7 +293,6 @@ canvas { color-scheme: light; }
 .organizing :is(#sheet, #reader, #empty, #redaction-banner) { display: none; }
 #incoming-preview, #merge-preview { position: relative; width: min(100%,168px); margin: 8px auto; }
 :is(#incoming-preview, #merge-preview) canvas { display: block; width: 100%; height: 100%; }
-#merge-dialog { width: 660px; max-width: calc(100vw - 24px); }
 .merge-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .merge-layout section { min-width: 0; }
 .merge-entry { display: grid; gap: 3px; border-bottom: 1px solid #bdcbd9; padding-block: 5px; overflow-wrap: anywhere; }
@@ -366,3 +365,20 @@ body, .view-bar, aside, footer { background:var(--reader-base); }
   .reader-toolbar { gap:4px; }
   #page-form { justify-content:start; }
 }
+
+/* The editing and merging surfaces use the same central viewport. */
+main.central-workspace { --files-track:0px; --divider-width:0px; --tools-width:0px; }
+.central-workspace #preview-pane { --control-rail:0px; }
+.merging :is(#sheet,#reader,#empty,#redaction-banner) { display:none; }
+#merge-workspace { max-width:1000px; margin-inline:auto; }
+.workspace-heading,.workspace-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block-end:12px; }
+.workspace-heading h2 { font-size:1.1rem; margin:0; }
+.workspace-actions { justify-content:flex-end; margin-block-start:12px; }
+.merge-layout > section { background:var(--reader-base); padding:12px; border-radius:7px; }
+.merge-layout h3 { margin-block:0 8px; font-size:1rem; }
+#organizer :is(.organizer-header,#page-edit), #organizer-pages .page-button { border:0; }
+:is(#organizer,#merge-workspace) button { border:0; background:transparent; }
+:is(#organizer,#merge-workspace) button:enabled:is(:hover,:focus-visible) { background:var(--reader-tint); color:var(--reader-main); }
+#merge-workspace #merge-export { background:var(--reader-accent); color:white; }
+[data-theme=dark] #merge-workspace #merge-export { color:#16362f; }
+#organizer-pages .page-button[aria-current=true] { background:var(--reader-tint); color:var(--reader-main); }
