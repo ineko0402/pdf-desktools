@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF DeskTools — デザイン案</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px "Yu Gothic UI","Segoe UI",system-ui,sans-serif;color:#223047;--base:#f6f8fb;--canvas:#e9eef5;--main:#24518a;--accent:#006d62;--tint:#e1ebf8;--line:#ccd5e0;--muted:#4b5d72;--danger:#a32b30}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--base)}
+button,input,select{font:inherit;color:inherit}
+input,select,textarea{border:1px solid var(--line);border-radius:4px;background:#fff}
+button{border:0;background:transparent;border-radius:4px}
+button{min-height:29px;padding:3px 7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+button:is(:hover,:focus-visible):not(:disabled){background:var(--tint);color:var(--main)}
+button:focus-visible{outline:0;text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.48;cursor:default}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--tint);color:var(--main)}
+[hidden]{display:none!important}
+.titlebar,.toolbar,footer{display:flex;align-items:center;gap:8px;padding:6px 14px}
+.titlebar{justify-content:space-between;padding-block:7px}
+.icon{width:17px;height:17px;fill:currentColor;flex:none}
+.icon-only{width:33px;padding:4px}
+.group{display:flex;align-items:center;gap:5px}
+.spacer{flex:1}
+select{padding:4px}
+input{padding:5px 7px;min-width:0}
+#number{width:4ch;text-align:center;padding-inline:2px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
+aside{overflow:auto;background:var(--base);padding:10px}
+aside h2{font-size:14px;margin:3px 0 9px}
+#writing button{width:100%;margin-bottom:5px}
+#preview{min-width:0;overflow:auto;background:var(--canvas);padding:13px 14px 24px;scroll-padding:55px}
+#search-row{position:fixed;z-index:4;width:min(252px,calc(100vw - 16px))}
+#search{display:grid;gap:5px;margin:0;background:#fff;padding:5px;border-radius:7px;box-shadow:0 3px 12px #25375026}
+.search-input{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px}
+#query{width:100%}
+#search .icon-only{width:28px;min-height:28px;padding:3px}
+#search-results{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+#match{font-size:12px;color:var(--muted);margin-inline-end:auto}
+#paper{box-sizing:border-box;width:var(--paper-width,516px);min-height:var(--paper-height,575px);margin-inline:auto;background:white;padding:8%;padding:min(6%,42px);box-shadow:0 2px 9px #21374423;border:1px solid var(--line)}
+#paper h1{font-size:24px;margin:0 0 18px}
+#paper p{margin:0 0 13px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border:1px solid #b5bfca;padding:5px;text-align:left}
+th{background:#f1f4f7}
+mark{background:#ffe08a}
+#thumbs,#grid{display:grid;gap:7px}
+#thumbs button{width:100%}
+#editor,#merge-workspace{max-width:1020px;margin:auto}
+.merge-panel{background:white;border-radius:8px;padding:12px;min-width:0}
+.merge-entry label{display:block;margin-block-end:6px}
+.merge-entry input[type=text]{width:min(100%,160px)}
+.merge-footer{display:flex;justify-content:flex-end;margin-block-start:12px}
+.editor-head,.editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+.editor-head h1{font-size:18px;margin:0}
+.editor-actions{gap:4px;background:var(--base);border-radius:5px;padding:4px 6px}
+#grid{grid-template-columns:repeat(auto-fill,minmax(min(135px,100%),1fr))}
+.card{position:relative;background:white;border-radius:8px;padding:7px}
+.card:has(input:checked){background:var(--tint)}
+.card input{position:absolute;top:9px;left:8px;accent-color:var(--main)}
+.card button{width:100%;min-height:90px;display:grid;white-space:normal}
+.mini{margin:auto;display:block;width:48px;height:57px;background:repeating-linear-gradient(white 0 8px,#d6dde5 8px 9px)}
+footer{justify-content:space-between;color:var(--muted);font-size:12px}
+footer span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog{border:0;width:min(430px,calc(100% - 24px));border-radius:10px;padding:18px;color:inherit;box-shadow:0 16px 48px #162b4c40}
+dialog::backdrop{background:#18243f66}
+dialog h2{font-size:17px;margin:0 0 10px}
+dialog .group{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.primary{background:var(--accent);color:white}
+.primary:is(:hover,:focus-visible):not(:disabled),.danger:is(:hover,:focus-visible):not(:disabled){filter:brightness(.88);background:var(--accent);color:white}
+.danger,.danger:is(:hover,:focus-visible):not(:disabled){background:var(--danger);color:white}
+kbd{font:12px system-ui;margin-left:12px;color:var(--muted)}
+@media(max-width:650px){.titlebar,.toolbar,footer{padding-inline:7px}.workspace:has(#nav:not([hidden])){grid-template-columns:94px minmax(0,1fr)}.workspace:has(#writing:not([hidden])){grid-template-columns:minmax(0,1fr) 120px}#paper{padding:12px}}
+.edit-layout,.merge-layout{display:grid;gap:12px;align-items:start}
+#source-panel{position:sticky;top:0;z-index:1;max-height:65dvh;overflow:auto}
+#source-panel,.merge-entry{border-radius:8px;padding:10px;background:var(--base)}
+#source-panel h2,.merge-layout h3{font-size:14px;margin:0 0 7px}
+#source-panel label,#feature-fields label{display:grid;gap:4px;margin-bottom:6px}
+#source-panel p{margin:0 0 8px}
+.sample-paper{background:var(--canvas);padding:12px;text-align:center}
+.merge-entry{margin-bottom:6px}
+#feature-fields textarea{max-width:100%;font:inherit}
+@media(min-width:720px){.edit-layout:has(#source-panel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,.55fr)}.merge-layout{grid-template-columns:1fr 1fr}}
+@media(max-width:719px){#source-panel{order:-1;max-height:50dvh}}
+body{grid-template-rows:auto minmax(0,1fr) auto}
+.titlebar{justify-content:flex-start;gap:14px;min-height:42px;background:white}
+#header-file{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.workspace{grid-template-columns:300px minmax(0,1fr)}
+#sidebar{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0;background:var(--base)}
+.categories{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:7px 5px 4px;flex:none}
+.categories button{display:grid;justify-items:center;gap:3px;padding:5px 0;font-size:12px}
+.categories [aria-selected=true]{background:var(--tint);color:var(--main);font-weight:650}
+.sidebar-content{overflow:auto;flex:1;min-height:0;padding:9px 10px}
+.sidebar-content h3{font-size:13px;margin:12px 0 6px}
+.sidebar-list{display:grid;gap:1px}
+.sidebar-list button, #writing button{width:100%;justify-content:flex-start;text-align:left;margin:0}
+.sidebar-list kbd{margin-inline-start:auto}
+.sidebar-command{width:100%;justify-content:start}
+#search-row{position:static;width:auto}
+#search{box-shadow:none;padding:0;background:transparent}
+.search-input{grid-template-columns:minmax(0,1fr) auto}
+#page-form{margin:8px 0}
+.zoom-row{margin-bottom:9px}
+#thumbs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#thumbs button{display:grid;justify-content:center;gap:4px;background:white}
+#thumbs [aria-current=true]{background:var(--tint)}
+.editor-actions{margin-block:8px;padding:2px}
+#writing-fields label{display:grid;gap:4px;margin-bottom:7px}
+#writing-fields textarea{width:100%;font:inherit}
+#source-panel{position:static;max-height:none;background:white}
+.merge-layout{grid-template-columns:minmax(0,1fr)}
+#merge-commands .merge-layout{grid-template-columns:1fr}
+#merge-commands .merge-panel{padding:0}
+#merge-commands .merge-entry{background:white}
+.merge-footer{justify-content:start}
+#notice-area{position:fixed;z-index:8;right:14px;bottom:43px;width:min(340px,calc(100% - 28px));pointer-events:none}
+.toast{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#eef8f4;color:#185747;box-shadow:0 4px 20px #1c374033;border-radius:7px;pointer-events:auto}
+.toast.error{background:#fff1f0;color:#8b282b}
+footer{background:white;min-height:30px}
+@media(max-width:650px){.workspace{grid-template-columns:min(48vw,250px) minmax(0,1fr)}.categories{grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar-content{padding-inline:6px}.zoom-row{flex-wrap:wrap}.sidebar-list kbd{display:none}}
+
+#scan-controls{display:grid;gap:8px}
+#scan-guide{pointer-events:none;position:sticky;top:50%;z-index:2;height:0;border-top:2px dashed #2167cc;margin:0 auto;width:min(80%,510px)}
+#scan-angle{width:100%;accent-color:#2167cc}
+#panel-scan p{margin:5px 0 12px}
+
+#thumbs .quick-row{position:relative;min-width:0}
+#thumbs .thumb-actions{position:absolute;right:4px;bottom:4px;display:flex;gap:2px;background:white;border-radius:5px;box-shadow:0 1px 6px #20365345}
+#thumbs .thumb-actions button{width:28px;height:28px;display:grid;place-items:center;padding:0;background:transparent}
+#thumbs .thumb-actions button:hover{background:var(--tint)}
+@media(hover:hover) and (pointer:fine){#thumbs .quick-row:not(:hover):not(:focus-within) .thumb-actions{opacity:0;pointer-events:none}}
+</style>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="icon-add" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></symbol>
+<symbol id="icon-chevron_left" viewBox="0 -960 960 960"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></symbol>
+<symbol id="icon-chevron_right" viewBox="0 -960 960 960"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></symbol>
+<symbol id="icon-close" viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
+<symbol id="icon-delete" viewBox="0 -960 960 960"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></symbol>
+<symbol id="icon-description" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></symbol>
+<symbol id="icon-draw" viewBox="0 -960 960 960"><path d="M160-120v-170l527-526q12-12 27-18t30-6q16 0 30.5 6t25.5 18l56 56q12 11 18 25.5t6 30.5q0 15-6 30t-18 27L330-120H160Zm80-80h56l393-392-28-29-29-28-392 393v56Zm560-503-57-57 57 57Zm-139 82-29-28 57 57-28-29ZM560-120q74 0 137-37t63-103q0-36-19-62t-51-45l-59 59q23 10 36 22t13 26q0 23-36.5 41.5T560-200q-17 0-28.5 11.5T520-160q0 17 11.5 28.5T560-120ZM183-426l60-60q-20-8-31.5-16.5T200-520q0-12 18-24t76-37q88-38 117-69t29-70q0-55-44-87.5T280-840q-45 0-80.5 16T145-785q-11 13-9 29t15 26q13 11 29 9t27-13q14-14 31-20t42-6q41 0 60.5 12t19.5 28q0 14-17.5 25.5T262-654q-80 35-111 63.5T120-520q0 32 17 54.5t46 39.5Z"/></symbol>
+<symbol id="icon-folder_open" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></symbol>
+<symbol id="icon-grid_view" viewBox="0 -960 960 960"><path d="M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z"/></symbol>
+<symbol id="icon-search" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></symbol>
+<symbol id="icon-swap_horiz" viewBox="0 -960 960 960"><path d="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/></symbol>
+<symbol id="icon-undo" viewBox="0 -960 960 960"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></symbol>
+<symbol id="icon-rotate_right" viewBox="0 -960 960 960"><path d="M522-80v-82q34-5 66.5-18t61.5-34l56 58q-42 32-88 51.5T522-80Zm-80 0Q304-98 213-199.5T122-438q0-75 28.5-140.5t77-114q48.5-48.5 114-77T482-798h6l-62-62 56-58 160 160-160 160-56-56 64-64h-8q-117 0-198.5 81.5T202-438q0 104 68 182.5T442-162v82Zm322-134-58-56q21-29 34-61.5t18-66.5h82q-5 50-24.5 96T764-214Zm76-264h-82q-5-34-18-66.5T706-606l58-56q32 39 51 86t25 98Z"/></symbol>
+<symbol id="icon-arrow_upward" viewBox="0 -960 960 960"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></symbol>
+<symbol id="icon-content_copy" viewBox="0 -960 960 960"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></symbol>
+<symbol id="icon-file_download" viewBox="0 0 24 24"><path d="M6 20q-.825 0-1.412-.587Q4 18.825 4 18v-3h2v3h12v-3h2v3q0 .825-.587 1.413Q18.825 20 18 20Zm6-4-5-5 1.4-1.45 2.6 2.6V4h2v8.15l2.6-2.6L17 11Z"/></symbol>
+</svg>
+<header class="titlebar"><strong>PDF DeskTools</strong><span id="header-file"></span></header>
+<main class="workspace"><aside id="sidebar" aria-label="操作"><div class="categories" role="tablist" aria-label="カテゴリ"><button id="tab-read" type="button" role="tab" aria-controls="panel-read" aria-selected="true" tabindex="0" data-tab="read" data-icon="description" title="閲覧">閲覧</button><button id="tab-file" type="button" role="tab" aria-controls="panel-file" aria-selected="false" tabindex="-1" data-tab="file" data-icon="folder_open" title="ファイル">ファイル</button><button id="tab-page" type="button" role="tab" aria-controls="panel-page" aria-selected="false" tabindex="-1" data-tab="page" data-icon="grid_view" title="ページ">ページ</button><button id="tab-write" type="button" role="tab" aria-controls="panel-write" aria-selected="false" tabindex="-1" data-tab="write" data-icon="draw" title="書き込み">書き込み</button><button id="tab-output" type="button" role="tab" aria-controls="panel-output" aria-selected="false" tabindex="-1" data-tab="output" data-icon="file_download" title="出力">出力</button><button id="tab-scan" type="button" role="tab" aria-controls="panel-scan" aria-selected="false" tabindex="-1" data-tab="scan" data-icon="rotate_right" title="スキャン補正">スキャン</button></div><section id="panel-scan" class="sidebar-content" role="tabpanel" aria-labelledby="tab-scan" hidden>
+<h3>PDFを修復</h3>
+<div class="sidebar-list"><button id="manual-repair" data-icon="description">表示中のPDFを修復</button></div>
+<h3>傾き補正</h3>
+<div id="scan-controls">
+<label for="scan-angle">角度 <output id="angle-value" for="scan-angle">0.0°</output></label>
+<input type="range" id="scan-angle" min="-8" max="8" step="0.1" value="0">
+<label><input type="checkbox" id="guide-toggle" checked> ガイド線を表示</label>
+<label for="scan-scope">適用先</label>
+<select id="scan-scope"><option value="page">表示中のページ</option><option value="selected">選択したページ</option><option value="all">このPDFの全ページ</option></select>
+<fieldset id="scan-selection" hidden><legend>補正するページ</legend><div id="scan-pages"></div></fieldset>
+<div class="group"><button id="scan-reset">角度をリセット</button><button id="scan-apply" class="primary">適用</button></div>
+<button id="scan-undo" data-icon="undo" disabled>補正を取り消す</button>
+</div><p>操作の配置を確認するための画面です。</p>
+</section><section id="panel-read" class="sidebar-content" role="tabpanel" aria-labelledby="tab-read">  <div id="search-row">
+    <form id="search" role="search"><div class="search-input"><input id="query" type="search" aria-label="検索語" placeholder="PDF内を検索" required>
+      <button type="submit" class="icon-only" data-icon="search" aria-label="検索を実行" title="検索を実行"></button>
+
+      </div>
+      <div id="search-results" hidden>
+        <span id="match" aria-live="polite"></span>
+        <button type="button" id="match-prev" class="icon-only" data-icon="chevron_left" aria-label="前の一致" title="前の一致"></button>
+        <button type="button" id="match-next" class="icon-only" data-icon="chevron_right" aria-label="次の一致" title="次の一致"></button>
+      </div>
+    </form>
+  </div>
+  <form id="page-form" class="group" aria-label="ページ移動">
+    <button id="prev" type="button" class="icon-only" data-icon="chevron_left" aria-label="前のページ" title="前のページ"></button>
+    <input id="number" type="text" inputmode="numeric" aria-label="ページ番号">
+    <span id="total"></span>
+    <button id="next" type="button" class="icon-only" data-icon="chevron_right" aria-label="次のページ" title="次のページ"></button>
+  </form>
+  <div class="group zoom-row" aria-label="表示倍率">
+    <button id="minus" class="icon-only" aria-label="縮小" title="縮小">−</button>
+    <select id="zoom" aria-label="拡大率"><option value="page">全体表示</option><option value="width">幅に合わせる</option><option value="75">75%</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
+    <button id="plus" class="icon-only" aria-label="拡大" title="拡大">＋</button>
+  </div>
+<section id="nav" aria-label="ページ一覧"><h3>サムネイル</h3><button id="thumb-undo" data-icon="undo" disabled>元に戻す</button><div id="thumbs"></div></section>
+</section><section id="panel-file" class="sidebar-content" role="tabpanel" aria-labelledby="tab-file" hidden><h3>文書</h3><div class="sidebar-list">
+  <button data-file="open">開く <kbd>Ctrl+O</kbd></button>
+  <button data-file="save">名前を付けて保存 <kbd>F12</kbd></button>
+  <button data-file="print">印刷 <kbd>Ctrl+P</kbd></button>
+</div><h3>開いているPDF</h3><div id="documents" class="sidebar-list"></div></section><section id="panel-page" class="sidebar-content" role="tabpanel" aria-labelledby="tab-page" hidden><button id="edit" data-icon="description" class="sidebar-command">ページを編集</button><div id="page-commands" hidden>      <div class="editor-actions">
+        <label><input type="checkbox" id="all"> すべて選択</label><span id="selected" aria-live="polite"></span>
+        <button id="add" data-icon="add">追加</button><button id="replace" data-icon="swap_horiz">差し替え</button>
+        <button id="rotate" data-icon="rotate_right" data-edit-action="回転">回転</button>
+        <button id="move" data-icon="arrow_upward" data-edit-action="移動">移動</button>
+        <button id="duplicate" data-icon="content_copy" data-edit-action="複製">複製</button>
+        <button id="remove" data-icon="delete">削除</button><button id="undo" data-icon="undo">元に戻す</button>
+      </div>
+        <section id="source-panel" aria-labelledby="source-heading" hidden>
+          <h2 id="source-heading">取り込み元</h2>
+          <p>操作の配置を確認するための画面です。</p>
+          <label>PDFファイル <select id="source-file"><option>タイムカード_修正版.pdf</option><option>タイムカード_12月.pdf</option></select></label>
+          <label>使うページ <select id="source-page"><option>1ページ目</option><option>2ページ目</option></select></label>
+          <div class="sample-paper" aria-label="取り込み元のページ見本"><div class="mini"></div><p id="source-person"></p></div>
+          <label id="insert-position">挿入位置 <select><option>表示中のページの後</option><option>表示中のページの前</option><option>文書の末尾</option></select></label>
+          <p id="edit-target" aria-live="polite"></p>
+          <div class="group"><button id="source-close">キャンセル</button><button id="source-apply" class="primary">適用</button></div>
+        </section>
+</div></section><section id="panel-write" class="sidebar-content" role="tabpanel" aria-labelledby="tab-write" hidden><div id="writing" class="sidebar-list">
+    <button data-mark="テキストボックス" data-icon="description">テキストボックス</button><button data-mark="ハイライト" data-icon="draw">ハイライト</button><button data-mark="矢印" data-icon="arrow_upward">矢印</button>
+  </div>
+  <section id="writing-settings" hidden><h3 id="writing-heading"></h3><div id="writing-fields"></div><button id="place-mark" class="primary">配置する</button></section>
+</section><section id="panel-output" class="sidebar-content" role="tabpanel" aria-labelledby="tab-output" hidden><div class="sidebar-list">  <button data-file="merge">PDFを結合</button>
+  <button data-file="export">抽出・画像出力</button>
+  <button data-file="privacy">公開前チェック</button>
+</div><div id="merge-commands" hidden><button id="merge-back">閲覧に戻る</button>          <div class="group"><button id="merge-prev" data-icon="chevron_left">前のページ</button><button id="merge-next" data-icon="chevron_right">次のページ</button></div>        <section class="merge-panel" aria-labelledby="merge-input-heading">
+          <h3 id="merge-input-heading">結合するPDFと順番</h3>
+          <div id="merge-inputs"></div><p id="merge-summary" role="status"></p>
+        </section>
+      <div class="merge-footer"><button id="merge-save" class="primary">結合して保存</button></div>
+</div></section></aside>
+  <section id="preview" tabindex="0" aria-label="プレビュー">
+    <div id="scan-guide" hidden></div><article id="paper"></article>
+    <section id="editor" hidden aria-label="ページ編集">
+      <div class="editor-head"><h1>ページを編集</h1><span id="edit-doc"></span></div>
+      <div class="edit-layout">
+        <section aria-label="編集中のPDF"><div id="grid"></div></section>
+      </div>
+    </section>
+    <section id="merge-workspace" hidden aria-labelledby="merge-heading">
+      <div class="editor-head"><h1 id="merge-heading">PDFを結合</h1></div>
+      <p>操作の配置を確認するための画面です。</p>
+      <div class="merge-layout">
+        <section class="merge-panel" aria-labelledby="merge-preview-heading">
+          <h3 id="merge-preview-heading">結合結果のプレビュー</h3>
+          <div id="merge-sample" class="sample-paper"><div class="mini"></div><p id="merge-person"></p></div>
+          <p id="merge-page" aria-live="polite"></p>
+
+        </section>
+      </div>
+    </section>
+  </section>
+</main>
+<footer><span id="filename"></span><span id="footer-page"></span></footer>
+<div id="notice-area" aria-live="polite" aria-atomic="true"></div>
+<dialog id="confirmation" aria-labelledby="delete-title" aria-describedby="delete-message"><form method="dialog"><h2 id="delete-title">ページを削除しますか？</h2><p id="delete-message"></p><p>操作の配置を確認するための画面です。</p><div class="group"><button value="cancel" autofocus>キャンセル</button><button value="delete" class="danger">削除する</button></div></form></dialog>
+<template id="save-fields"><label>ファイル名 <input value="タイムカード_編集.pdf"></label></template>
+<template id="print-fields"><label>ページ範囲 <select><option>全ページ</option><option>表示中のページ</option></select></label></template>
+<template id="export-fields"><label>ページ範囲 <select><option>表示中のPDFの全ページ</option><option>表示中のページ</option><option>ページ番号で指定</option></select></label><label>出力形式 <select><option>PDF（抽出）</option><option>PNG</option><option>JPEG</option></select></label></template>
+<template id="privacy-fields"><p>公開用に別名保存するPDFへ適用</p><label><input type="checkbox"> 文書情報とXMPを削除</label><button type="button">墨消しする範囲を指定</button></template>
+<template id="text-fields"><label>テキスト <textarea rows="3"></textarea></label><label>文字サイズ <select><option>12 pt</option><option>16 pt</option></select></label></template>
+<template id="rotate-fields"><label>回転角度 <select><option>右に90°</option><option>左に90°</option><option>180°</option></select></label></template>
+<template id="move-fields"><label>移動後の先頭ページ番号 <input type="text" inputmode="numeric"></label></template>
+<template id="color-fields"><label>色 <input type="color" value="#24518a"></label><label>不透明度 <input type="range" value="75"></label></template>
+<dialog id="file-dialog" aria-labelledby="file-title"><form method="dialog"><h2 id="file-title"></h2><p id="file-description">操作の配置を確認するための画面です。</p><div id="feature-fields"></div><label id="sample-choice">サンプルPDF <select id="sample"><option value="0">タイムカード_11月.pdf</option><option value="1">タイムカード_12月.pdf</option><option value="repairable">旧スキャナーのPDF（修復成功）</option><option value="invalid">破損したPDF（修復失敗）</option></select></label><div class="group"><button value="cancel">閉じる</button><button id="file-apply" value="apply" class="primary">開く</button></div></form></dialog>
+<script>
+const byId = id => document.getElementById(id);
+for (const button of document.querySelectorAll('[data-icon]')) {
+  button.insertAdjacentHTML('afterbegin', '<svg class="icon" aria-hidden="true"><use href="#icon-' + button.dataset.icon + '"></use></svg>');
+}
+const names = ['山田 花子','佐藤 太郎','鈴木 美咲','高橋 健','田中 葵','伊藤 直樹','渡辺 優子','山本 翔','中村 結衣','小林 智也','加藤 彩','吉田 悠'];
+const documents = ['11月','12月'].map((month, index) => ({
+  title:'タイムカード_' + month + '.pdf', month,
+  pages:names.slice(0, index ? 8 : 12).map((name, id) => ({name,id:id + 1, memo:index ? '修正版' : id % 3 === 1 ? '勤務時間の確認' : '提出済み'})),
+}));
+let documentIndex = 0, page = 0, mode = 'read', matches = [], matchIndex = 0, term = '', fileAction, sourceAction;
+const checked = new Set();
+let pendingUndo;
+const preview = byId('preview');
+const doc = () => documents[documentIndex];
+let noticeTimer;
+let scanUndo;
+const scanSelected = new WeakSet();
+const repairDrafts = new WeakSet();
+function renderScanPages() {
+  byId('scan-pages').replaceChildren(...doc().pages.map((item, index) => {
+    const label = document.createElement('label');
+    label.style.display = 'inline-block';
+    label.style.marginRight = '8px';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = scanSelected.has(item);
+    input.onchange = () => {
+      if (input.checked) scanSelected.add(item);
+      else scanSelected.delete(item);
+      updateScan();
+    };
+    label.append(input, ' ' + (index + 1));
+    return label;
+  }));
+}
+function updateScan() {
+  const scanning = category === 'scan' && mode === 'read';
+  const angle = Number(byId('scan-angle').value);
+  const scope = byId('scan-scope').value;
+  const selected = doc().pages.filter(item => scanSelected.has(item));
+  const applies = scope !== 'selected' || selected.includes(doc().pages[page]);
+  byId('angle-value').value = angle.toFixed(1) + '°';
+  byId('scan-guide').hidden = !scanning || !byId('guide-toggle').checked;
+  const item = doc().pages[page];
+  byId('paper').style.transform = 'rotate(' + ((item?.scanAngle ?? 0) + (scanning && applies ? angle : 0)) + 'deg)';
+  byId('scan-selection').hidden = scope !== 'selected';
+  byId('scan-apply').disabled = !angle || (scope === 'selected' && !selected.length);
+  byId('scan-undo').disabled = scanUndo?.document !== doc();
+}
+function status(value, error = false) {
+  const area = byId('notice-area');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  if (error) toast.classList.add('error');
+  const label = document.createElement('span');
+  label.textContent = value;
+  const close = document.createElement('button');
+  close.textContent = '×';
+  close.setAttribute('aria-label','通知を閉じる');
+  close.onclick = () => toast.remove();
+  toast.append(label,close);
+  area.replaceChildren(toast);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => toast.remove(), error ? 8000 : 4500);
+}
+const tabs = [...document.querySelectorAll('[data-tab]')];
+let category = 'read';
+function selectCategory(name, focus = false) {
+  if (name === 'scan' && mode !== 'read') setWorkspace('read','tab-read',false);
+  category = name;
+  for (const tab of tabs) {
+    const active = tab.dataset.tab === name;
+    tab.tabIndex = active ? 0 : -1;
+    tab.setAttribute('aria-selected',String(active));
+    byId(tab.getAttribute('aria-controls')).hidden = !active;
+    if (active && focus) tab.focus();
+  }
+  if (name === 'scan') renderScanPages();
+  updateScan();
+}
+for (const [index,tab] of tabs.entries()) {
+  tab.onclick = () => selectCategory(tab.dataset.tab);
+  tab.onkeydown = event => {
+    const targets = {ArrowRight:(index+1)%tabs.length,ArrowLeft:(index+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1};
+    if (!(event.key in targets)) return;
+    event.preventDefault();
+    selectCategory(tabs[targets[event.key]].dataset.tab,true);
+  };
+}
+for (const button of document.querySelectorAll('[data-icon]:not([title])')) {
+  button.title = button.getAttribute('aria-label') ?? button.textContent.trim();
+}
+function renderDocuments() {
+  byId('documents').replaceChildren(...documents.map((document,index) => {
+    const button = window.document.createElement('button');
+    button.textContent = document.title;
+    button.setAttribute('aria-current',String(index === documentIndex));
+    button.onclick = () => openSample(index);
+    return button;
+  }));
+}
+function openSample(index) {
+  documentIndex = index;
+  page = 0;
+  clearResults();
+  setWorkspace('read','tab-file',false);
+}
+
+function setPage(index) {
+  page = Math.max(0, Math.min(doc().pages.length - 1, index));
+  render();
+  if (mode === 'read') preview.scrollTop = 0;
+}
+function clearResults() {
+  matches = [];
+  term = '';
+  byId('match').textContent = '';
+  byId('search-results').hidden = true;
+  byId('match-prev').disabled = byId('match-next').disabled = true;
+}
+function highlighted(element, value) {
+  const index = term ? value.indexOf(term) : -1;
+  if (index < 0) return element.append(value);
+  const mark = document.createElement('mark');
+  mark.textContent = value.slice(index, index + term.length);
+  element.append(value.slice(0,index),mark,value.slice(index + term.length));
+}
+function renderPaper() {
+  const item = doc().pages[page];
+  const paper = byId('paper');
+  paper.style.rotate = (item.turn ?? 0) + 'deg';
+  paper.innerHTML = '<h1>タイムカード</h1><p></p><p></p><table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th></tr></thead><tbody></tbody></table><p style="margin-top:13px"></p>';
+  const fields = paper.querySelectorAll('p');
+  fields[0].textContent = '対象月　2026年' + doc().month;
+  highlighted(fields[1], '氏名　' + item.name);
+  highlighted(fields[2], '備考　' + item.memo);
+  const body = paper.querySelector('tbody');
+  for (const day of [16,17,18,19,20,24,25,26,27,30]) {
+    const row = body.insertRow();
+    for (const value of [doc().month + day + '日','09:00', item.id === 2 && day === 19 ? '17:00' : '18:00']) row.insertCell().textContent = value;
+  }
+  previewSize();
+  if (category === 'scan') renderScanPages();
+  updateScan();
+}
+function previewSize() {
+  const value = byId('zoom').value;
+  const width = Math.max(140, preview.clientWidth - 30);
+  const limit = Math.min(516,width,Math.max(140,(preview.clientHeight-45)*.84));
+  const pixels = value === 'page' ? limit : value === 'width' ? width : 560 * Number(value) / 100;
+  preview.style.setProperty('--paper-width', pixels+'px');
+  preview.style.setProperty('--paper-height', (pixels*1.12)+'px');
+}
+new ResizeObserver(previewSize).observe(preview);
+let quickUndo, quickDelete;
+function renderThumbs() {
+  byId('thumb-undo').disabled = quickUndo?.document !== doc();
+  byId('thumbs').replaceChildren(...doc().pages.map((item,index) => {
+    const button = document.createElement('button');
+    button.innerHTML = '<span class="mini" aria-hidden="true"></span>';
+    button.append((index+1) + 'ページ');
+    button.setAttribute('aria-current',String(index === page));
+    button.onclick = () => setPage(index);
+    button.querySelector('.mini').style.transform = 'rotate(' + (item.turn ?? 0) + 'deg)';
+    const row = document.createElement('div');
+    row.className = 'quick-row';
+    const actions = document.createElement('div');
+    actions.className = 'thumb-actions';
+    for (const [label, icon, angle] of [['左へ90°回転','rotate_right',-90],['右へ90°回転','rotate_right',90],['削除','delete',0]]) {
+      const action = document.createElement('button');
+      action.title = action.ariaLabel = (index + 1) + 'ページ目を' + label;
+      action.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-' + icon + '"></use></svg>';
+      if (angle < 0) action.firstChild.style.transform = 'scaleX(-1)';
+      action.disabled = !angle && doc().pages.length === 1;
+      action.onclick = () => {
+        if (!angle) {
+          quickDelete = {item,index};
+          byId('delete-message').textContent = (index + 1) + 'ページ目を削除します。';
+          byId('confirmation').returnValue = '';
+          byId('confirmation').showModal();
+          return;
+        }
+        const original = item.turn ?? 0;
+        quickUndo = {document:doc(), restore:() => { item.turn = original; }};
+        item.turn = original + angle;
+        render();
+        byId('thumbs').children[index].querySelectorAll('.thumb-actions button')[angle < 0 ? 0 : 1].focus();
+        status((index + 1) + 'ページ目を回転しました（モック）。');
+      };
+      actions.append(action);
+    }
+    row.append(button, actions);
+    return row;
+  }));
+}
+byId('thumb-undo').onclick = () => {
+  quickUndo.restore();
+  quickUndo = undefined;
+  render();
+  byId('thumbs').children[page]?.firstElementChild.focus();
+  status('ページの変更を元に戻しました。');
+};
+function selectionState() {
+  byId('selected').textContent = checked.size+'ページを選択中';
+  byId('all').checked = checked.size === doc().pages.length;
+  byId('all').indeterminate = checked.size > 0 && !byId('all').checked;
+  byId('remove').disabled = !checked.size || checked.size === doc().pages.length;
+  byId('replace').disabled = checked.size !== 1;
+  for (const button of document.querySelectorAll('[data-edit-action]')) button.disabled = !checked.size;
+  byId('undo').disabled = !pendingUndo;
+  if (sourceAction === 'replace') {
+    const target = doc().pages.findIndex(item => checked.has(item)) + 1;
+    byId('edit-target').textContent = checked.size === 1
+      ? target + 'ページ目（' + doc().pages[target - 1].name + '） → 取り込み元の' + byId('source-page').value
+      : '差し替えるページを1つ選択';
+    byId('source-apply').disabled = checked.size !== 1;
+  }
+}
+function renderGrid() {
+  byId('edit-doc').textContent = doc().title;
+  byId('grid').replaceChildren(...doc().pages.map((item,index) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked.has(item);
+    input.setAttribute('aria-label',(index + 1)+'ページ目を選択');
+    input.onchange = () => { if(input.checked) checked.add(item); else checked.delete(item); selectionState(); };
+    const button = document.createElement('button');
+    button.innerHTML = '<span class="mini" aria-hidden="true"></span>';
+    button.append((index+1)+' · '+item.name);
+    button.onclick = () => input.click();
+    card.append(input,button);
+    return card;
+  }));
+  selectionState();
+}
+function render() {
+  byId('filename').textContent = doc().title;
+  byId('header-file').textContent = doc().title;
+  byId('footer-page').textContent = (page+1) + ' / ' + doc().pages.length;
+  renderDocuments();
+  byId('number').value = page+1;
+  byId('total').textContent = '/ '+doc().pages.length;
+  byId('prev').disabled = mode !== 'read' || page === 0;
+  byId('next').disabled = mode !== 'read' || page === doc().pages.length-1;
+  renderThumbs();
+  if (mode === 'edit') renderGrid();
+  if (mode === 'read') renderPaper();
+}
+let readerLayout;
+function setWorkspace(next, returnFocus, restoreScroll = true) {
+  if (mode === 'read' && next !== 'read') readerLayout = {scroll:preview.scrollTop, category};
+  mode = next;
+  pendingUndo = undefined;
+  showSource();
+  checked.clear();
+  const reading = mode === 'read';
+  byId('editor').hidden = mode !== 'edit';
+  byId('merge-workspace').hidden = mode !== 'merge';
+  byId('page-commands').hidden = mode !== 'edit';
+  byId('merge-commands').hidden = mode !== 'merge';
+  byId('paper').hidden = !reading;
+  for (const id of ['number','zoom','plus','minus','query']) byId(id).disabled = !reading;
+  byId('edit').textContent = mode === 'edit' ? '閲覧に戻る' : 'ページを編集';
+  if (!reading) clearResults();
+  selectCategory(mode === 'edit' ? 'page' : mode === 'merge' ? 'output' : returnFocus === 'tab-file' ? 'file' : readerLayout?.category ?? 'read');
+  render();
+  preview.scrollTop = reading && restoreScroll ? readerLayout?.scroll ?? 0 : 0;
+  if (reading) readerLayout = undefined;
+  (byId(returnFocus).getClientRects().length ? byId(returnFocus) : byId('tab-'+category)).focus();
+}
+function openSearch() {
+  if (mode !== 'read') setWorkspace('read','tab-read');
+  selectCategory('read');
+  byId('query').focus();
+}
+function showMatch(index) {
+  matchIndex = (index+matches.length)%matches.length;
+  setPage(matches[matchIndex]);
+  byId('match').textContent = (matchIndex+1)+' / '+matches.length;
+}
+byId('search').onsubmit = event => {
+  event.preventDefault();
+  term = byId('query').value.trim();
+  byId('search-results').hidden = false;
+  matches = term ? doc().pages.flatMap((item,index) => (item.name+' '+item.memo).includes(term) ? [index] : []) : [];
+  byId('match-prev').disabled = byId('match-next').disabled = matches.length < 2;
+  if(matches.length) showMatch(0); else { byId('match').textContent = '一致なし'; renderPaper(); }
+};
+byId('match-prev').onclick = () => showMatch(matchIndex-1);
+byId('match-next').onclick = () => showMatch(matchIndex+1);
+for (const button of document.querySelectorAll('[data-mark]')) button.onclick = () => {
+  const kind = button.dataset.mark;
+  byId('writing-heading').textContent = kind;
+  byId('writing-fields').replaceChildren(byId(kind === 'テキストボックス' ? 'text-fields' : 'color-fields').content.cloneNode(true));
+  byId('writing-settings').hidden = false;
+  for (const tool of document.querySelectorAll('[data-mark]')) tool.setAttribute('aria-pressed',String(tool === button));
+};
+byId('place-mark').onclick = () => status('配置する位置を選びます（モック）。');
+byId('prev').onclick = () => setPage(page-1);
+byId('next').onclick = () => setPage(page+1);
+byId('page-form').onsubmit = event => { event.preventDefault();const value=byId('number').value.trim().normalize('NFKC'); if(/^\d+$/.test(value)) setPage(Number(value)-1); };
+byId('zoom').onchange = previewSize;
+const zoomSteps = ['75','100','125','150'];
+function stepZoom(direction) {
+  const index = zoomSteps.indexOf(byId('zoom').value);
+  byId('zoom').value = zoomSteps[index < 0 ? 1 : Math.max(0,Math.min(zoomSteps.length-1,index+direction))];
+  previewSize();
+}
+byId('minus').onclick = () => stepZoom(-1);
+byId('plus').onclick = () => stepZoom(1);
+byId('edit').onclick = () => {
+  if (mode === 'edit') setWorkspace('read','edit');
+  else setWorkspace('edit','edit');
+};
+byId('merge-back').onclick = () => setWorkspace('read','tab-output');
+byId('all').onchange = event => { checked.clear(); if(event.target.checked) for(const item of doc().pages) checked.add(item); renderGrid();byId('all').focus(); };
+byId('remove').onclick = () => {
+  if(byId('remove').disabled) return;
+  byId('delete-message').textContent = doc().title+' の '+doc().pages.flatMap((item,index)=>checked.has(item)?[index+1]:[]).join('、')+'ページ目を削除します。';
+  byId('confirmation').returnValue = '';
+  byId('confirmation').showModal();
+};
+byId('confirmation').onclose = () => {
+  if (quickDelete) {
+    const {item,index} = quickDelete;
+    quickDelete = undefined;
+    if (byId('confirmation').returnValue !== 'delete') return;
+    const previousPage = page;
+    quickUndo = {document:doc(), restore:() => { doc().pages.splice(index, 0, item); page = previousPage; }};
+    doc().pages.splice(index, 1);
+    clearResults();
+    setPage(page - Number(index < page));
+    byId('thumbs').children[page]?.firstElementChild.focus();
+    status((index + 1) + 'ページ目を削除しました（モック）。');
+    return;
+  }
+  if (byId('confirmation').returnValue !== 'delete') return;
+  pendingUndo = [...checked];
+  checked.clear();
+  showSource();
+  renderGrid();
+  byId('undo').focus();
+  status('削除を確認しました。');
+};
+byId('undo').onclick = () => {
+  for (const item of pendingUndo ?? []) if (doc().pages.includes(item)) checked.add(item);
+  pendingUndo = undefined;
+  renderGrid();
+  status('選択を戻しました。');
+};
+const actions = {repair:'PDFを修復',mergeSave:'結合したPDFの保存先',open:'PDFを開く',save:'名前を付けて保存',print:'印刷',merge:'PDFを結合',export:'抽出・画像出力',privacy:'公開前チェック'};
+const fields = {mergeSave:'save',save:'save',print:'print',export:'export',privacy:'privacy',テキストボックス:'text',ハイライト:'color',矢印:'color',回転:'rotate',移動:'move'};
+const actionLabels = {repair:'修復する',open:'開く',mergeSave:'保存',save:'保存',print:'印刷',export:'出力',privacy:'公開用PDFを保存',テキストボックス:'配置する',ハイライト:'配置する',矢印:'配置する',回転:'回転する',移動:'移動する',複製:'複製する'};
+function showFileAction(action) {
+  if (action === 'merge') {
+    setWorkspace('merge','merge-back');
+    initMerge();
+    return;
+  }
+  fileAction = action;
+  byId('file-title').textContent = actions[action] ?? action;
+  byId('file-description').textContent = action === 'repair'
+    ? '表示中のPDFを修復します。修復したPDFは別名で保存できます。'
+    : '操作の配置を確認するための画面です。';
+  byId('sample-choice').hidden = action !== 'open';
+  const template = byId(fields[action] + '-fields');
+  byId('feature-fields').replaceChildren(...(template ? [template.content.cloneNode(true)] : []));
+  if (action === 'mergeSave') byId('feature-fields').querySelector('input').value = '結合.pdf';
+  byId('file-apply').textContent = actionLabels[action];
+  byId('file-dialog').returnValue = '';
+  byId('file-dialog').showModal();
+}
+let mergeEntries = [];
+let mergePage = 0;
+function initMerge() {
+  mergeEntries = documents.map((document, index) => ({document, enabled:index === documentIndex, range:''}));
+  mergePage = 0;
+  renderMergeInputs();
+  refreshMergePreview();
+}
+function renderMergeInputs() {
+  byId('merge-inputs').replaceChildren(...mergeEntries.map((entry,index) => {
+    const row = document.createElement('div');
+    row.className = 'merge-entry';
+    const label = document.createElement('label');
+    const enabled = document.createElement('input');
+    enabled.type = 'checkbox';
+    enabled.checked = entry.enabled;
+    label.append(enabled, ' ' + entry.document.title);
+    const rangeLabel = document.createElement('label');
+    const range = document.createElement('input');
+    range.type = 'text';
+    range.placeholder = '全ページ（例：1, 3–5）';
+    range.value = entry.range;
+    range.setAttribute('aria-label',entry.document.title + ' のページ範囲');
+    rangeLabel.append('ページ範囲 ',range);
+    enabled.onchange = () => { entry.enabled = enabled.checked; refreshMergePreview(true); };
+    range.oninput = () => { entry.range = range.value; refreshMergePreview(true); };
+    const controls = document.createElement('div');
+    controls.className = 'group';
+    for (const [offset,title] of [[-1,'上へ'],[1,'下へ']]) {
+      const button = document.createElement('button');
+      button.textContent = title;
+      button.setAttribute('aria-label',entry.document.title + ' を' + title);
+      const target = index + offset;
+      button.disabled = !mergeEntries[target];
+      button.onclick = () => {
+        [mergeEntries[index],mergeEntries[target]] = [mergeEntries[target],mergeEntries[index]];
+        renderMergeInputs();
+        refreshMergePreview(true);
+        byId('merge-inputs').children[target].querySelector('input').focus();
+      };
+      controls.append(button);
+    }
+    row.append(label,rangeLabel,controls);
+    return row;
+  }));
+}
+function sampleRange(value, count) {
+  if (!value.trim()) return Array.from({length:count},(_,i)=>i);
+  const indices = new Set();
+  for (const token of value.normalize('NFKC').split(',')) {
+    const match = token.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if (!match) return [];
+    const first = Number(match[1]), last = Number(match[2] ?? match[1]);
+    if (first < 1 || last < first || last > count) return [];
+    for (let i=first; i<=last; i++) indices.add(i-1);
+  }
+  return [...indices].sort((a,b)=>a-b);
+}
+function refreshMergePreview(reset = false) {
+  const chosen = mergeEntries.filter(entry=>entry.enabled);
+  const previewPages = [];
+  let invalid = false;
+  for (const {document,range} of chosen) {
+    const indices = sampleRange(range, document.pages.length);
+    if (!indices.length) invalid = true;
+    for (const index of indices) previewPages.push({title:document.title, item:document.pages[index], index});
+  }
+  if (reset) mergePage = 0;
+  mergePage = Math.max(0,Math.min(mergePage,previewPages.length-1));
+  const visible = previewPages[mergePage];
+  byId('merge-summary').textContent = invalid ? 'ページ範囲を確認してください。'
+    : chosen.length < 2 ? '結合するPDFを2件以上選んでください。' : chosen.length + '件 · ' + previewPages.length + 'ページ';
+  byId('merge-save').disabled = chosen.length < 2 || invalid;
+  byId('merge-sample').hidden = !visible;
+  byId('merge-person').textContent = visible?.item.name ?? '';
+  byId('merge-page').textContent = visible ? (mergePage+1) + ' / ' + previewPages.length + ' · ' + visible.title + ' の' + (visible.index+1) + 'ページ目' : 'プレビューするページがありません。';
+  byId('merge-prev').disabled = mergePage === 0;
+  byId('merge-next').disabled = mergePage >= previewPages.length-1;
+}
+byId('merge-prev').onclick = () => { mergePage--; refreshMergePreview(); };
+byId('merge-next').onclick = () => { mergePage++; refreshMergePreview(); };
+byId('merge-save').onclick = () => showFileAction('mergeSave');
+
+function refreshSourceSample() {
+  const sourcePage = byId('source-page').selectedIndex;
+  const sourceFile = byId('source-file').selectedIndex;
+  byId('source-person').textContent = sourceFile === 0
+    ? ['加藤 彩 · 修正版','佐藤 太郎 · 修正版'][sourcePage] : documents[1].pages[sourcePage].name;
+  selectionState();
+}
+byId('source-page').onchange = byId('source-file').onchange = refreshSourceSample;
+function showSource(action) {
+  sourceAction = action;
+  byId('source-panel').hidden = !action;
+  if (!action) return;
+  byId('source-heading').textContent = action === 'add' ? 'ページを追加' : 'ページを差し替え';
+  byId('insert-position').hidden = action !== 'add';
+  byId('edit-target').textContent = '';
+  byId('source-apply').disabled = false;
+  refreshSourceSample();
+  byId('source-file').focus();
+}
+byId('add').onclick = () => showSource('add');
+byId('replace').onclick = () => showSource('replace');
+byId('source-close').onclick = byId('source-apply').onclick = () => {
+  const trigger = sourceAction === 'add' ? 'add' : 'replace';
+  showSource();
+  byId(trigger).focus();
+};
+for (const button of document.querySelectorAll('[data-file]')) button.onclick = () => showFileAction(button.dataset.file);
+for (const button of document.querySelectorAll('[data-edit-action]')) button.onclick = () => showFileAction(button.dataset.editAction);
+byId('file-dialog').onclose = () => {
+  if(byId('file-dialog').returnValue !== 'apply') return;
+  if (fileAction === 'open') {
+    const requested = byId('sample').value;
+    if (requested === 'invalid') status('PDFを修復できませんでした。元のファイルは変更していません。',true);
+    else if (requested === 'repairable') {
+      openSample(1);
+      repairDrafts.add(doc());
+      status('PDFを修復して開きました。修復版は名前を付けて保存できます。');
+    } else {
+      openSample(Number(requested));
+    }
+  }
+  if (fileAction === 'repair') {
+    repairDrafts.add(doc());
+    status('PDFを修復しました。修復版は名前を付けて保存できます。');
+  }
+  if (fileAction === 'save' && repairDrafts.has(doc())) {
+    repairDrafts.delete(doc());
+    status('修復したPDFを別名で保存しました（モック）。');
+  } else if (['save','mergeSave'].includes(fileAction)) status('PDFを保存しました（モック）。');
+};
+document.addEventListener('keydown',event=>{
+  if(document.querySelector('dialog[open]') || event.isComposing) return;
+  if (event.key === 'Escape' && mode !== 'read') setWorkspace('read','tab-read');
+  if(event.ctrlKey && ['o','f','p'].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    const key = event.key.toLowerCase();
+    if(key === 'f') openSearch(); else showFileAction(key === 'o' ? 'open' : 'print');
+  }
+  if(event.key === 'F12') {event.preventDefault();showFileAction('save');}
+  if(mode === 'read' && !event.target.closest('input,select') && ['PageUp','PageDown'].includes(event.key)){
+    event.preventDefault();setPage(page+(event.key === 'PageDown'?1:-1));
+  }
+});
+byId('manual-repair').onclick = () => showFileAction('repair');
+byId('scan-angle').oninput = updateScan;
+byId('scan-scope').onchange = updateScan;
+byId('guide-toggle').onchange = updateScan;
+byId('scan-reset').onclick = () => { byId('scan-angle').value = 0; updateScan(); };
+byId('scan-apply').onclick = () => {
+  const scope = byId('scan-scope').value;
+  const angle = Number(byId('scan-angle').value);
+  const pages = doc().pages.filter((item, index) => scope === 'all' || (scope === 'selected' ? scanSelected.has(item) : index === page));
+  scanUndo = {document:doc(), pages:pages.map(item => [item, item.scanAngle ?? 0])};
+  for (const item of pages) item.scanAngle = (item.scanAngle ?? 0) + angle;
+  byId('scan-reset').click();
+  status(pages.length + 'ページの傾きを補正しました（モック）。');
+};
+byId('scan-undo').onclick = () => {
+  for (const [item, angle] of scanUndo.pages) item.scanAngle = angle;
+  scanUndo = undefined;
+  updateScan();
+  status('傾き補正を取り消しました。');
+};
+clearResults();
+render();
+</script>
+</body>
+</html>
