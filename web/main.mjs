@@ -186,6 +186,13 @@ function refreshControls() {
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   const list = visiblePages();
+  for (const { actions, commands } of thumbnailRows.values()) {
+    actions.hidden = inWorkspace || redactionMode || Boolean(selectionMode);
+    for (const { command, angle } of commands) {
+      command.setAttribute('aria-disabled', String(busy || (!angle && list.length <= 1)));
+      command.disabled = !angle && list.length <= 1;
+    }
+  }
   const position = list.indexOf(current());
   ui.pageNumber.disabled = busy || !current();
   for (const button of ui.pageForm.querySelectorAll('[data-jump]')) {
@@ -844,8 +851,29 @@ function createThumbnailRow(page) {
     const rect = row.getBoundingClientRect();
     reorder(draggedPage, page.id, event.clientX > rect.left + rect.width / 2);
   };
-  row.append(included, button, grip);
-  return { row, button, included, title, thumbnail, number, badge, grip };
+  const actions = document.createElement('div');
+  actions.className = 'thumbnail-actions';
+  const commands = [
+    [-90, 'rotate_left', '左へ90°回転'],
+    [90, 'rotate_right', '右へ90°回転'],
+    [0, 'delete', '削除'],
+  ].map(([angle, icon, label]) => {
+    const command = document.createElement('button');
+    command.type = 'button';
+    command.innerHTML = `<svg class="ui-icon" aria-hidden="true"><use href="#icon-${icon}"></use></svg>`;
+    command.onclick = () => operation(async () => {
+      if (!angle) {
+        await deleteDocumentPages(new Set([page.id]));
+        if (!row.isConnected) thumbnailRows.get(current()?.id)?.button.focus({ preventScroll:true });
+        return;
+      }
+      await rotateDocumentPages(new Set([page.id]), angle);
+    });
+    actions.append(command);
+    return { command, label, angle };
+  });
+  row.append(included, button, grip, actions);
+  return { row, button, included, title, thumbnail, number, badge, grip, actions, commands };
 }
 
 function refreshPages() {
@@ -874,6 +902,10 @@ function refreshPages() {
     const filename = sources.get(id).name;
     entry.title.textContent = `${number}. ${filename} / ${page.sourceIndex + 1}`;
     entry.number.textContent = number;
+    for (const { command, label } of entry.commands) {
+      command.title = `${number}ページ目を${label}`;
+      command.setAttribute('aria-label', command.title);
+    }
     entry.button.title = entry.title.textContent;
     entry.button.setAttribute('aria-label', entry.title.textContent);
     entry.included.checked = exportSelection.has(page.id);
@@ -1266,12 +1298,12 @@ ui.rotation.onchange = () => {
   ui.rotateChecked.querySelector('use').setAttribute('href', `#icon-${name}`);
 };
 
-ui.rotateChecked.onclick = () => operation(() => {
-  const angle = Number(ui.rotation.value);
-  const next = edits.map(page => editSelection.has(page.id)
+function rotateDocumentPages(ids, angle) {
+  const next = edits.map(page => ids.has(page.id)
     ? { ...page, rotation: normalizeAngle(page.rotation + angle) } : page);
   return commit(next, sources, current().id, selected?.id, true);
-});
+}
+ui.rotateChecked.onclick = () => operation(() => rotateDocumentPages(editSelection, Number(ui.rotation.value)));
 
 ui.moveChecked.onclick = () => operation(() => {
   const list = visiblePages();
@@ -1305,23 +1337,32 @@ ui.duplicate.onclick = () => operation(async () => {
   refreshControls();
 });
 
-ui.exclude.onclick = () => operation(async () => {
+async function deleteDocumentPages(ids) {
   const list = visiblePages();
-  const remaining = list.filter(page => !editSelection.has(page.id));
-  if (!remaining.length || remaining.length === list.length) return;
+  const remaining = list.filter(page => !ids.has(page.id));
+  if (!remaining.length || remaining.length === list.length) return false;
   const count = list.length - remaining.length;
-  ui.deletePagesMessage.textContent = `${count}ページを編集中のPDFから削除します。`;
+  const number = list.findIndex(page => ids.has(page.id)) + 1;
+  ui.deletePagesMessage.textContent = count === 1
+    ? `${number}ページ目を編集中のPDFから削除します。`
+    : `${count}ページを編集中のPDFから削除します。`;
   ui.deletePagesDialog.returnValue = '';
   const confirmed = new Promise(resolve => {
     ui.deletePagesDialog.addEventListener('close', () => resolve(ui.deletePagesDialog.returnValue === 'delete'), { once:true });
   });
   ui.deletePagesDialog.showModal();
-  if (!await confirmed) return;
-  const remainingBefore = list.slice(0, list.indexOf(current())).filter(page => !editSelection.has(page.id)).length;
+  if (!await confirmed) return false;
+  const remainingBefore = list.slice(0, list.indexOf(current())).filter(page => !ids.has(page.id)).length;
   const active = remaining.includes(current()) ? current() : remaining[Math.min(remainingBefore, remaining.length - 1)];
-  await commit(edits.filter(page => !editSelection.has(page.id)), sources, active.id, undefined, true);
-  editSelection.clear();
-  refreshControls();
+  await commit(edits.filter(page => !ids.has(page.id)), sources, active.id,
+    active === current() ? selected?.id : undefined, true);
+  return true;
+}
+ui.exclude.onclick = () => operation(async () => {
+  if (await deleteDocumentPages(editSelection)) {
+    editSelection.clear();
+    refreshControls();
+  }
 });
 
 document.addEventListener('keydown', event => {

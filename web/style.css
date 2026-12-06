@@ -382,3 +382,24 @@ main.central-workspace { --files-track:0px; --divider-width:0px; --tools-width:0
 #merge-workspace #merge-export { background:var(--reader-accent); color:white; }
 [data-theme=dark] #merge-workspace #merge-export { color:#16362f; }
 #organizer-pages .page-button[aria-current=true] { background:var(--reader-tint); color:var(--reader-main); }
+
+#pages li { position: relative; }
+#pages .thumbnail-actions {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  z-index: 1;
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 1px 7px #18273d45;
+}
+#pages .thumbnail-actions[hidden], #pages.list-view .thumbnail-actions { display: none; }
+#pages .thumbnail-actions button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; }
+#pages li:hover, #pages li:focus-within { z-index: 1; }
+@media (hover: hover) and (pointer: fine) {
+  #pages li:not(:hover):not(:focus-within) .thumbnail-actions { opacity: 0; pointer-events: none; }
+}
