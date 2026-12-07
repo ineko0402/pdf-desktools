@@ -84,9 +84,10 @@ const sourceTasks = new Map();
 const previewFonts = new Map();
 const thumbnailRows = new Map();
 let readerObserver;
-let activeTab = 'stamp';
+let activeTab = 'pages';
+let sidebarExpanded = true;
 let panelStateBeforeReading;
-let filesWidth = 235;
+let filesWidth = 253;
 let sources = new Map();
 let presets = [];
 const outputSelection = new Set();
@@ -147,13 +148,13 @@ const current = () => edits[pageIndex];
 const pagesFor = id => edits.filter(page => owner(page) === id);
 const visiblePages = () => pagesFor(owner(current()));
 const status = message => { ui.status.textContent = message; };
-let repairNoticeTimer;
-function repairNotice(message) {
+let noticeTimer;
+function showNotice(message) {
   status(message);
-  clearTimeout(repairNoticeTimer);
+  clearTimeout(noticeTimer);
   ui.repairNotice.textContent = message;
   ui.repairNotice.hidden = false;
-  repairNoticeTimer = setTimeout(() => { ui.repairNotice.hidden = true; }, 6500);
+  noticeTimer = setTimeout(() => { ui.repairNotice.hidden = true; }, 6500);
 }
 
 let deskewPageId;
@@ -253,20 +254,22 @@ function toggleDeskew() {
     closeDeskew();
     return;
   }
-  operation(async () => {
-    if (panelStateBeforeReading) toggleViewMode();
-    if (ui.reading.checked) {
-      ui.reading.checked = false;
-      await changeReading(false);
-    }
-    setPanels(true, !ui.tools.hidden);
-    placing = false;
-    ui.deskewPanel.hidden = false;
-    ui.deskewOpen.setAttribute('aria-expanded', 'true');
-    setGuidePosition(guidePosition);
-    syncDeskew();
-    ui.deskewAngle.focus();
-  });
+  return operation(() => openDeskew(true));
+}
+
+async function openDeskew(focus = false) {
+  if (panelStateBeforeReading) toggleViewMode();
+  if (ui.reading.checked) {
+    ui.reading.checked = false;
+    await changeReading(false);
+  }
+  setSidebar('scan');
+  placing = false;
+  ui.deskewPanel.hidden = false;
+  ui.deskewOpen.setAttribute('aria-expanded', 'true');
+  setGuidePosition(guidePosition);
+  syncDeskew();
+  if (focus) ui.deskewAngle.focus();
 }
 ui.deskewOpen.onclick = () => requestOperation(ui.deskewOpen, 'toggle-deskew');
 ui.deskewClose.onclick = () => requestOperation(ui.deskewClose, 'close-deskew');
@@ -370,20 +373,19 @@ function refreshControls() {
     'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current() || redactionMode;
   }
-  ui.openFiles.disabled = ui.railOpen.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
-  ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
+  ui.openFiles.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
+  ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
   const inWorkspace = Boolean(organizerOwner) || merging;
   ui.print.disabled = mediator.printPresentation().disabled;
   const documentView = mediator.documentPresentation();
-  ui.save.disabled = documentView.saveDisabled;
+  ui.toolbarSave.disabled = ui.save.disabled = documentView.saveDisabled;
   ui.pageForm.hidden = !current() || inWorkspace;
   const workspaceView = mediator.workspacePresentation();
-  ui.startOrganizer.disabled = ui.toolbarEdit.disabled = workspaceView.editDisabled;
+  ui.toolbarEdit.disabled = workspaceView.editDisabled;
   ui.toolbarEdit.setAttribute('aria-pressed', String(workspaceView.editingPages));
   ui.mergeSave.disabled = workspaceView.mergeDisabled;
-  ui.mergeWorkspace.inert = busy;
+  ui.mergeWorkspace.inert = ui.mergeInput.inert = busy;
   ui.documentTabs.inert = merging || redactionMode;
-  ui.toolbarFiles.disabled = inWorkspace || redactionMode || Boolean(panelStateBeforeReading);
   ui.privacyBack.disabled = busy || redactionMode;
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
@@ -406,7 +408,6 @@ function refreshControls() {
   ui.pageSlider.max = Math.max(1, list.length);
   ui.pageSlider.value = Math.max(1, position + 1);
   ui.pageSlider.disabled = busy || list.length < 2;
-  ui.toolsRail.inert = busy || redactionMode;
   ui.sidebarSwitch.inert = busy || redactionMode;
   ui.organizerBatch.inert = busy;
   ui.mergeSave.inert = busy || redactionMode;
@@ -414,7 +415,6 @@ function refreshControls() {
   if (searchUnavailable && !ui.searchBar.hidden) setSearch(false, { focus:false, refresh:false });
   ui.openSearch.disabled = ui.sidebarQuery.disabled = searchUnavailable;
   ui.toolbarOpen.disabled = ui.openFiles.disabled || merging;
-  ui.toolbarFiles.disabled = redactionMode || Boolean(panelStateBeforeReading);
   ui.sidebarSearch.disabled = searchUnavailable || busy;
   ui.viewMode.disabled = inWorkspace || redactionMode;
   ui.settingsOpen.disabled = redactionMode;
@@ -464,6 +464,8 @@ function refreshControls() {
   syncDeskew();
   ui.repairPdf.disabled = documentView.repairDisabled;
   ui.fileMenuToggle.disabled = busy || merging || redactionMode;
+  ui.closeActiveDocument.disabled = !current() || busy || merging || redactionMode;
+  for (const tab of sidebarTabs) tab.disabled = merging && tab !== ui.sidebarOutput;
   for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
     const target = document.getElementById(item.dataset.command);
     item.disabled = busy || redactionMode || target.disabled || (!current() && item.dataset.command !== 'open-files' && item.dataset.command !== 'recent-open');
@@ -864,7 +866,7 @@ async function addFiles(files, nativeIds, options = {}) {
           repaired = true;
           repairs.push(result.warnings);
         } catch (repairError) {
-          repairNotice('PDFを修復できませんでした。');
+          showNotice('PDFを修復できませんでした。');
           throw repairError;
         }
       }
@@ -915,7 +917,7 @@ async function addFiles(files, nativeIds, options = {}) {
     if (!alreadyOpen) resetHistory();
     ui.empty.hidden = true;
   }
-  if (repairs.length) repairNotice(repairs.some(Boolean)
+  if (repairs.length) showNotice(repairs.some(Boolean)
     ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
     : 'PDFを修復して開きました。別名で保存できます。');
   if (failures.length) showError(`PDFを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
@@ -1251,7 +1253,7 @@ function setPageListStyle(list) {
 }
 ui.thumbnailView.onclick = () => setPageListStyle(false);
 ui.listView.onclick = () => setPageListStyle(true);
-ui.openFiles.onclick = ui.railOpen.onclick = ui.emptyOpen.onclick = () => ui.open.click();
+ui.openFiles.onclick = ui.emptyOpen.onclick = () => ui.open.click();
 ui.open.onchange = () => {
   const files = [...ui.open.files];
   ui.open.value = '';
@@ -1442,7 +1444,7 @@ async function resetPageEdit() {
 
 function captureReader() {
   return { id:current()?.id, position:visiblePages().indexOf(current()), scroll:ui.preview.scrollTop,
-    files:!ui.filesPanel.hidden, tools:!ui.tools.hidden };
+    category:activeTab, expanded:sidebarExpanded };
 }
 
 async function openOrganizer() {
@@ -1455,7 +1457,7 @@ async function openOrganizer() {
   }
   if (!ui.searchBar.hidden) setSearch(false);
   organizerOwner = owner(current());
-  setPanels(false, false);
+  setSidebar('pages');
   ui.organizerDocument.textContent = sources.get(organizerOwner).name;
   ui.workspace.classList.add('organizing');
   ui.organizer.hidden = false;
@@ -1465,7 +1467,7 @@ async function openOrganizer() {
   ui.organizerHeading.focus();
 }
 
-async function leaveOrganizer(restoreTools = true) {
+async function leaveOrganizer() {
   if (!organizerOwner) return;
   organizerOwner = undefined;
   ui.organizer.hidden = true;
@@ -1474,7 +1476,7 @@ async function leaveOrganizer(restoreTools = true) {
   editSelection.clear();
   setSelectionMode(undefined);
   await resetPageEdit();
-  setPanels(organizerReader.files, restoreTools ? organizerReader.tools : !ui.tools.hidden);
+  setSidebar(organizerReader.category, organizerReader.expanded);
   if (organizerWasContinuous && current()) {
     ui.reading.checked = true;
     await changeReading(true);
@@ -1497,7 +1499,6 @@ async function returnFromOrganizer() {
   if (target && target !== current()) await choosePage(target.id);
   if (target?.id === before.id) ui.preview.scrollTop = before.scroll;
 }
-ui.startOrganizer.onclick = () => requestOperation(ui.startOrganizer, 'open-organizer');
 ui.toolbarEdit.onclick = () => requestOperation(ui.toolbarEdit, 'toggle-organizer');
 ui.organizerBack.onclick = () => requestOperation(ui.organizerBack, 'return-organizer');
 ui.startInsert.onclick = () => operation(() => activatePageEdit('insert'));
@@ -1505,7 +1506,7 @@ ui.startReplace.onclick = () => operation(() => activatePageEdit('replace'));
 ui.cancelPageEdit.onclick = () => operation(async () => { await resetPageEdit(); ui.startInsert.focus(); });
 ui.selectForOutput.onclick = () => {
   const show = selectionMode !== 'output';
-  if (show) { selectSidebar(ui.sidebarPages); selectOutline(false); }
+  if (show) { setSidebar('pages'); selectOutline(false); }
   setSelectionMode(show ? 'output' : undefined);
 };
 ui.organizerAll.onchange = () => {
@@ -1912,7 +1913,10 @@ ui.savePublicCopy.onclick = () => operation(async () => {
     } else clean = await removeDocumentMetadata(data);
     const filename = sources.get(id).name.replace(/\.[^.]+$/, '') + '_公開用.pdf';
     const result = await askHost('save', { filename, suggestedFilename: filename, data: clean.toBase64() });
-    if (result) ui.privacyStatus.textContent = result;
+    if (result) {
+      ui.privacyStatus.textContent = result.message ?? result;
+      showNotice(result.message ?? result);
+    }
   } catch (error) {
     ui.privacyStatus.textContent = error.message;
   } finally {
@@ -1945,7 +1949,8 @@ async function outputDocument(action, id) {
     if (result.path) savedLocations.set(id, result.path);
     refreshSaveLocation();
   }
-  status(result.message ?? result);
+  if (action === 'save') showNotice(result.message ?? result);
+  else status(result.message ?? result);
   return true;
 }
 
@@ -2053,7 +2058,7 @@ async function showMerge() {
     mergeReader = captureReader();
     merging = true;
     if (!ui.searchBar.hidden) setSearch(false, { focus:false });
-    setPanels(false, false);
+    setSidebar('output');
     ui.workspace.classList.add('merging');
     ui.mergeWorkspace.hidden = false;
     ui.preview.scrollTop = 0;
@@ -2071,7 +2076,7 @@ function leaveMerge() {
   mergePreviewRequest++;
   thumbnailEdits.delete(ui.mergePreview);
   ui.mergePreview.replaceChildren();
-  setPanels(mergeReader.files, mergeReader.tools);
+  setSidebar(mergeReader.category, mergeReader.expanded);
   ui.preview.scrollTop = mergeReader.scroll;
   refreshControls();
 }
@@ -2088,7 +2093,7 @@ ui.mergeExport.onclick = async () => {
       const result = await askHost('save', { filename:'結合.pdf', data:data.toBase64() });
       if (!result) return;
       if (list.length === edits.length && list.every((page, index) => page === edits[index])) savedOrder = edits.slice();
-      status(result.message ?? result);
+      showNotice(result.message ?? result);
       leaveMerge();
     } catch (error) {
       ui.mergeStatus.textContent = error.message;
@@ -2264,7 +2269,7 @@ ui.extract.onclick = () => operation(async () => {
   requireNormalOutput(pages);
   const data = await composePdf(sources, pages, fontData);
   const result = await askHost('save', { filename: 'ページ抽出.pdf', data: data.toBase64() });
-  if (result) status(result);
+  if (result) showNotice(result.message ?? result);
 });
 ui.split.onclick = () => operation(() =>
   exportFiles('pdf', async index => (await composePdf(sources, [edits[index]], fontData)).toBase64()));
@@ -2439,17 +2444,22 @@ async function repairDocument(id) {
     const file = new File([result.data], repairFilename(source.name), { type:'application/pdf' });
     const opened = await addFiles([file], [crypto.randomUUID()], { repaired:true, noHistory:true, noRestore:true });
     if (!opened) throw new Error('修復したPDFを開けませんでした。');
-    repairNotice(result.warnings
+    showNotice(result.warnings
       ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
       : 'PDFを修復しました。別名で保存できます。');
   } catch (error) {
-    repairNotice('PDFを修復できませんでした。');
+    showNotice('PDFを修復できませんでした。');
     throw error;
   }
 }
 ui.repairPdf.onclick = () => requestOperation(ui.repairPdf, 'repair-document');
 ui.fileMenuToggle.onclick = () => setFileMenu(ui.fileMenu.hidden);
 ui.toolbarOpen.onclick = () => ui.openFiles.click();
+ui.toolbarSave.onclick = () => requestOperation(ui.toolbarSave, 'save-document');
+ui.closeActiveDocument.onclick = () => {
+  setFileMenu(false);
+  operation(() => closeDocument(owner(current())));
+};
 ui.fileMenu.onclick = event => {
   const item = event.target.closest('button[data-command]');
   if (!item || item.disabled) return;
@@ -2457,9 +2467,9 @@ ui.fileMenu.onclick = event => {
   const name = item.dataset.command;
   if (name === 'panel-output' || name === 'privacy-open') {
     operation(async () => {
-      if (organizerOwner) await leaveOrganizer(false);
+      if (organizerOwner) await leaveOrganizer();
       if (panelStateBeforeReading) toggleViewMode();
-      setPanels(!ui.filesPanel.hidden, true);
+      setSidebar('output');
       if (name === 'privacy-open') {
         ui.removeMetadata.checked = false;
         await resetPageEdit();
@@ -2505,7 +2515,7 @@ function setSearch(open, { focus = true, fromSidebar = false, refresh = true } =
   else {
     clearSearch();
     if (refresh) refreshControls();
-    if (focus) (searchFromSidebar && !ui.filesPanel.hidden && !ui.sidebarQuery.disabled ? ui.sidebarQuery : ui.openSearch).focus();
+    if (focus) (searchFromSidebar && activeTab === 'pages' && sidebarExpanded && !panelStateBeforeReading && !ui.sidebarQuery.disabled ? ui.sidebarQuery : ui.openSearch).focus();
   }
 }
 
@@ -2682,7 +2692,7 @@ async function renderOutline() {
 
 function selectOutline(outline) {
   outlineShown = outline;
-  ui.pageList.hidden = outline;
+  ui.pageList.hidden = outline || Boolean(organizerOwner);
   ui.outlinePanel.hidden = !outline;
   ui.showPages.setAttribute('aria-pressed', String(!outline));
   ui.showOutline.setAttribute('aria-pressed', String(outline));
@@ -2808,7 +2818,7 @@ function renderRecentFiles() {
   ui.recentList.replaceChildren(...elements);
   if (!elements.length) ui.recentList.textContent = recent.enabled ? '履歴はありません。' : '履歴の記録はオフです。';
 }
-ui.recentOpen.onclick = ui.railRecent.onclick = ui.emptyRecent.onclick = () => {
+ui.recentOpen.onclick = ui.emptyRecent.onclick = () => {
   ui.recentStatus.textContent = '';
   renderRecentFiles();
   ui.recentDialog.showModal();
@@ -2856,53 +2866,41 @@ ui.settings.onclose = () => {
   }
 };
 
-function refreshToolButtons() {
-  for (const button of ui.toolsRail.children) {
-    const active = activeTab === 'privacy' ? 'output' : activeTab;
-    button.setAttribute('aria-expanded', String(!ui.tools.hidden && button.dataset.panel === active));
-  }
-}
+const sidebarTabs = [...ui.sidebarSwitch.querySelectorAll('[data-category]')];
+const categoryLabels = { files:'ファイル', pages:'ページ', stamp:'書き込み',
+  scan:'スキャン', output:'出力', privacy:'公開前チェック' };
 
-function selectTab(name) {
-  activeTab = name;
-  ui.toolTitle.textContent = { stamp:'書き込み', output:'出力', privacy:'公開前チェック' }[name];
-  refreshToolButtons();
-  ui.privacyPanel.hidden = name !== 'privacy';
-  for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
-    const active = tab.dataset.panel === name;
-    document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
-  }
-}
-
-for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
-  tab.onclick = () => operation(async () => {
-    if (organizerOwner) await leaveOrganizer(false);
-    if (tab.dataset.panel !== 'output' && selectionMode === 'output') setSelectionMode(undefined);
-    selectTab(tab.dataset.panel);
-    if (current() && ui.reading.checked && activeTab === 'stamp') {
-      ui.reading.checked = false;
-      await changeReading(false);
-    }
-  });
-}
-selectTab('stamp');
-
-function setPanels(files, tools) {
+function setSidebar(category, expanded = true) {
+  activeTab = category;
+  sidebarExpanded = expanded;
   const reading = Boolean(panelStateBeforeReading);
+  const visible = expanded && !reading;
+  const currentCategory = category === 'privacy' ? 'output' : category;
+  ui.sidebarSwitch.hidden = reading;
+  ui.sidebarContent.hidden = ui.filesDivider.hidden = !visible;
+  ui.workspace.classList.toggle('sidebar-collapsed', !visible);
   ui.workspace.classList.toggle('reading-mode', reading);
-  ui.workspace.classList.toggle('files-hidden', !files);
-  ui.workspace.classList.toggle('tools-hidden', !tools);
-  ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
-  if (!files) closeDeskew();
-  ui.toolbarFiles.setAttribute('aria-pressed', String(files));
-  ui.toolbarFiles.disabled = reading || merging || Boolean(organizerOwner) || redactionMode;
-  ui.tools.hidden = !tools;
-  const inWorkspace = merging || Boolean(organizerOwner);
-  ui.filesRailPanel.hidden = files || reading || inWorkspace;
-  ui.toolsRail.hidden = ui.sidebarSwitch.hidden = reading || inWorkspace;
-  ui.workspace.classList.toggle('central-workspace', inWorkspace);
+  ui.sidebarTitle.textContent = categoryLabels[category];
+  ui.tools.hidden = !['stamp', 'output', 'privacy'].includes(category);
+  ui.filesPanel.hidden = !ui.tools.hidden;
+  ui.filesPanelContent.hidden = category !== 'files';
+  ui.pagesPanelContent.hidden = category !== 'pages';
+  ui.organizerSidebar.hidden = !organizerOwner;
+  ui.sidebarFind.hidden = ui.sidebarPageNavigation.hidden = Boolean(organizerOwner);
+  ui.pageList.hidden = Boolean(organizerOwner) || !ui.showPages.matches('[aria-pressed=true]');
+  ui.scanPanel.hidden = category !== 'scan';
+  ui.panelStamp.hidden = category !== 'stamp';
+  ui.outputContent.hidden = currentCategory !== 'output';
+  ui.panelOutput.hidden = category !== 'output' || merging;
+  ui.mergeInput.hidden = !merging;
+  ui.privacyPanel.hidden = category !== 'privacy';
+  if (!visible || category !== 'scan') closeDeskew();
 
-  refreshToolButtons();
+  for (const tab of sidebarTabs) {
+    const active = tab.dataset.category === currentCategory;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  }
   ui.viewMode.setAttribute('aria-pressed', String(reading));
   const label = reading ? '閲覧モードを終了' : '閲覧モード';
   ui.viewMode.querySelector('span').textContent = label;
@@ -2911,73 +2909,51 @@ function setPanels(files, tools) {
   ui.viewMode.querySelector('use').setAttribute('href', reading ? '#icon-fullscreen_exit' : '#icon-fullscreen');
 }
 
-ui.toolbarFiles.onclick = () => {
-  if (ui.filesPanel.hidden) selectSidebar(ui.sidebarPages);
-  else setPanels(false, !ui.tools.hidden);
-};
-ui.toggleFiles.onclick = () => {
-  closeDeskew();
-  setPanels(false, !ui.tools.hidden);
-  ui.filesRail.focus();
-};
-ui.filesRail.onclick = () => {
-  setPanels(true, !ui.tools.hidden);
-  ui.toggleFiles.focus();
-};
-for (const tab of ui.tools.querySelectorAll('[role=tab]')) {
-  const button = document.createElement('button');
-  button.append(tab.querySelector('svg').cloneNode(true));
-  button.title = tab.title;
-  button.dataset.panel = tab.dataset.panel;
-  button.setAttribute('aria-controls', tab.getAttribute('aria-controls'));
-  button.setAttribute('aria-label', tab.title);
-  button.onclick = () => {
-    if (!ui.tools.hidden && activeTab === tab.dataset.panel) {
-      setPanels(!ui.filesPanel.hidden, false);
-      return;
-    }
-    setPanels(!ui.filesPanel.hidden, true);
-    tab.click();
-    button.focus();
-  };
-  ui.toolsRail.append(button);
+function selectTab(name) {
+  setSidebar(name);
 }
-ui.collapse.onclick = () => {
-  setPanels(!ui.filesPanel.hidden, false);
-    const panel = activeTab === 'privacy' ? 'output' : activeTab;
-  [...ui.toolsRail.children].find(button => button.dataset.panel === panel)?.focus();
-};
-function toggleViewMode() {
-  if (panelStateBeforeReading) {
-    const { files, tools } = panelStateBeforeReading;
-    panelStateBeforeReading = undefined;
-    setPanels(files, tools);
-  } else {
-    panelStateBeforeReading = { files: !ui.filesPanel.hidden, tools: !ui.tools.hidden };
-    setPanels(false, false);
+
+async function selectSidebarCategory(category) {
+  if (organizerOwner && category !== 'pages') await returnFromOrganizer();
+  if (category !== 'pages' && selectionMode === 'output') setSelectionMode(undefined);
+  setSidebar(category);
+  if (current() && category === 'scan' && ui.deskewPanel.hidden) await openDeskew();
+  if (current() && ui.reading.checked && category === 'stamp') {
+    ui.reading.checked = false;
+    await changeReading(false);
   }
 }
-ui.viewMode.onclick = () => operation(async () => { await leaveOrganizer(); toggleViewMode(); });
-const sidebarTabs = [ui.sidebarFiles, ui.sidebarPages];
-function selectSidebar(selectedTab) {
-  setPanels(true, !ui.tools.hidden);
-  for (const tab of sidebarTabs) {
-    const active = tab === selectedTab;
-    tab.tabIndex = active ? 0 : -1;
-    tab.setAttribute('aria-selected', String(active));
-    document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
-  }
-}
+
 for (const [index, tab] of sidebarTabs.entries()) {
-  tab.onclick = () => selectSidebar(tab);
+  tab.onclick = () => operation(() => selectSidebarCategory(tab.dataset.category));
   tab.onkeydown = event => {
-    const target = { ArrowUp:sidebarTabs[1 - index], ArrowDown:sidebarTabs[1 - index], Home:sidebarTabs[0], End:sidebarTabs[1] }[event.key];
-    if (!target) return;
+    const offset = { ArrowUp:-1, ArrowDown:1 }[event.key];
+    const target = event.key === 'Home' ? sidebarTabs[0]
+      : event.key === 'End' ? sidebarTabs.at(-1)
+        : offset ? sidebarTabs[(index + offset + sidebarTabs.length) % sidebarTabs.length] : undefined;
+    if (!target || target.disabled) return;
     event.preventDefault();
-    selectSidebar(target);
+    target.click();
     target.focus();
   };
 }
+
+ui.toggleFiles.onclick = () => {
+  setSidebar(activeTab, false);
+  sidebarTabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.focus();
+};
+
+function toggleViewMode() {
+  if (panelStateBeforeReading) {
+    const { category, expanded } = panelStateBeforeReading;
+    panelStateBeforeReading = undefined;
+    setSidebar(category, expanded);
+  } else {
+    panelStateBeforeReading = { category:activeTab, expanded:sidebarExpanded };
+    setSidebar(activeTab, false);
+  }
+}
+ui.viewMode.onclick = () => operation(async () => { await leaveOrganizer(); toggleViewMode(); });
 
 function resizeFiles(width) {
   filesWidth = Math.min(460, Math.max(180, Math.round(width)));
@@ -2990,7 +2966,7 @@ ui.filesDivider.onpointerdown = event => {
 };
 ui.filesDivider.onpointermove = event => {
   if (ui.filesDivider.hasPointerCapture(event.pointerId)) {
-    resizeFiles(event.clientX - ui.workspace.getBoundingClientRect().left);
+    resizeFiles(event.clientX - ui.sidebarContent.getBoundingClientRect().left);
   }
 };
 ui.filesDivider.onkeydown = event => {
@@ -3022,7 +2998,7 @@ function startupFile(entry) {
   return new File([Uint8Array.fromBase64(entry.data)], entry.name, { type: 'application/pdf' });
 }
 
-setPanels(false, false);
+setSidebar('pages');
 refreshPresets();
 if (host) operation(async () => {
   const errors = [];
