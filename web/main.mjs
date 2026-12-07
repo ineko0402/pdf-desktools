@@ -1,3 +1,4 @@
+import { createMediator, mountRoot, requestOperation } from './ui-root.mjs';
 import { EncryptedPDFError } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import { createStampFont, defaultStampColor, documentProperties, isShape, normalizeAngle, removeDocumentMetadata } from './pdf.mjs';
@@ -304,6 +305,24 @@ ui.dismissError.onclick = clearError;
 ui.filename.oninput = () => fieldError('filename');
 ui.presetName.oninput = () => fieldError('presetName');
 
+const root = document.body;
+const mediator = createMediator({
+  readState: () => ({
+    documentId: owner(current()),
+    canUseHost: Boolean(host),
+    editingPages: Boolean(organizerOwner),
+    merging,
+    markingRedaction: redactionMode,
+    busy,
+    modalOpen: !ui.contextActions.hidden || Boolean(root.querySelector('dialog[open]')),
+  }),
+  runPrint: id => operation(() => {
+    if (!ui.fileMenu.hidden) setFileMenu(false);
+    return outputDocument('print', id);
+  }),
+});
+mountRoot(root, mediator);
+
 function refreshControls() {
   for (const name of ['save', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps', 'startOrganizer',
     'rotation', 'mergeSave', 'startInsert', 'startReplace', 'filename', 'color', 'export', 'extract', 'split',
@@ -313,7 +332,7 @@ function refreshControls() {
   ui.openFiles.disabled = ui.railOpen.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
   ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
   const inWorkspace = Boolean(organizerOwner) || merging;
-  ui.print.disabled = !host || !current() || busy || redactionMode || inWorkspace;
+  ui.print.disabled = mediator.printPresentation().disabled;
   ui.pageForm.hidden = !current() || inWorkspace;
   ui.toolbarEdit.disabled = busy || !current() || redactionMode || merging;
   ui.toolbarEdit.setAttribute('aria-pressed', String(Boolean(organizerOwner)));
@@ -2027,18 +2046,14 @@ ui.mergeExport.onclick = async () => {
   if (merging) ui.mergeExport.focus();
   else ui.fileMenuToggle.focus();
 };
-ui.print.onclick = () => {
-  if (ui.print.disabled || !ui.contextActions.hidden || document.querySelector('dialog[open]')) return;
-  if (!ui.fileMenu.hidden) setFileMenu(false);
-  operation(() => outputDocument('print', owner(current())));
-};
+ui.print.onclick = () => requestOperation(ui.print, 'print');
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
     status(event.data);
     return;
   }
   if (event.data.command === 'print') {
-    ui.print.click();
+    requestOperation(root, 'print');
     return;
   }
   if (event.data.command === 'save-as') {
@@ -2462,7 +2477,7 @@ ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
   if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.key.toLowerCase() === 'p') {
     event.preventDefault();
-    if (!event.isComposing && !event.repeat) ui.print.click();
+    if (!event.isComposing && !event.repeat) requestOperation(root, 'print');
     return;
   }
   if (merging) {
