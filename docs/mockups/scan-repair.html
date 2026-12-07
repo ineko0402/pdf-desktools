@@ -121,7 +121,12 @@ footer{background:white;min-height:30px}
 @media(max-width:650px){.workspace{grid-template-columns:min(48vw,250px) minmax(0,1fr)}.categories{grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar-content{padding-inline:6px}.zoom-row{flex-wrap:wrap}.sidebar-list kbd{display:none}}
 
 #scan-controls{display:grid;gap:8px}
-#scan-guide{pointer-events:none;position:sticky;top:50%;z-index:2;height:0;border-top:2px dashed #2167cc;margin:0 auto;width:min(80%,510px)}
+#paper-frame{position:relative;width:fit-content;margin-inline:auto}
+#paper-frame[hidden]{display:none}
+#paper-crop.cropping{overflow:clip;background:white;outline:1px solid var(--line);box-shadow:0 2px 9px #21374423}
+#scan-guide{position:absolute;inset-inline:0;top:50%;z-index:2;height:26px;translate:0 -50%;cursor:ns-resize;touch-action:none}
+#scan-guide::before{content:'';position:absolute;inset:50% 0 auto;border-top:2px dashed #2167cc;box-shadow:0 1px white}
+#scan-guide span{position:absolute;right:4px;top:1px;color:white;background:#174f9c;border-radius:4px;padding:0 6px}
 #scan-angle{width:100%;accent-color:#2167cc}
 #panel-scan p{margin:5px 0 12px}
 
@@ -155,6 +160,7 @@ footer{background:white;min-height:30px}
 <h3>PDFを修復</h3>
 <div class="sidebar-list"><button id="manual-repair" data-icon="description">表示中のPDFを修復</button></div>
 <h3>傾き補正</h3>
+<p>用紙サイズと倍率を維持します。用紙の外にはみ出す部分は切り取られます。</p>
 <div id="scan-controls">
 <label for="scan-angle">角度 <output id="angle-value" for="scan-angle">0.0°</output></label>
 <input type="range" id="scan-angle" min="-8" max="8" step="0.1" value="0">
@@ -225,7 +231,9 @@ footer{background:white;min-height:30px}
       <div class="merge-footer"><button id="merge-save" class="primary">結合して保存</button></div>
 </div></section></aside>
   <section id="preview" tabindex="0" aria-label="プレビュー">
-    <div id="scan-guide" hidden></div><article id="paper"></article>
+    <div id="paper-frame"><div id="paper-crop"><article id="paper"></article></div>
+      <div id="scan-guide" role="slider" tabindex="0" aria-label="水平ガイドの位置" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="ドラッグまたは上下キーで移動" hidden><span aria-hidden="true">↕</span></div>
+    </div>
     <section id="editor" hidden aria-label="ページ編集">
       <div class="editor-head"><h1>ページを編集</h1><span id="edit-doc"></span></div>
       <div class="edit-layout">
@@ -303,7 +311,9 @@ function updateScan() {
   byId('angle-value').value = angle.toFixed(1) + '°';
   byId('scan-guide').hidden = !scanning || !byId('guide-toggle').checked;
   const item = doc().pages[page];
-  byId('paper').style.transform = 'rotate(' + ((item?.scanAngle ?? 0) + (scanning && applies ? angle : 0)) + 'deg)';
+  const correction = (item?.scanAngle ?? 0) + (scanning && applies ? angle : 0);
+  byId('paper-crop').classList.toggle('cropping', scanning || correction !== 0);
+  byId('paper').style.transform = 'rotate(' + correction + 'deg)';
   byId('scan-selection').hidden = scope !== 'selected';
   byId('scan-apply').disabled = !angle || (scope === 'selected' && !selected.length);
   byId('scan-undo').disabled = scanUndo?.document !== doc();
@@ -521,7 +531,7 @@ function setWorkspace(next, returnFocus, restoreScroll = true) {
   byId('merge-workspace').hidden = mode !== 'merge';
   byId('page-commands').hidden = mode !== 'edit';
   byId('merge-commands').hidden = mode !== 'merge';
-  byId('paper').hidden = !reading;
+  byId('paper-frame').hidden = !reading;
   for (const id of ['number','zoom','plus','minus','query']) byId(id).disabled = !reading;
   byId('edit').textContent = mode === 'edit' ? '閲覧に戻る' : 'ページを編集';
   if (!reading) clearResults();
@@ -783,6 +793,33 @@ byId('manual-repair').onclick = () => showFileAction('repair');
 byId('scan-angle').oninput = updateScan;
 byId('scan-scope').onchange = updateScan;
 byId('guide-toggle').onchange = updateScan;
+const guide = byId('scan-guide');
+let guidePosition = 50;
+function setGuidePosition(value) {
+  guidePosition = Math.max(0, Math.min(100, Math.round(value)));
+  guide.style.top = guidePosition + '%';
+  guide.setAttribute('aria-valuenow', guidePosition);
+  guide.setAttribute('aria-valuetext', '上端から' + guidePosition + '%');
+}
+function moveGuide(event) {
+  const rect = byId('paper-frame').getBoundingClientRect();
+  if (rect.height) setGuidePosition(100 * (event.clientY - rect.top) / rect.height);
+}
+guide.onpointerdown = event => {
+  if (event.button !== 0) return;
+  guide.focus({preventScroll:true});
+  guide.setPointerCapture(event.pointerId);
+  moveGuide(event);
+};
+guide.onpointermove = event => { if (guide.hasPointerCapture(event.pointerId)) moveGuide(event); };
+guide.onkeydown = event => {
+  const options = {ArrowUp:guidePosition-1, ArrowDown:guidePosition+1,
+    PageUp:guidePosition-10, PageDown:guidePosition+10, Home:0, End:100};
+  if (!(event.key in options)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setGuidePosition(options[event.key]);
+};
 byId('scan-reset').onclick = () => { byId('scan-angle').value = 0; updateScan(); };
 byId('scan-apply').onclick = () => {
   const scope = byId('scan-scope').value;
