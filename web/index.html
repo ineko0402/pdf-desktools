@@ -57,35 +57,15 @@
   <button id="dismiss-error" type="button">閉じる</button>
 </div>
 <header class="view-bar">
-  <nav id="document-tabs" aria-label="開いているファイル"></nav>
-  <button id="view-mode" aria-pressed="false" aria-label="閲覧モード"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-fullscreen"></use></svg> <span>閲覧モード</span></button>
-  <button id="settings-open" type="button" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg> <span>設定</span></button>
-  <div class="reader-toolbar" aria-label="PDFの操作">
-    <div class="reader-commands">
-      <button id="file-menu-toggle" type="button" aria-controls="file-menu" aria-expanded="false">ファイル</button>
-      <button id="toolbar-open" type="button" title="開く（Ctrl+O）"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder_open"></use></svg> 開く</button>
-      <button id="open-search" aria-label="検索" title="検索" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg> <span>検索</span></button>
-      <button id="toolbar-edit" type="button" aria-controls="organizer" aria-pressed="false" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-description"></use></svg> ページを編集</button>
-      <button id="toolbar-files" type="button" aria-controls="files-panel" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg> ページ一覧</button>
-    </div>
-  <form id="page-form" aria-label="ページ移動">
-    <button type="button" data-jump="first" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
-    <button type="button" data-jump="previous" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
-    <input id="page-number" type="text" inputmode="numeric" autocomplete="off" aria-label="移動先のページ番号"><span id="page-total"></span>
-    <button type="button" data-jump="next" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
-    <button type="button" data-jump="last" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
-    <input id="page-slider" type="range" min="1" value="1" aria-label="ページ位置">
-    <div class="zoom-controls" role="group" aria-label="表示">
-      <button type="button" id="zoom-out" aria-label="縮小" title="縮小">−</button>
-    <select id="zoom" aria-label="拡大率">
-      <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
-      <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
-    </select>
-      <button type="button" id="zoom-in" aria-label="拡大" title="拡大">＋</button>
-      <label><input id="reading" type="checkbox"> 連続表示</label>
-    </div>
-  </form>
+  <div class="reader-commands" aria-label="PDFの操作">
+    <button id="file-menu-toggle" type="button" aria-controls="file-menu" aria-expanded="false">ファイル</button>
+    <button id="toolbar-open" type="button" aria-label="PDFを開く" title="PDFを開く（Ctrl+O）"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder_open"></use></svg></button>
+    <button id="toolbar-save" type="button" aria-label="名前を付けて保存" title="名前を付けて保存（F12）" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-save_as"></use></svg></button>
+    <button id="open-search" type="button" aria-label="検索" title="PDF内を検索（Ctrl+F）" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button>
   </div>
+  <nav id="document-tabs" aria-label="開いているファイル"></nav>
+  <button id="view-mode" aria-pressed="false" aria-label="閲覧モード"><svg class="ui-icon" aria-hidden="true"><use href="#icon-fullscreen"></use></svg> <span>閲覧モード</span></button>
+  <button id="settings-open" type="button" aria-label="設定" title="設定"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg></button>
   <nav id="file-menu" aria-label="ファイルの操作" hidden>
     <button type="button" data-command="open-files">開く <kbd>Ctrl+O</kbd></button>
     <button type="button" data-command="recent-open">最近開いたPDF</button>
@@ -97,6 +77,8 @@
     <button type="button" data-command="merge-save">PDFを結合</button>
     <button type="button" data-command="panel-output">抽出・分割・画像出力</button>
     <button type="button" data-command="privacy-open">公開前チェック</button>
+    <hr>
+    <button type="button" id="close-active-document" disabled>文書を閉じる</button>
   </nav>
     <div id="search-bar" hidden>
       <form id="find-form"><input id="query" type="search" aria-label="文書内検索" placeholder="文書内検索"><select id="search-scope" aria-label="検索範囲"><option value="document">表示中のPDF</option><option value="all">開いているPDFすべて</option></select><button id="find" type="submit" aria-label="検索を実行" title="検索を実行"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button><button type="button" id="close-search" aria-label="検索を閉じる">×</button></form>
@@ -162,70 +144,33 @@
 </dialog>
 <div id="context-actions" role="menu" aria-label="操作" hidden></div>
 <main id="workspace">
-  <aside id="files-panel" aria-label="ファイルとページ">
-    <button id="toggle-files" type="button" aria-controls="files-panel"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_close"></use></svg> ファイル一覧を折りたたむ</button>
+  <nav id="sidebar-switch" role="tablist" aria-label="カテゴリ" aria-orientation="vertical">
+    <button type="button" id="sidebar-files" role="tab" aria-selected="false" tabindex="-1" aria-controls="files-panel-content" title="ファイル" data-category="files"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder_open"></use></svg><span>ファイル</span></button>
+    <button type="button" id="sidebar-pages" role="tab" aria-selected="true" tabindex="0" aria-controls="pages-panel-content" title="ページ" data-category="pages"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg><span>ページ</span></button>
+    <button type="button" id="sidebar-stamp" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-stamp" title="書き込み" data-category="stamp"><svg class="ui-icon" aria-hidden="true"><use href="#icon-draw"></use></svg><span>書き込み</span></button>
+    <button type="button" id="sidebar-scan" role="tab" aria-selected="false" tabindex="-1" aria-controls="scan-panel" title="スキャン" data-category="scan"><svg class="ui-icon" aria-hidden="true"><use href="#icon-rotate_right"></use></svg><span>スキャン</span></button>
+    <button type="button" id="sidebar-output" role="tab" aria-selected="false" tabindex="-1" aria-controls="output-content" title="出力" data-category="output"><svg class="ui-icon" aria-hidden="true"><use href="#icon-output"></use></svg><span>出力</span></button>
+  </nav>
+  <aside id="sidebar-content" aria-labelledby="sidebar-title">
+    <div class="sidebar-heading"><h2 id="sidebar-title">ページ</h2><button id="toggle-files" type="button" aria-label="サイドバーを折りたたむ" title="サイドバーを折りたたむ"><svg class="ui-icon" aria-hidden="true"><use href="#icon-left_panel_close"></use></svg></button></div>
+    <div id="files-panel">
+      <section id="files-panel-content" role="tabpanel" aria-labelledby="sidebar-files" hidden>
     <button id="open-files" type="button" title="PDF・PNG・JPEGを開く">
       <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg>
       PDFを開く
     </button>
     <input id="open" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" hidden>
     <button id="recent-open" type="button" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
+        <h3>開いている文書</h3>
+        <div id="files" aria-label="開いているファイル"></div>
+      </section>
+      <section id="pages-panel-content" role="tabpanel" aria-labelledby="sidebar-pages">
     <form id="sidebar-find" role="search" aria-label="表示中のPDFを検索">
       <input id="sidebar-query" type="search" aria-label="PDF内を検索" placeholder="PDF内を検索" required>
       <button id="sidebar-search" type="submit" aria-label="検索" title="表示中のPDFを検索" aria-controls="search-bar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg></button>
     </form>
-    <button id="deskew-open" type="button" aria-controls="deskew-panel" aria-expanded="false">傾き補正</button>
-    <section id="deskew-panel" hidden aria-labelledby="deskew-heading">
-      <div class="row"><strong id="deskew-heading">傾き補正</strong><button type="button" id="deskew-close" aria-label="傾き補正を閉じる">×</button></div>
-      <p class="deskew-note">用紙サイズと倍率を維持します。用紙の外にはみ出す部分は切り取られます。</p>
-      <label for="deskew-angle">補正角度 <output id="deskew-value" for="deskew-angle">0.0°</output></label>
-      <input type="range" id="deskew-angle" min="-8" max="8" step="0.1" value="0">
-      <div class="row"><label><input id="deskew-guide-toggle" type="checkbox" checked> ガイド線を表示</label><button type="button" id="deskew-zero">0°に戻す</button></div>
-      <label for="deskew-scope">適用先</label>
-      <select id="deskew-scope"><option value="page">表示中のページ</option><option value="selected">選んだページ</option><option value="all">このPDFの全ページ</option></select>
-      <fieldset id="deskew-selection" hidden><legend>補正するページ</legend><div id="deskew-pages"></div></fieldset>
-      <button type="button" id="deskew-apply">適用</button>
-    </section>
-    <section id="files-panel-content" role="tabpanel" aria-labelledby="sidebar-files" hidden>
-      <div id="files" aria-label="開いているファイル"></div>
-      <button id="repair-pdf" type="button" aria-haspopup="dialog">PDFを修復</button>
-    </section>
-    <section id="pages-panel-content" role="tabpanel" aria-labelledby="sidebar-pages">
-      <button id="start-organizer" type="button" class="open-panel" aria-controls="organizer">ページを編集</button>
-      <button id="merge-save" type="button" class="open-panel" aria-haspopup="dialog">PDFを結合</button>
-      <div class="segmented" role="group" aria-label="ページ一覧の内容">
-        <button id="show-pages" aria-pressed="true">ページ</button>
-        <button id="show-outline" aria-pressed="false">目次</button>
-      </div>
-      <section id="outline-panel" hidden><ul id="outline"></ul></section>
-    <fieldset id="page-list" aria-label="ページ一覧">
-      <div class="segmented" role="group" aria-label="ページ一覧の表示形式">
-        <button id="thumbnail-view" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button><button id="list-view" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
-      </div>
-      <ol id="pages"></ol>
-    </fieldset>
-    </section>
-  </aside>
-  <div id="files-rail-panel" hidden><button id="files-rail" type="button" aria-label="ファイル・ページ一覧を開く" title="ファイル・ページ一覧を開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-left_panel_open"></use></svg></button><button id="rail-open" aria-label="PDFを開く" title="PDFを開く"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg></button><button id="rail-recent" aria-label="最近開いたPDF" title="最近開いたPDF"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg></button></div>
-  <div id="files-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="ファイル・ページ一覧の幅" aria-controls="files-panel" aria-valuemin="180" aria-valuemax="460" aria-valuenow="235"></div>
-  <div id="preview-pane">
-  <div id="sidebar-switch" class="floating-tools" role="tablist" aria-label="左パネル" aria-orientation="vertical">
-    <button id="sidebar-files" role="tab" aria-selected="false" tabindex="-1" aria-controls="files-panel-content" aria-label="ファイル一覧" title="ファイル一覧"><svg class="ui-icon" aria-hidden="true"><use href="#icon-view_list"></use></svg></button>
-    <button id="sidebar-pages" role="tab" aria-selected="true" aria-controls="pages-panel-content" aria-label="ページ一覧" title="ページ一覧"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid_view"></use></svg></button>
-  </div>
-  <nav id="tools-rail" class="floating-tools" aria-label="ツール"></nav>
-  <section id="preview" tabindex="0" aria-label="PDFプレビュー">
-    <div id="empty">
-      <p>PDFを開くには、ここにドロップしてください。</p>
-      <p>PNG・JPEGをドロップすると、PDFのページとして取り込みます。</p>
-      <button id="empty-open"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg> PDFを開く</button>
-      <button id="empty-recent"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
-    </div>
-    <div id="redaction-banner" hidden>墨消しする範囲をドラッグしてください。 <button id="cancel-redaction">キャンセル</button></div>
-    <section id="organizer" aria-labelledby="organizer-heading" hidden>
-      <div class="organizer-header">
-        <div class="row"><h2 id="organizer-heading" tabindex="-1">ページを編集</h2><button id="organizer-back" type="button">閲覧に戻る</button></div>
-        <p id="organizer-document"></p>
+        <button id="toolbar-edit" type="button" class="open-panel" aria-controls="organizer" aria-pressed="false" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-description"></use></svg> ページを編集</button>
+        <div id="organizer-sidebar" hidden>
         <div class="row">
           <button id="start-insert" type="button" aria-controls="page-edit"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg> 追加</button>
           <button id="start-replace" type="button" aria-controls="page-edit"><svg class="ui-icon" aria-hidden="true"><use href="#icon-swap_horiz"></use></svg> 差し替え</button>
@@ -247,50 +192,39 @@
             <button id="exclude"><svg class="ui-icon" aria-hidden="true"><use href="#icon-delete"></use></svg> 削除</button>
           </div>
         </div>
-      </div>
-      <div class="organizer-layout">
-        <div id="organizer-pages" aria-label="編集中のPDF"></div>
-        <div id="page-edit" hidden>
-          <h3>取り込み元</h3>
-          <label id="edit-file-row">ファイル <input id="edit-file" type="file" accept=".pdf,.png,.jpg,.jpeg"></label>
-          <label id="source-page-row" hidden>使うページ <select id="source-page"></select></label>
-          <label id="insert-position-row" hidden>挿入位置
-            <select id="insert-position"><option value="before">表示ページの前</option><option value="after">表示ページの後</option><option value="end">このファイルの末尾</option></select>
-          </label>
-          <p id="page-edit-summary" aria-live="polite"></p>
-          <div class="thumbnail" id="incoming-preview" hidden></div>
-          <div class="row"><button id="apply-page-edit">適用</button><button id="cancel-page-edit">キャンセル</button></div>
         </div>
-
+        <div id="sidebar-page-navigation">
+<label id="reading-control"><input id="reading" type="checkbox"> 連続表示</label>      <div class="segmented" role="group" aria-label="ページ一覧の内容">
+        <button id="show-pages" aria-pressed="true">ページ</button>
+        <button id="show-outline" aria-pressed="false">目次</button>
       </div>
+      <section id="outline-panel" hidden><ul id="outline"></ul></section>
+    <fieldset id="page-list" aria-label="ページ一覧">
+      <div class="segmented" role="group" aria-label="ページ一覧の表示形式">
+        <button id="thumbnail-view" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-grid_view"></use></svg> サムネイル</button><button id="list-view" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-view_list"></use></svg> 一覧</button>
+      </div>
+      <ol id="pages"></ol>
+    </fieldset>
+        </div>
+      </section>
+      <section id="scan-panel" role="tabpanel" aria-labelledby="sidebar-scan" hidden>
+      <button id="repair-pdf" type="button" aria-haspopup="dialog">PDFを修復</button>
+    <button id="deskew-open" type="button" aria-controls="deskew-panel" aria-expanded="false">傾き補正</button>
+    <section id="deskew-panel" hidden aria-labelledby="deskew-heading">
+      <div class="row"><strong id="deskew-heading">傾き補正</strong><button type="button" id="deskew-close" aria-label="傾き補正を閉じる">×</button></div>
+      <p class="deskew-note">用紙サイズと倍率を維持します。用紙の外にはみ出す部分は切り取られます。</p>
+      <label for="deskew-angle">補正角度 <output id="deskew-value" for="deskew-angle">0.0°</output></label>
+      <input type="range" id="deskew-angle" min="-8" max="8" step="0.1" value="0">
+      <div class="row"><label><input id="deskew-guide-toggle" type="checkbox" checked> ガイド線を表示</label><button type="button" id="deskew-zero">0°に戻す</button></div>
+      <label for="deskew-scope">適用先</label>
+      <select id="deskew-scope"><option value="page">表示中のページ</option><option value="selected">選んだページ</option><option value="all">このPDFの全ページ</option></select>
+      <fieldset id="deskew-selection" hidden><legend>補正するページ</legend><div id="deskew-pages"></div></fieldset>
+      <button type="button" id="deskew-apply">適用</button>
     </section>
-    <div id="sheet" hidden><div class="deskew-paper"><div id="sheet-content"><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div></div>
-      <div id="deskew-guide" role="slider" tabindex="0" aria-label="水平ガイドの位置" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="ドラッグまたは上下キーで移動" hidden><span aria-hidden="true">↕</span></div>
+      </section>
     </div>
-    <div id="reader" hidden></div>
-<section id="merge-workspace" aria-labelledby="merge-heading" hidden>
-  <div class="workspace-heading"><h2 id="merge-heading" tabindex="-1">PDFを結合</h2><button id="merge-cancel" type="button">閲覧に戻る</button></div>
-  <div class="merge-layout">
-    <section aria-labelledby="merge-input-heading"><h3 id="merge-input-heading">結合するPDFと順番</h3><div id="merge-list"></div><p id="merge-status" role="status"></p></section>
-    <section aria-labelledby="merge-preview-heading"><h3 id="merge-preview-heading">結合結果のプレビュー</h3>
-      <div class="thumbnail" id="merge-preview"></div>
-      <p id="merge-page-label" aria-live="polite"></p>
-      <div class="row"><button id="merge-prev" type="button">前のページ</button><button id="merge-next" type="button">次のページ</button></div>
-    </section>
-  </div>
-  <div class="workspace-actions"><button id="merge-export" type="button">結合して保存</button></div>
-</section>
-
-  </section>
-  </div>
-  <aside id="tools" aria-labelledby="tool-title">
-    <button id="collapse" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-right_panel_close"></use></svg> ツールパネルを折りたたむ</button>
-    <h2 id="tool-title">書き込み</h2>
-    <div class="tool-tabs" hidden>
-      <button type="button" id="tab-stamp" role="tab" aria-controls="panel-stamp" data-panel="stamp" title="書き込み"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-draw"></use></svg> <b>書き込み</b></button>
-      <button type="button" id="tab-output" role="tab" aria-controls="panel-output" data-panel="output" title="出力"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-output"></use></svg> <b>出力</b></button>
-    </div>
-    <section class="tool-panel" id="panel-stamp" aria-label="書き込み" hidden>
+    <div id="tools" hidden>
+    <section class="tool-panel" id="panel-stamp" role="tabpanel" aria-labelledby="sidebar-stamp" hidden>
       <div class="segmented writing-modes" role="group" aria-label="書き込みツール">
         <button type="button" data-writing="select" aria-pressed="true">選択・移動</button>
         <button type="button" data-writing="note" aria-pressed="false">テキストボックス</button>
@@ -325,7 +259,10 @@
       <button id="delete-preset">プリセットを削除</button>
       </div></details>
     </section>
+    <div id="output-content" role="tabpanel" aria-labelledby="sidebar-output" hidden>
+    <section id="merge-input" hidden aria-labelledby="merge-input-heading"><h3 id="merge-input-heading">結合するPDFと順番</h3><div id="merge-list"></div><p id="merge-status" role="status"></p></section>
     <section class="tool-panel" id="panel-output" aria-label="出力" hidden>
+      <button id="merge-save" type="button" class="open-panel" aria-controls="merge-workspace"><svg class="ui-icon" aria-hidden="true"><use href="#icon-merge"></use></svg> PDFを結合</button>
       <fieldset><legend>表示中のファイル</legend>
         <p id="active-save-scope"></p>
         <button id="save" title="名前を付けて保存（F12）" aria-keyshortcuts="F12" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-save_as"></use></svg> このファイルを別名保存</button>
@@ -358,7 +295,58 @@
     <p id="privacy-status" role="status"></p>
     <button id="save-public-copy" type="button" disabled>削除を適用して別名保存</button>
 </section>
+    </div>
+    </div>
   </aside>
+  <div id="files-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="サイドバーの幅" aria-controls="sidebar-content" aria-valuemin="180" aria-valuemax="460" aria-valuenow="253"></div>
+  <div id="preview-pane">
+  <section id="preview" tabindex="0" aria-label="PDFプレビュー">
+    <div id="empty">
+      <p>PDFを開くには、ここにドロップしてください。</p>
+      <p>PNG・JPEGをドロップすると、PDFのページとして取り込みます。</p>
+      <button id="empty-open"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-folder_open"></use></svg> PDFを開く</button>
+      <button id="empty-recent"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-history"></use></svg> 最近開いたPDF</button>
+    </div>
+    <div id="redaction-banner" hidden>墨消しする範囲をドラッグしてください。 <button id="cancel-redaction">キャンセル</button></div>
+    <section id="organizer" aria-labelledby="organizer-heading" hidden>
+      <div class="organizer-header">
+        <div class="row"><h2 id="organizer-heading" tabindex="-1">ページを編集</h2><button id="organizer-back" type="button">閲覧に戻る</button></div>
+        <p id="organizer-document"></p>
+      </div>
+      <div class="organizer-layout">
+        <div id="organizer-pages" aria-label="編集中のPDF"></div>
+        <div id="page-edit" hidden>
+          <h3>取り込み元</h3>
+          <label id="edit-file-row">ファイル <input id="edit-file" type="file" accept=".pdf,.png,.jpg,.jpeg"></label>
+          <label id="source-page-row" hidden>使うページ <select id="source-page"></select></label>
+          <label id="insert-position-row" hidden>挿入位置
+            <select id="insert-position"><option value="before">表示ページの前</option><option value="after">表示ページの後</option><option value="end">このファイルの末尾</option></select>
+          </label>
+          <p id="page-edit-summary" aria-live="polite"></p>
+          <div class="thumbnail" id="incoming-preview" hidden></div>
+          <div class="row"><button id="apply-page-edit">適用</button><button id="cancel-page-edit">キャンセル</button></div>
+        </div>
+
+      </div>
+    </section>
+    <div id="sheet" hidden><div class="deskew-paper"><div id="sheet-content"><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div></div>
+      <div id="deskew-guide" role="slider" tabindex="0" aria-label="水平ガイドの位置" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="ドラッグまたは上下キーで移動" hidden><span aria-hidden="true">↕</span></div>
+    </div>
+    <div id="reader" hidden></div>
+<section id="merge-workspace" aria-labelledby="merge-heading" hidden>
+  <div class="workspace-heading"><h2 id="merge-heading" tabindex="-1">PDFを結合</h2><button id="merge-cancel" type="button">閲覧に戻る</button></div>
+  <div class="merge-layout">
+    <section aria-labelledby="merge-preview-heading"><h3 id="merge-preview-heading">結合結果のプレビュー</h3>
+      <div class="thumbnail" id="merge-preview"></div>
+      <p id="merge-page-label" aria-live="polite"></p>
+      <div class="row"><button id="merge-prev" type="button">前のページ</button><button id="merge-next" type="button">次のページ</button></div>
+    </section>
+  </div>
+  <div class="workspace-actions"><button id="merge-export" type="button">結合して保存</button></div>
+</section>
+
+  </section>
+  </div>
 </main>
 <dialog id="delete-pages-dialog" aria-labelledby="delete-pages-heading">
   <form method="dialog">
@@ -370,6 +358,22 @@
 <footer>
   <button id="save-location" hidden></button>
   <span id="status" role="status">開いているPDFはありません。</span>
+  <form id="page-form" aria-label="ページ移動">
+    <button type="button" data-jump="first" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
+    <button type="button" data-jump="previous" aria-label="前のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_left"></use></svg></button>
+    <input id="page-number" type="text" inputmode="numeric" autocomplete="off" aria-label="移動先のページ番号"><span id="page-total"></span>
+    <button type="button" data-jump="next" aria-label="次のページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron_right"></use></svg></button>
+    <button type="button" data-jump="last" aria-label="最終ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-last_page"></use></svg></button>
+    <input id="page-slider" type="range" min="1" value="1" aria-label="ページ位置">
+    <div class="zoom-controls" role="group" aria-label="表示">
+      <button type="button" id="zoom-out" aria-label="縮小" title="縮小">−</button>
+    <select id="zoom" aria-label="拡大率">
+      <option value="fit">幅に合わせて表示</option><option value="whole">1ページ全体を表示</option><option value="0.75">75%</option><option value="1" selected>100%</option>
+      <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
+    </select>
+      <button type="button" id="zoom-in" aria-label="拡大" title="拡大">＋</button>
+    </div>
+  </form>
 </footer>
 </body>
 </html>
