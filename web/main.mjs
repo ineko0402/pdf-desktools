@@ -1,3 +1,4 @@
+import { EncryptedPDFError } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import { createStampFont, defaultStampColor, documentProperties, isShape, normalizeAngle, removeDocumentMetadata } from './pdf.mjs';
 import { composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
@@ -144,6 +145,14 @@ const current = () => edits[pageIndex];
 const pagesFor = id => edits.filter(page => owner(page) === id);
 const visiblePages = () => pagesFor(owner(current()));
 const status = message => { ui.status.textContent = message; };
+let repairNoticeTimer;
+function repairNotice(message) {
+  status(message);
+  clearTimeout(repairNoticeTimer);
+  ui.repairNotice.textContent = message;
+  ui.repairNotice.hidden = false;
+  repairNoticeTimer = setTimeout(() => { ui.repairNotice.hidden = true; }, 6500);
+}
 
 function showError(message) {
   ui.errorPanel.hidden = false;
@@ -256,6 +265,7 @@ function refreshControls() {
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
   refreshPageEditControls();
+  ui.repairPdf.disabled = !host || busy || !sources.get(owner(current()))?.isPdf || redactionMode;
   ui.fileMenuToggle.disabled = busy || merging || redactionMode;
   for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
     const target = document.getElementById(item.dataset.command);
@@ -591,6 +601,34 @@ function askHost(action, payload = {}, files) {
   });
 }
 
+async function validatePdf(data) {
+  const count = await sourcePageCount(data);
+  if (!count) throw new Error('ページがありません。');
+  const task = loadPdf(data);
+  try {
+    const document = await task.promise;
+    if (document.numPages !== count) throw new Error('PDFのページ構成を読み取れません。');
+    await document.getPage(1);
+    return count;
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function repairBytes(data) {
+  if (data.length > 128 * 1024 * 1024) throw new Error('修復できるPDFは128 MiBまでです。');
+  status('PDFを修復しています…');
+  const result = await askHost('repair-pdf', { data: data.toBase64() });
+  const repaired = Uint8Array.fromBase64(result.data);
+  const count = await validatePdf(repaired);
+  return { data: repaired, count, warnings: result.warnings };
+}
+
+function repairFilename(name) {
+  const stem = name.replace(/\.pdf$/i, '');
+  return stem.endsWith('_修復') ? stem + '.pdf' : stem + '_修復.pdf';
+}
+
 async function addFiles(files, nativeIds, options = {}) {
   if (!files.length || merging) return;
   await leaveOrganizer();
@@ -602,13 +640,31 @@ async function addFiles(files, nativeIds, options = {}) {
   const nextSources = new Map(sources);
   const failures = [];
   const opened = [];
+  const repairs = [];
   for (const [index, file] of files.entries()) {
     try {
-      const data = await inputPdf(file.name, new Uint8Array(await file.arrayBuffer()));
-      const count = await sourcePageCount(data);
-      if (!count) throw new Error('ページがありません。');
+      const isPdf = /\.pdf$/i.test(file.name);
+      let data = await inputPdf(file.name, new Uint8Array(await file.arrayBuffer()));
+      let count;
+      let repaired = options.repaired === true;
+      try {
+        count = isPdf ? await validatePdf(data) : await sourcePageCount(data);
+        if (!count) throw new Error('ページがありません。');
+      } catch (error) {
+        if (!isPdf || !host || repaired || error instanceof EncryptedPDFError || error.name === 'PasswordException') throw error;
+        try {
+          const result = await repairBytes(data);
+          ({ data, count } = result);
+          repaired = true;
+          repairs.push(result.warnings);
+        } catch (repairError) {
+          repairNotice('PDFを修復できませんでした。');
+          throw repairError;
+        }
+      }
       const sourceId = ids[index];
-      nextSources.set(sourceId, { data, name: file.name, isPdf: /\.pdf$/i.test(file.name), renameable: registered.includes(sourceId), noRestore: options.noRestore === true });
+      nextSources.set(sourceId, { data, name: file.name, isPdf, repaired, pageCount: count,
+        renameable: !repaired && registered.includes(sourceId), noRestore: options.noRestore === true });
       opened.push(sourceId);
       for (let sourceIndex = 0; sourceIndex < count; sourceIndex++) {
         next.push({ id: crypto.randomUUID(), sourceId, sourceIndex, rotation: 0, stamps: [] });
@@ -640,7 +696,7 @@ async function addFiles(files, nativeIds, options = {}) {
     const addedPages = next.slice(edits.length);
     await commit(next, nextSources, target.id, undefined, alreadyOpen);
     for (const id of opened) {
-      if (nextSources.get(id)?.isPdf) savedDocuments.set(id, addedPages.filter(page => owner(page) === id));
+      if (nextSources.get(id)?.isPdf && !nextSources.get(id).repaired) savedDocuments.set(id, addedPages.filter(page => owner(page) === id));
     }
     savedOrder.push(...addedPages);
     if (host && !options.noHistory && loadRecentFiles().enabled && opened.length) {
@@ -653,7 +709,11 @@ async function addFiles(files, nativeIds, options = {}) {
     if (!alreadyOpen) resetHistory();
     ui.empty.hidden = true;
   }
+  if (repairs.length) repairNotice(repairs.some(Boolean)
+    ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
+    : 'PDFを修復して開きました。別名で保存できます。');
   if (failures.length) showError(`PDFを開く際に確認が必要な項目があります。\n${failures.join('\n')}`);
+  return opened.length;
 }
 
 function refreshFiles() {
@@ -1652,10 +1712,14 @@ function requireNormalOutput(pages) {
 async function outputDocument(action, id) {
   const documentPages = pagesFor(id);
   requireNormalOutput(documentPages);
-  const filename = sources.get(id).name;
-  const data = documentPages.length === edits.length
+  const source = sources.get(id);
+  const filename = source.name;
+  const canCopyRepaired = source.repaired && documentPages.length === source.pageCount
+    && documentPages.every((page, index) => page.sourceId === id && page.sourceIndex === index && !page.rotation && !page.stamps.length);
+  const data = canCopyRepaired ? source.data : documentPages.length === edits.length
     ? await editedOutput() : await composePdf(sources, documentPages, fontData);
-  const result = await askHost(action, { filename, data: data.toBase64(), ...(action === 'save' ? { returnPath: true } : {}) });
+  const result = await askHost(action, { filename, data: data.toBase64(),
+    ...(action === 'save' ? { returnPath: true, ...(source.repaired ? { suggestedFilename: repairFilename(filename) } : {}) } : {}) });
   if (!result) return false;
   if (action === 'save') {
     savedDocuments.set(id, documentPages);
@@ -2139,6 +2203,30 @@ function setFileMenu(open, focus = true) {
   } else if (focus) ui.fileMenuToggle.focus();
 }
 
+ui.repairPdf.onclick = () => {
+  const source = sources.get(owner(current()));
+  if (!source?.isPdf || busy) return;
+  ui.repairDescription.textContent = `${source.name} の修復版を別の文書として開きます。現在の編集は元のタブに残ります。`;
+  ui.repairDialog.returnValue = '';
+  ui.repairDialog.showModal();
+  ui.repairDialog.addEventListener('close', () => {
+    if (ui.repairDialog.returnValue !== 'repair') return;
+    operation(async () => {
+      try {
+        const result = await repairBytes(source.data);
+        const file = new File([result.data], repairFilename(source.name), { type: 'application/pdf' });
+        const opened = await addFiles([file], [crypto.randomUUID()], { repaired: true, noHistory: true, noRestore: true });
+        if (!opened) throw new Error('修復したPDFを開けませんでした。');
+        repairNotice(result.warnings
+          ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
+          : 'PDFを修復しました。別名で保存できます。');
+      } catch (error) {
+        repairNotice('PDFを修復できませんでした。');
+        throw error;
+      }
+    });
+  }, { once: true });
+};
 ui.fileMenuToggle.onclick = () => setFileMenu(ui.fileMenu.hidden);
 ui.toolbarOpen.onclick = () => ui.openFiles.click();
 ui.fileMenu.onclick = event => {

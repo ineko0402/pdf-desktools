@@ -623,7 +623,7 @@ function showFileAction(action) {
   fileAction = action;
   byId('file-title').textContent = actions[action] ?? action;
   byId('file-description').textContent = action === 'repair'
-    ? '表示中のPDFを修復します。修復したPDFは別名で保存できます。'
+    ? '修復版を別の文書として開きます。現在の編集は元のタブに残ります。'
     : '操作の配置を確認するための画面です。';
   byId('sample-choice').hidden = action !== 'open';
   const template = byId(fields[action] + '-fields');

@@ -59,6 +59,11 @@ internal sealed class DeskForm : Form
         editor.KeyDown += HandleEditorKeyDown;
         FormClosing += (_, args) =>
         {
+            if (args.CloseReason == CloseReason.UserClosing && repairingPdf)
+            {
+                args.Cancel = true;
+                return;
+            }
             if (args.CloseReason == CloseReason.UserClosing && hasUnsavedEdits)
                 args.Cancel = MessageBox.Show(this, "未保存の編集があります。編集中の変更を破棄して終了しますか？",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes;
@@ -111,7 +116,9 @@ internal sealed class DeskForm : Form
         BeginInvoke(() => HandleOutput(json, paths));
     }
 
-    private void HandleOutput(string json, string?[] paths)
+    private bool repairingPdf;
+
+    private async void HandleOutput(string json, string?[] paths)
     {
         string? requestId = null;
         try
@@ -127,7 +134,13 @@ internal sealed class DeskForm : Form
             if (root.TryGetProperty("requestId", out var request))
                 requestId = request.GetString();
             if (requestId is not null)
-                Respond(requestId, HandleRequest(action, root, paths), null);
+            {
+                repairingPdf = action == "repair-pdf";
+                var result = repairingPdf
+                    ? await RepairPdf(root)
+                    : HandleRequest(action, root, paths);
+                Respond(requestId, result, null);
+            }
         }
         catch (Exception error)
         {
@@ -136,8 +149,19 @@ internal sealed class DeskForm : Form
         }
         finally
         {
+            repairingPdf = false;
             handlingOutput = false;
         }
+    }
+
+    private static async Task<object> RepairPdf(JsonElement request)
+    {
+        var encoded = request.GetProperty("data").GetString();
+        if (string.IsNullOrEmpty(encoded) || encoded.Length > PdfRepair.MaxBase64Length)
+            throw new IOException("修復できるPDFは128 MiBまでです。");
+        var executable = Path.Combine(AppContext.BaseDirectory, "qpdf", "qpdf.exe");
+        var result = await Task.Run(() => PdfRepair.RewriteAsync(executable, Convert.FromBase64String(encoded)));
+        return new { data = Convert.ToBase64String(result.Data), warnings = result.Warnings };
     }
 
     private object? HandleRequest(string? action, JsonElement request, string?[] paths)
