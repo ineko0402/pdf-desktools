@@ -20,6 +20,18 @@ export async function sourcePageCount(data) {
   return (await PDFDocument.load(data, { updateMetadata: false })).getPageCount();
 }
 
+export async function checkDeskewPages(sources, pages) {
+  const documents = new Map();
+  for (const page of pages) {
+    if (!documents.has(page.sourceId)) {
+      documents.set(page.sourceId, await PDFDocument.load(sources.get(page.sourceId).data, { updateMetadata: false }));
+    }
+    if (documents.get(page.sourceId).getPage(page.sourceIndex).node.Annots()?.size()) {
+      throw new Error('リンク・注釈・フォームがあるページは傾き補正できません。適用するページを確認してください。');
+    }
+  }
+}
+
 export async function composePdf(sources, pages, fontData) {
   const documents = new Map();
   for (const { sourceId } of pages) {

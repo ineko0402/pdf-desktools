@@ -1,4 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
+import { deskewMatrix } from './deskew.mjs';
 
 export async function rasterPublicCopy(pdf, pages, rectangles) {
   if (pdf.numPages !== pages.length) throw new Error('墨消し範囲と出力ページが一致しません。');
@@ -15,12 +16,15 @@ export async function rasterPublicCopy(pdf, pages, rectangles) {
     const context = canvas.getContext('2d');
     context.fillStyle = '#000';
     for (const rectangle of rectangles.get(edit.id) ?? []) {
-      const [x1, y1] = view.convertToViewportPoint(rectangle[0], rectangle[1]);
-      const [x2, y2] = view.convertToViewportPoint(rectangle[2], rectangle[3]);
-      const left = Math.max(0, Math.floor(Math.min(x1, x2)));
-      const top = Math.max(0, Math.floor(Math.min(y1, y2)));
-      const right = Math.min(canvas.width, Math.ceil(Math.max(x1, x2)));
-      const bottom = Math.min(canvas.height, Math.ceil(Math.max(y1, y2)));
+      const [x1, y1, x2, y2] = rectangle;
+      const matrix = edit.deskew ? deskewMatrix(page.view, edit.deskew) : [1, 0, 0, 1, 0, 0];
+      const [a, b, c, d, e, f] = matrix;
+      const corners = [[x1, y1], [x1, y2], [x2, y1], [x2, y2]].map(([x, y]) =>
+        view.convertToViewportPoint(a * x + c * y + e, b * x + d * y + f));
+      const left = Math.max(0, Math.floor(Math.min(...corners.map(([x]) => x))));
+      const top = Math.max(0, Math.floor(Math.min(...corners.map(([, y]) => y))));
+      const right = Math.min(canvas.width, Math.ceil(Math.max(...corners.map(([x]) => x))));
+      const bottom = Math.min(canvas.height, Math.ceil(Math.max(...corners.map(([, y]) => y))));
       if (right <= left || bottom <= top) throw new Error(`${index + 1}ページ目の墨消し範囲が無効です。`);
       context.fillRect(left, top, right - left, bottom - top);
     }

@@ -1,7 +1,8 @@
 import { EncryptedPDFError } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import { createStampFont, defaultStampColor, documentProperties, isShape, normalizeAngle, removeDocumentMetadata } from './pdf.mjs';
-import { composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
+import { deskewScale, transformDeskew } from './deskew.mjs';
+import { checkDeskewPages, composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
 
 import { stampLayer } from './stamp-layer.mjs';
 import { addTextLayer, readerPage } from './reader.mjs';
@@ -154,6 +155,133 @@ function repairNotice(message) {
   repairNoticeTimer = setTimeout(() => { ui.repairNotice.hidden = true; }, 6500);
 }
 
+let deskewPageId;
+let deskewDocumentId;
+let guidePosition = 50;
+const deskewSelected = new Set();
+
+function displayDeskew() {
+  return !ui.deskewPanel.hidden && deskewPageId === current()?.id
+    ? Number(ui.deskewAngle.value) : current()?.deskew ?? 0;
+}
+
+function setGuidePosition(value) {
+  guidePosition = Math.max(0, Math.min(100, Math.round(value)));
+  ui.deskewGuide.style.top = `${guidePosition}%`;
+  ui.deskewGuide.setAttribute('aria-valuenow', guidePosition);
+  ui.deskewGuide.setAttribute('aria-valuetext', `上端から${guidePosition}%`);
+}
+
+function moveGuide(event) {
+  const rect = ui.sheet.getBoundingClientRect();
+  if (rect.height) setGuidePosition(100 * (event.clientY - rect.top) / rect.height);
+}
+
+ui.deskewGuide.onpointerdown = event => {
+  if (event.button !== 0 || busy) return;
+  ui.deskewGuide.focus({ preventScroll: true });
+  ui.deskewGuide.setPointerCapture(event.pointerId);
+  moveGuide(event);
+};
+ui.deskewGuide.onpointermove = event => {
+  if (ui.deskewGuide.hasPointerCapture(event.pointerId)) moveGuide(event);
+};
+ui.deskewGuide.onkeydown = event => {
+  const positions = { ArrowUp: guidePosition - 1, ArrowDown: guidePosition + 1,
+    PageUp: guidePosition - 10, PageDown: guidePosition + 10, Home: 0, End: 100 };
+  if (!(event.key in positions)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setGuidePosition(positions[event.key]);
+};
+
+function deskewTargets() {
+  const scope = ui.deskewScope.value;
+  if (scope === 'page') return current() ? [current()] : [];
+  return visiblePages().filter(page => scope === 'all' || deskewSelected.has(page.id));
+}
+
+function syncDeskew() {
+  const open = !ui.deskewPanel.hidden && Boolean(current());
+  if (open && deskewDocumentId !== owner(current())) {
+    deskewDocumentId = owner(current());
+    deskewSelected.clear();
+  }
+  if (open && deskewPageId !== current().id) {
+    deskewPageId = current().id;
+    ui.deskewAngle.value = current().deskew ?? 0;
+  }
+  if (open && ui.deskewScope.value === 'selected') {
+    const pages = visiblePages();
+    const signature = pages.map(page => page.id).join('/');
+    if (ui.deskewPages.dataset.pages !== signature) {
+      ui.deskewPages.dataset.pages = signature;
+      ui.deskewPages.replaceChildren(...pages.map((page, index) => {
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = deskewSelected.has(page.id);
+        checkbox.onchange = () => {
+          if (checkbox.checked) deskewSelected.add(page.id);
+          else deskewSelected.delete(page.id);
+          syncDeskew();
+        };
+        label.append(checkbox, ` ${index + 1}`);
+        return label;
+      }));
+    }
+  }
+  ui.deskewSelection.hidden = ui.deskewScope.value !== 'selected';
+  const draft = Number(ui.deskewAngle.value);
+  ui.deskewValue.value = `${draft.toFixed(1)}°`;
+  ui.deskewApply.disabled = !open || busy || !deskewTargets().some(page => (page.deskew ?? 0) !== draft);
+  ui.deskewGuide.hidden = !open || !ui.deskewGuideToggle.checked;
+  if (viewport) transformDeskew(ui.sheetContent, viewport.width, viewport.height, displayDeskew());
+}
+
+function closeDeskew() {
+  if (ui.deskewPanel.hidden) return;
+  ui.deskewPanel.hidden = true;
+  ui.deskewOpen.setAttribute('aria-expanded', 'false');
+  deskewPageId = undefined;
+  syncDeskew();
+}
+
+ui.deskewOpen.onclick = () => {
+  if (!ui.deskewPanel.hidden) {
+    closeDeskew();
+    return;
+  }
+  operation(async () => {
+    if (panelStateBeforeReading) toggleViewMode();
+    if (ui.reading.checked) {
+      ui.reading.checked = false;
+      await changeReading(false);
+    }
+    setPanels(true, !ui.tools.hidden);
+    placing = false;
+    ui.deskewPanel.hidden = false;
+    ui.deskewOpen.setAttribute('aria-expanded', 'true');
+    setGuidePosition(guidePosition);
+    syncDeskew();
+    ui.deskewAngle.focus();
+  });
+};
+ui.deskewClose.onclick = () => { closeDeskew(); ui.deskewOpen.focus(); };
+ui.deskewAngle.oninput = ui.deskewScope.onchange = ui.deskewGuideToggle.onchange = syncDeskew;
+ui.deskewZero.onclick = () => { ui.deskewAngle.value = 0; syncDeskew(); };
+ui.deskewApply.onclick = () => operation(async () => {
+  const angle = Number(ui.deskewAngle.value);
+  const targets = deskewTargets().filter(page => (page.deskew ?? 0) !== angle);
+  if (!targets.length) return;
+  if (angle) await checkDeskewPages(sources, targets);
+  const ids = new Set(targets.map(page => page.id));
+  deskewPageId = undefined;
+  await commit(edits.map(page => ids.has(page.id) ? { ...page, deskew: angle } : page),
+    sources, current().id, selected?.id, true);
+  status(`${targets.length}ページに傾き補正を適用しました。`);
+});
+
 function showError(message) {
   ui.errorPanel.hidden = false;
   ui.errorMessage.textContent = message;
@@ -265,6 +393,9 @@ function refreshControls() {
   ui.edit.disabled = ui.delete.disabled = busy || !selected;
   refreshScopeSummary();
   refreshPageEditControls();
+  if (!ui.deskewPanel.hidden && (inWorkspace || redactionMode || ui.reading.checked || !current())) closeDeskew();
+  ui.deskewOpen.disabled = busy || !current() || inWorkspace || redactionMode;
+  syncDeskew();
   ui.repairPdf.disabled = !host || busy || !sources.get(owner(current()))?.isPdf || redactionMode;
   ui.fileMenuToggle.disabled = busy || merging || redactionMode;
   for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
@@ -313,6 +444,7 @@ function drawMarkers() {
     marker.style.top = `${y}px`;
     marker.onclick = () => chooseStamp(stamp);
     marker.onpointerdown = event => {
+      if (!ui.deskewPanel.hidden) return;
       if (busy || event.button !== 0) return;
       event.stopPropagation();
       const shape = [...ui.stampPreview.querySelectorAll('[data-stamp]')].find(node => node.dataset.stamp === stamp.id);
@@ -396,6 +528,7 @@ async function render(edit, sourceMap) {
   ui.canvas = canvas;
   ui.stampPreview.replaceChildren(layer);
   viewport = view;
+  transformDeskew(ui.sheetContent, view.width, view.height, edit.deskew);
   ui.sheet.hidden = ui.reading.checked;
   renderRedactions(edit.id);
 }
@@ -503,6 +636,7 @@ function resetHistory() {
 async function replayHistory(from, to) {
   const next = from.at(-1);
   const before = snapshot();
+  deskewPageId = undefined;
   await commit(next.pages, next.sources, next.activeId, next.stampId);
   from.pop();
   to.push(before);
@@ -554,10 +688,17 @@ async function update(change, selectionId, rotate = false) {
 }
 
 function position(event) {
-  const rect = ui.canvas.getBoundingClientRect();
-  const x = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
-  const y = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
-  const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+  const rect = ui.sheet.getBoundingClientRect();
+  const { width, height } = viewport;
+  const angle = current()?.deskew ?? 0;
+  const scale = deskewScale(width, height, angle);
+  const radians = angle * Math.PI / 180;
+  const dx = (event.clientX - rect.left - width / 2) / scale;
+  const dy = (event.clientY - rect.top - height / 2) / scale;
+  const x = Math.cos(radians) * dx + Math.sin(radians) * dy + width / 2;
+  const y = -Math.sin(radians) * dx + Math.cos(radians) * dy + height / 2;
+  const [pdfX, pdfY] = viewport.convertToPdfPoint(
+    Math.max(0, Math.min(width, x)), Math.max(0, Math.min(height, y)));
   return { x: pdfX, y: pdfY };
 }
 
@@ -831,7 +972,11 @@ async function drawThumbnail(edit, target, sourceMap = sources) {
   target.style.width = `min(100%, ${view.width}px)`;
   target.style.aspectRatio = `${view.width} / ${view.height}`;
   const number = target.querySelector('.thumbnail-number');
-  target.replaceChildren(...(number ? [canvas, layer, number] : [canvas, layer]));
+  const content = document.createElement('div');
+  content.className = 'deskew-thumbnail';
+  content.append(canvas, layer);
+  transformDeskew(content, view.width, view.height, edit.deskew);
+  target.replaceChildren(content, ...(number ? [number] : []));
 }
 
 const thumbnailEdits = new WeakMap();
@@ -973,7 +1118,7 @@ function refreshPages() {
     entry.grip.hidden = !organizerOwner || Boolean(pageEdit);
     entry.grip.setAttribute('aria-label', `${index + 1}ページ目を移動`);
     const old = thumbnailEdits.get(entry.thumbnail);
-    if (entry.thumbnail.dataset.stale || old?.sourceId !== page.sourceId || old?.sourceIndex !== page.sourceIndex || old?.rotation !== page.rotation || old?.stamps !== page.stamps) {
+    if (entry.thumbnail.dataset.stale || old?.sourceId !== page.sourceId || old?.sourceIndex !== page.sourceIndex || old?.rotation !== page.rotation || old?.deskew !== page.deskew || old?.stamps !== page.stamps) {
       delete entry.thumbnail.dataset.stale;
       thumbnailEdits.set(entry.thumbnail, page);
       thumbnailVisibility.observe(entry.thumbnail);
@@ -1477,12 +1622,13 @@ for (const button of writingButtons) {
 }
 ui.stamps.onchange = () => chooseStamp(current().stamps.find(stamp => stamp.id === ui.stamps.value));
 ui.add.onclick = () => {
+  closeDeskew();
   placing = true;
   refreshControls();
   status('プレビュー上でスタンプの位置をクリックしてください。');
 };
 ui.sheet.onclick = event => {
-  if (redactionMode || !placing || event.target !== ui.canvas) return;
+  if (redactionMode || !ui.deskewPanel.hidden || !placing || event.target !== ui.canvas) return;
   operation(() => {
     const stamp = { id: crypto.randomUUID(), ...stampFields(), ...position(event), angle: viewport.rotation };
     return update(edit => edit.stamps.push(stamp), stamp.id);
@@ -1630,6 +1776,7 @@ function finishRedaction() {
 }
 
 ui.planRedaction.onclick = () => {
+  closeDeskew();
   ui.privacyPanel.hidden = true;
   operation(async () => {
     if (ui.reading.checked) {
@@ -1715,7 +1862,7 @@ async function outputDocument(action, id) {
   const source = sources.get(id);
   const filename = source.name;
   const canCopyRepaired = source.repaired && documentPages.length === source.pageCount
-    && documentPages.every((page, index) => page.sourceId === id && page.sourceIndex === index && !page.rotation && !page.stamps.length);
+    && documentPages.every((page, index) => page.sourceId === id && page.sourceIndex === index && !page.rotation && !page.deskew && !page.stamps.length);
   const data = canCopyRepaired ? source.data : documentPages.length === edits.length
     ? await editedOutput() : await composePdf(sources, documentPages, fontData);
   const result = await askHost(action, { filename, data: data.toBase64(),
@@ -2061,7 +2208,7 @@ async function refreshReader() {
       observer.unobserve(target);
       const { edit, page, view } = views[Number(target.dataset.view)];
       stampLayer(edit.stamps, view, previewFont)
-        .then(layer => readerPage(page, view, target, layer))
+        .then(layer => readerPage(page, view, target, layer, edit.deskew))
         .then(layer => {
           if (!target.isConnected) return;
           mountedText.set(edit.id, layer);
@@ -2330,6 +2477,12 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (document.querySelector('dialog[open]') || organizerOwner) return;
+  if (event.key === 'Escape' && !ui.deskewPanel.hidden) {
+    event.preventDefault();
+    closeDeskew();
+    ui.deskewOpen.focus();
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
     ui.save.click();
@@ -2662,6 +2815,7 @@ function setPanels(files, tools) {
   ui.workspace.classList.toggle('files-hidden', !files);
   ui.workspace.classList.toggle('tools-hidden', !tools);
   ui.filesPanel.hidden = ui.filesDivider.hidden = !files;
+  if (!files) closeDeskew();
   ui.toolbarFiles.setAttribute('aria-pressed', String(files));
   ui.toolbarFiles.disabled = reading || merging || Boolean(organizerOwner) || redactionMode;
   ui.tools.hidden = !tools;
@@ -2684,6 +2838,7 @@ ui.toolbarFiles.onclick = () => {
   else setPanels(false, !ui.tools.hidden);
 };
 ui.toggleFiles.onclick = () => {
+  closeDeskew();
   setPanels(false, !ui.tools.hidden);
   ui.filesRail.focus();
 };

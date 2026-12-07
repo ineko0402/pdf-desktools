@@ -1,5 +1,6 @@
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, degrees, rgb } from 'pdf-lib';
+import { clip, concatTransformationMatrix, endPath, PDFContentStream, popGraphicsState, pushGraphicsState, rectangle, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { deskewMatrix } from './deskew.mjs';
 
 export const defaultStampColor = '#bf121c';
 
@@ -127,6 +128,27 @@ export async function applyEdits(document, edits, fontData) {
           rotate: degrees(stamp.angle),
           color, opacity,
         });
+      }
+    }
+    if (edit.deskew) {
+      if (page.node.Annots()?.size()) throw new Error('リンク・注釈・フォームがあるページは傾き補正できません。');
+      const media = page.getMediaBox();
+      const crop = page.getCropBox();
+      const left = Math.max(media.x, crop.x);
+      const bottom = Math.max(media.y, crop.y);
+      const right = Math.min(media.x + media.width, crop.x + crop.width);
+      const top = Math.min(media.y + media.height, crop.y + crop.height);
+      const box = right > left && top > bottom ? [left, bottom, right, top]
+        : [media.x, media.y, media.x + media.width, media.y + media.height];
+      page.node.normalize();
+      if (page.node.Contents()) {
+        const ctx = document.context;
+        const start = ctx.register(PDFContentStream.of(ctx.obj({}), [
+          pushGraphicsState(), concatTransformationMatrix(...deskewMatrix(box, edit.deskew)),
+          rectangle(box[0], box[1], box[2] - box[0], box[3] - box[1]), clip(), endPath(),
+        ]));
+        const end = ctx.register(PDFContentStream.of(ctx.obj({}), [popGraphicsState()]));
+        page.node.wrapContentStreams(start, end);
       }
     }
   }

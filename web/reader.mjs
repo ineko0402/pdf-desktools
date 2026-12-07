@@ -1,13 +1,18 @@
 import { TextLayer } from 'pdfjs-dist';
+import { transformDeskew } from './deskew.mjs';
 
-export async function readerPage(page, view, target, overlay) {
+export async function readerPage(page, view, target, overlay, angle) {
   const canvas = document.createElement('canvas');
   const density = window.devicePixelRatio || 1;
   canvas.width = Math.ceil(view.width * density);
   canvas.height = Math.ceil(view.height * density);
   await page.render({ canvas, viewport: view, transform: [density, 0, 0, density, 0, 0] }).promise;
   const text = document.createElement('div');
-  target.replaceChildren(canvas, overlay, text);
+  const content = document.createElement('div');
+  content.className = 'deskew-reader-content';
+  content.append(canvas, overlay, text);
+  transformDeskew(content, view.width, view.height, angle);
+  target.replaceChildren(content);
   return addTextLayer(page, view, text);
 }
 

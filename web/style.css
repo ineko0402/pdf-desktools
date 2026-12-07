@@ -417,3 +417,23 @@ main.central-workspace { --files-track:0px; --divider-width:0px; --tools-width:0
   color: CanvasText;
   box-shadow: 0 2px 10px #18273d35;
 }
+
+#sheet { background: white; }
+#sheet-content, .deskew-thumbnail, .deskew-reader-content { position: relative; overflow: clip; }
+.deskew-thumbnail, .deskew-reader-content { width: 100%; height: 100%; }
+#deskew-panel { display: grid; gap: 7px; border-block: 1px solid var(--reader-line); padding-block: 8px; }
+#deskew-panel[hidden] { display: none; }
+#deskew-panel input[type=range] { width: 100%; min-width: 0; }
+#deskew-pages { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+#deskew-guide {
+  position: absolute; inset-inline: 0; height: 26px; translate: 0 -50%;
+  z-index: 3; cursor: ns-resize; touch-action: none;
+}
+#deskew-guide::before {
+  content: ''; position: absolute; inset: 50% 0 auto;
+  border-top: 2px dashed #1465d0; box-shadow: 0 1px white;
+}
+#deskew-guide span {
+  position: absolute; right: 4px; top: 1px; min-width: 24px; height: 24px;
+  border-radius: 4px; background: #174f9c; color: white; text-align: center;
+}
