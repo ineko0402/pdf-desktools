@@ -90,7 +90,7 @@
     <button type="button" data-command="open-files">開く <kbd>Ctrl+O</kbd></button>
     <button type="button" data-command="recent-open">最近開いたPDF</button>
     <button type="button" data-command="save">名前を付けて保存 <kbd>F12</kbd></button>
-    <button type="button" data-command="print">印刷</button>
+    <button id="print" type="button" aria-keyshortcuts="Control+P" disabled>印刷 <kbd>Ctrl+P</kbd></button>
     <button type="button" data-command="repair-pdf">PDFを修復</button>
     <button type="button" data-command="deskew-open">傾き補正</button>
     <hr>
@@ -329,7 +329,6 @@
       <fieldset><legend>表示中のファイル</legend>
         <p id="active-save-scope"></p>
         <button id="save" title="名前を付けて保存（F12）" aria-keyshortcuts="F12" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-save_as"></use></svg> このファイルを別名保存</button>
-        <button id="print" disabled><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-print"></use></svg> 印刷用PDFを開く</button>
       </fieldset>
       <button id="privacy-open" class="open-panel" aria-controls="privacy-panel">公開前チェックを開く</button>
       <fieldset><legend>範囲を指定して出力</legend>

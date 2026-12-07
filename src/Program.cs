@@ -72,12 +72,18 @@ internal sealed class DeskForm : Form
 
     private void HandleEditorKeyDown(object? sender, KeyEventArgs args)
     {
-        if (args.KeyData != Keys.F12) return;
+        var command = args.KeyData switch
+        {
+            Keys.F12 => "save-as",
+            Keys.Control | Keys.P => "print",
+            _ => null
+        };
+        if (command is null) return;
         args.SuppressKeyPress = true;
         if (handlingOutput) return;
 
         // The browser is blocked during the WebView2 accelerator callback.
-        BeginInvoke(() => editor.CoreWebView2?.PostWebMessageAsJson("""{ "command": "save-as" }"""));
+        BeginInvoke(() => editor.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { command })));
     }
 
     private async void InitializeEditor(object? sender, EventArgs args)
@@ -175,7 +181,7 @@ internal sealed class DeskForm : Form
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
-                return "印刷用ウィンドウを閉じました。FAXの送信状況はPC-FAX側で確認してください。";
+                return "印刷用ウィンドウを閉じました。";
             case "register":
                 var ids = request.GetProperty("ids").EnumerateArray().Select(id => id.GetString()!).ToArray();
                 for (var i = 0; i < ids.Length && i < paths.Length; i++)
