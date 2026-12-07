@@ -403,3 +403,17 @@ main.central-workspace { --files-track:0px; --divider-width:0px; --tools-width:0
 @media (hover: hover) and (pointer: fine) {
   #pages li:not(:hover):not(:focus-within) .thumbnail-actions { opacity: 0; pointer-events: none; }
 }
+
+#repair-notice {
+  position: fixed;
+  right: 18px;
+  bottom: 46px;
+  z-index: 30;
+  max-width: min(440px, calc(100vw - 36px));
+  padding: 10px 14px;
+  border: 1px solid var(--reader-main);
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 2px 10px #18273d35;
+}

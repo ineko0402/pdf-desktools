@@ -5,7 +5,8 @@ internal static class PortableUpdate
     private static readonly string[] RequiredFiles =
     [
         "PdfDeskTools.exe", "PdfDeskTools.dll", "PdfDeskTools.runtimeconfig.json", "WebView2Loader.dll",
-        "Web/index.html", "Web/main.mjs", "Web/pdf.worker.mjs", "Web/NotoSansJP.ttf", "Web/NotoSerifJP.ttf"
+        "Web/index.html", "Web/main.mjs", "Web/pdf.worker.mjs", "Web/NotoSansJP.ttf", "Web/NotoSerifJP.ttf",
+        "qpdf/qpdf.exe", "qpdf/qpdf30.dll", "qpdf/qpdf-LICENSE.txt", "qpdf/qpdf-NOTICE.md"
     ];
 
     internal static int Show()

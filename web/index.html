@@ -91,6 +91,7 @@
     <button type="button" data-command="recent-open">最近開いたPDF</button>
     <button type="button" data-command="save">名前を付けて保存 <kbd>F12</kbd></button>
     <button type="button" data-command="print">印刷</button>
+    <button type="button" data-command="repair-pdf">PDFを修復</button>
     <hr>
     <button type="button" data-command="merge-save">PDFを結合</button>
     <button type="button" data-command="panel-output">抽出・分割・画像出力</button>
@@ -101,6 +102,14 @@
       <div id="search-results" hidden><span id="match-count" aria-live="polite"></span><button id="previous-match">前の一致</button><button id="next-match">次の一致</button></div>
     </div>
 </header>
+<div id="repair-notice" role="status" hidden></div>
+<dialog id="repair-dialog" aria-labelledby="repair-title" aria-describedby="repair-description">
+  <form method="dialog">
+    <h2 id="repair-title">PDFを修復</h2>
+    <p id="repair-description"></p>
+    <div class="row"><button value="cancel" autofocus>キャンセル</button><button value="repair">修復する</button></div>
+  </form>
+</dialog>
 <dialog id="close-document-dialog" aria-labelledby="close-document-title">
   <form method="dialog">
     <h2 id="close-document-title">PDFを閉じる</h2>
@@ -166,6 +175,7 @@
     </form>
     <section id="files-panel-content" role="tabpanel" aria-labelledby="sidebar-files" hidden>
       <div id="files" aria-label="開いているファイル"></div>
+      <button id="repair-pdf" type="button" aria-haspopup="dialog">PDFを修復</button>
     </section>
     <section id="pages-panel-content" role="tabpanel" aria-labelledby="sidebar-pages">
       <button id="start-organizer" type="button" class="open-panel" aria-controls="organizer">ページを編集</button>

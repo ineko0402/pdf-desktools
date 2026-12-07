@@ -21,6 +21,11 @@ jobs:
       - run: npm run fixtures
       - run: npm run build
       - run: dotnet publish src/PdfDeskTools.csproj -c Release -r win-x64 --self-contained false -o artifacts/windows
+      - name: Bundle qpdf
+        shell: pwsh
+        run: ./packaging/Install-Qpdf.ps1 -Destination artifacts/windows/qpdf
+      - name: Test PDF repair
+        run: dotnet run --project tests/pdf-repair/PdfRepair.Tests.csproj -c Release -- artifacts/windows/qpdf/qpdf.exe
       - name: Test portable update
         run: dotnet run --project tests/portable-update/PortableUpdate.Tests.csproj -c Release
       - name: Include the portable updater
@@ -29,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path "artifacts/Update-PdfDeskTools.cmd")) { throw "Missing updater launcher" }
-          foreach ($file in @('PdfDeskTools.exe', 'WebView2Loader.dll', 'Web/index.html', 'Web/main.mjs', 'Web/pdf.worker.mjs', 'Web/NotoSansJP.ttf', 'Web/NotoSerifJP.ttf')) {
+          foreach ($file in @('PdfDeskTools.exe', 'WebView2Loader.dll', 'Web/index.html', 'Web/main.mjs', 'Web/pdf.worker.mjs', 'Web/NotoSansJP.ttf', 'Web/NotoSerifJP.ttf', 'qpdf/qpdf.exe', 'qpdf/qpdf-LICENSE.txt')) {
             if (!(Test-Path "artifacts/windows/$file")) { throw "Missing $file" }
           }
       - uses: actions/upload-artifact@v7
