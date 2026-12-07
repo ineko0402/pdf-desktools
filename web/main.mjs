@@ -311,6 +311,8 @@ const mediator = createMediator({
     documentId: owner(current()),
     canUseHost: Boolean(host),
     editingPages: Boolean(organizerOwner),
+    selectingPages: Boolean(selectionMode),
+    get thumbnailPageIds() { return (selectionMode === 'output' ? edits : visiblePages()).map(page => page.id); },
     merging,
     markingRedaction: redactionMode,
     busy,
@@ -320,12 +322,30 @@ const mediator = createMediator({
     if (!ui.fileMenu.hidden) setFileMenu(false);
     return outputDocument('print', id);
   }),
+  openOrganizer: () => operation(openOrganizer),
+  returnFromOrganizer: () => operation(async () => {
+    await returnFromOrganizer();
+    ui.toolbarEdit.focus();
+  }),
+  openMerge: showMerge,
+  returnFromMerge: () => {
+    leaveMerge();
+    ui.fileMenuToggle.focus();
+  },
+  selectPage: id => operation(() => selectThumbnailPage(id)),
+  editThumbnail: (type, id) => operation(() => editThumbnail(type, id)),
+  rotatePage: (id, angle) => operation(() => rotateDocumentPages(new Set([id]), angle)),
+  deletePage: id => operation(async () => {
+    if (await deleteDocumentPages(new Set([id]))) {
+      thumbnailRows.get(current()?.id)?.button.focus({ preventScroll:true });
+    }
+  }),
 });
 mountRoot(root, mediator);
 
 function refreshControls() {
-  for (const name of ['save', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps', 'startOrganizer',
-    'rotation', 'mergeSave', 'startInsert', 'startReplace', 'filename', 'color', 'export', 'extract', 'split',
+  for (const name of ['save', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps',
+    'rotation', 'startInsert', 'startReplace', 'filename', 'color', 'export', 'extract', 'split',
     'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current() || redactionMode;
   }
@@ -334,8 +354,10 @@ function refreshControls() {
   const inWorkspace = Boolean(organizerOwner) || merging;
   ui.print.disabled = mediator.printPresentation().disabled;
   ui.pageForm.hidden = !current() || inWorkspace;
-  ui.toolbarEdit.disabled = busy || !current() || redactionMode || merging;
-  ui.toolbarEdit.setAttribute('aria-pressed', String(Boolean(organizerOwner)));
+  const workspaceView = mediator.workspacePresentation();
+  ui.startOrganizer.disabled = ui.toolbarEdit.disabled = workspaceView.editDisabled;
+  ui.toolbarEdit.setAttribute('aria-pressed', String(workspaceView.editingPages));
+  ui.mergeSave.disabled = workspaceView.mergeDisabled;
   ui.mergeWorkspace.inert = busy;
   ui.documentTabs.inert = merging || redactionMode;
   ui.toolbarFiles.disabled = inWorkspace || redactionMode || Boolean(panelStateBeforeReading);
@@ -343,11 +365,12 @@ function refreshControls() {
   ui.undo.disabled = busy || !undoStack.length || Boolean(pageEdit);
   ui.redo.disabled = busy || !redoStack.length || Boolean(pageEdit);
   const list = visiblePages();
+  const thumbnailView = mediator.thumbnailPresentation(list.length);
   for (const { actions, commands } of thumbnailRows.values()) {
-    actions.hidden = inWorkspace || redactionMode || Boolean(selectionMode);
+    actions.hidden = thumbnailView.hidden;
     for (const { command, angle } of commands) {
-      command.setAttribute('aria-disabled', String(busy || (!angle && list.length <= 1)));
-      command.disabled = !angle && list.length <= 1;
+      command.disabled = !angle && thumbnailView.deleteDisabled;
+      command.setAttribute('aria-disabled', String(thumbnailView.busy || command.disabled));
     }
   }
   const position = list.indexOf(current());
@@ -1034,20 +1057,7 @@ function createThumbnailRow(page) {
   badge.textContent = '⇄ 差し替え予定';
   badge.hidden = true;
   button.append(thumbnail, title, badge);
-  button.onclick = () => operation(async () => {
-    if (organizerOwner && pageEdit) {
-      const scroll = ui.preview.scrollTop;
-      pageEdit.id = page.id;
-      await choosePage(page.id, { preserveScroll:true });
-      ui.preview.scrollTop = scroll;
-      return;
-    }
-    if (organizerOwner) {
-      included.click();
-      return;
-    }
-    await choosePage(page.id);
-  });
+  button.onclick = () => requestOperation(button, 'select-thumbnail', { pageId:page.id });
   bindPageActions(button, page.id);
   const grip = document.createElement('button');
   grip.className = 'page-grip';
@@ -1085,19 +1095,27 @@ function createThumbnailRow(page) {
     const command = document.createElement('button');
     command.type = 'button';
     command.innerHTML = `<svg class="ui-icon" aria-hidden="true"><use href="#icon-${icon}"></use></svg>`;
-    command.onclick = () => operation(async () => {
-      if (!angle) {
-        await deleteDocumentPages(new Set([page.id]));
-        if (!row.isConnected) thumbnailRows.get(current()?.id)?.button.focus({ preventScroll:true });
-        return;
-      }
-      await rotateDocumentPages(new Set([page.id]), angle);
-    });
+    command.onclick = () => requestOperation(command, angle ? 'rotate-thumbnail' : 'delete-thumbnail', { pageId:page.id, angle });
     actions.append(command);
     return { command, label, angle };
   });
   row.append(included, button, grip, actions);
   return { row, button, included, title, thumbnail, number, badge, grip, actions, commands };
+}
+
+async function selectThumbnailPage(id) {
+  if (organizerOwner && pageEdit) {
+    const scroll = ui.preview.scrollTop;
+    pageEdit.id = id;
+    await choosePage(id, { preserveScroll:true });
+    ui.preview.scrollTop = scroll;
+    return;
+  }
+  if (organizerOwner) {
+    thumbnailRows.get(id)?.included.click();
+    return;
+  }
+  await choosePage(id);
 }
 
 function refreshPages() {
@@ -1153,25 +1171,29 @@ function refreshPages() {
 
 function bindPageActions(button, id) {
   bindContext(button, () => [
-    ...(organizerOwner ? [['このページを閲覧', () => operation(async () => {
-      await leaveOrganizer();
-      await choosePage(id);
-      ui.preview.focus();
-    })]] : []),
-    ['このページを差し替える', () => operation(async () => {
-      await choosePage(id);
-      await openOrganizer();
-      await activatePageEdit('replace');
-    })],
-    ['このページを削除…', () => operation(async () => {
-      await choosePage(id);
-      await openOrganizer();
-      editSelection.add(id);
-      refreshPages();
-      refreshControls();
-      ui.exclude.focus();
-    })],
+    ...(organizerOwner ? [['このページを閲覧', () => requestOperation(button, 'view-thumbnail', { pageId:id })]] : []),
+    ['このページを差し替える', () => requestOperation(button, 'replace-thumbnail', { pageId:id })],
+    ['このページを削除…', () => requestOperation(button, 'prepare-thumbnail-deletion', { pageId:id })],
   ]);
+}
+
+async function editThumbnail(type, id) {
+  if (type === 'view-thumbnail') {
+    await leaveOrganizer();
+    await choosePage(id);
+    ui.preview.focus();
+    return;
+  }
+  await choosePage(id);
+  await openOrganizer();
+  if (type === 'replace-thumbnail') {
+    await activatePageEdit('replace');
+    return;
+  }
+  editSelection.add(id);
+  refreshPages();
+  refreshControls();
+  ui.exclude.focus();
 }
 
 function reorder(from, to, after) {
@@ -1452,15 +1474,9 @@ async function returnFromOrganizer() {
   if (target && target !== current()) await choosePage(target.id);
   if (target?.id === before.id) ui.preview.scrollTop = before.scroll;
 }
-ui.startOrganizer.onclick = () => operation(openOrganizer);
-ui.toolbarEdit.onclick = ui.organizerBack.onclick = async () => {
-  if (organizerOwner) {
-    await operation(returnFromOrganizer);
-    ui.toolbarEdit.focus();
-  } else {
-    await operation(openOrganizer);
-  }
-};
+ui.startOrganizer.onclick = () => requestOperation(ui.startOrganizer, 'open-organizer');
+ui.toolbarEdit.onclick = () => requestOperation(ui.toolbarEdit, 'toggle-organizer');
+ui.organizerBack.onclick = () => requestOperation(ui.organizerBack, 'return-organizer');
 ui.startInsert.onclick = () => operation(() => activatePageEdit('insert'));
 ui.startReplace.onclick = () => operation(() => activatePageEdit('replace'));
 ui.cancelPageEdit.onclick = () => operation(async () => { await resetPageEdit(); ui.startInsert.focus(); });
@@ -1993,7 +2009,7 @@ function renderMerge() {
   }));
 }
 
-ui.mergeSave.onclick = async () => {
+async function showMerge() {
   await operation(async () => {
     if (merging || !current()) return;
     if (organizerOwner) await returnFromOrganizer();
@@ -2009,7 +2025,8 @@ ui.mergeSave.onclick = async () => {
     await updateMergePreview(true);
   });
   if (merging) ui.mergeHeading.focus();
-};
+}
+ui.mergeSave.onclick = () => requestOperation(ui.mergeSave, 'open-merge');
 function leaveMerge() {
   merging = false;
   ui.mergeWorkspace.hidden = true;
@@ -2021,10 +2038,7 @@ function leaveMerge() {
   ui.preview.scrollTop = mergeReader.scroll;
   refreshControls();
 }
-ui.mergeCancel.onclick = () => {
-  leaveMerge();
-  ui.fileMenuToggle.focus();
-};
+ui.mergeCancel.onclick = () => requestOperation(ui.mergeCancel, 'return-merge');
 ui.mergePrev.onclick = () => { mergeIndex--; updateMergePreview(); };
 ui.mergeNext.onclick = () => { mergeIndex++; updateMergePreview(); };
 ui.mergeExport.onclick = async () => {
@@ -2483,7 +2497,7 @@ document.addEventListener('keydown', event => {
   if (merging) {
     if (event.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
       event.preventDefault();
-      ui.mergeCancel.click();
+      requestOperation(root, 'return-merge');
     }
     return;
   }
