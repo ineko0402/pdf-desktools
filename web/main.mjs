@@ -305,7 +305,7 @@ ui.filename.oninput = () => fieldError('filename');
 ui.presetName.oninput = () => fieldError('presetName');
 
 function refreshControls() {
-  for (const name of ['save', 'print', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps', 'startOrganizer',
+  for (const name of ['save', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps', 'startOrganizer',
     'rotation', 'mergeSave', 'startInsert', 'startReplace', 'filename', 'color', 'export', 'extract', 'split',
     'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current() || redactionMode;
@@ -313,6 +313,7 @@ function refreshControls() {
   ui.openFiles.disabled = ui.railOpen.disabled = ui.emptyOpen.disabled = ui.open.disabled = busy || redactionMode;
   ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
   const inWorkspace = Boolean(organizerOwner) || merging;
+  ui.print.disabled = !host || !current() || busy || redactionMode || inWorkspace;
   ui.pageForm.hidden = !current() || inWorkspace;
   ui.toolbarEdit.disabled = busy || !current() || redactionMode || merging;
   ui.toolbarEdit.setAttribute('aria-pressed', String(Boolean(organizerOwner)));
@@ -2026,10 +2027,18 @@ ui.mergeExport.onclick = async () => {
   if (merging) ui.mergeExport.focus();
   else ui.fileMenuToggle.focus();
 };
-ui.print.onclick = () => operation(() => outputDocument('print', owner(current())));
+ui.print.onclick = () => {
+  if (ui.print.disabled || !ui.contextActions.hidden || document.querySelector('dialog[open]')) return;
+  if (!ui.fileMenu.hidden) setFileMenu(false);
+  operation(() => outputDocument('print', owner(current())));
+};
 host?.addEventListener('message', event => {
   if (typeof event.data === 'string') {
     status(event.data);
+    return;
+  }
+  if (event.data.command === 'print') {
+    ui.print.click();
     return;
   }
   if (event.data.command === 'save-as') {
@@ -2451,6 +2460,11 @@ ui.sidebarFind.onsubmit = event => {
 };
 ui.closeSearch.onclick = () => setSearch(false);
 document.addEventListener('keydown', event => {
+  if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.key.toLowerCase() === 'p') {
+    event.preventDefault();
+    if (!event.isComposing && !event.repeat) ui.print.click();
+    return;
+  }
   if (merging) {
     if (event.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
       event.preventDefault();
