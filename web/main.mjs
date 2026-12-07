@@ -1,7 +1,7 @@
 import { EncryptedPDFError } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import { createStampFont, defaultStampColor, documentProperties, isShape, normalizeAngle, removeDocumentMetadata } from './pdf.mjs';
-import { deskewScale, transformDeskew } from './deskew.mjs';
+import { transformDeskew } from './deskew.mjs';
 import { checkDeskewPages, composePdf, inputPdf, movePage, placePreset, presetStamps, sourcePageCount } from './project.mjs';
 
 import { stampLayer } from './stamp-layer.mjs';
@@ -236,7 +236,7 @@ function syncDeskew() {
   ui.deskewValue.value = `${draft.toFixed(1)}°`;
   ui.deskewApply.disabled = !open || busy || !deskewTargets().some(page => (page.deskew ?? 0) !== draft);
   ui.deskewGuide.hidden = !open || !ui.deskewGuideToggle.checked;
-  if (viewport) transformDeskew(ui.sheetContent, viewport.width, viewport.height, displayDeskew());
+  if (viewport) transformDeskew(ui.sheetContent, displayDeskew());
 }
 
 function closeDeskew() {
@@ -528,7 +528,7 @@ async function render(edit, sourceMap) {
   ui.canvas = canvas;
   ui.stampPreview.replaceChildren(layer);
   viewport = view;
-  transformDeskew(ui.sheetContent, view.width, view.height, edit.deskew);
+  transformDeskew(ui.sheetContent, edit.deskew);
   ui.sheet.hidden = ui.reading.checked;
   renderRedactions(edit.id);
 }
@@ -691,10 +691,9 @@ function position(event) {
   const rect = ui.sheet.getBoundingClientRect();
   const { width, height } = viewport;
   const angle = current()?.deskew ?? 0;
-  const scale = deskewScale(width, height, angle);
   const radians = angle * Math.PI / 180;
-  const dx = (event.clientX - rect.left - width / 2) / scale;
-  const dy = (event.clientY - rect.top - height / 2) / scale;
+  const dx = event.clientX - rect.left - width / 2;
+  const dy = event.clientY - rect.top - height / 2;
   const x = Math.cos(radians) * dx + Math.sin(radians) * dy + width / 2;
   const y = -Math.sin(radians) * dx + Math.cos(radians) * dy + height / 2;
   const [pdfX, pdfY] = viewport.convertToPdfPoint(
@@ -975,7 +974,7 @@ async function drawThumbnail(edit, target, sourceMap = sources) {
   const content = document.createElement('div');
   content.className = 'deskew-thumbnail';
   content.append(canvas, layer);
-  transformDeskew(content, view.width, view.height, edit.deskew);
+  transformDeskew(content, edit.deskew);
   target.replaceChildren(content, ...(number ? [number] : []));
 }
 

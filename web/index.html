@@ -177,6 +177,7 @@
     <button id="deskew-open" type="button" aria-controls="deskew-panel" aria-expanded="false">傾き補正</button>
     <section id="deskew-panel" hidden aria-labelledby="deskew-heading">
       <div class="row"><strong id="deskew-heading">傾き補正</strong><button type="button" id="deskew-close" aria-label="傾き補正を閉じる">×</button></div>
+      <p class="deskew-note">用紙サイズと倍率を維持します。用紙の外にはみ出す部分は切り取られます。</p>
       <label for="deskew-angle">補正角度 <output id="deskew-value" for="deskew-angle">0.0°</output></label>
       <input type="range" id="deskew-angle" min="-8" max="8" step="0.1" value="0">
       <div class="row"><label><input id="deskew-guide-toggle" type="checkbox" checked> ガイド線を表示</label><button type="button" id="deskew-zero">0°に戻す</button></div>
@@ -263,7 +264,7 @@
 
       </div>
     </section>
-    <div id="sheet" hidden><div id="sheet-content"><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div>
+    <div id="sheet" hidden><div class="deskew-paper"><div id="sheet-content"><canvas id="canvas"></canvas><div id="single-text" hidden></div><div id="stamp-preview"></div><div id="markers"></div><div id="redaction-layer" aria-hidden="true"></div></div></div>
       <div id="deskew-guide" role="slider" tabindex="0" aria-label="水平ガイドの位置" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="ドラッグまたは上下キーで移動" hidden><span aria-hidden="true">↕</span></div>
     </div>
     <div id="reader" hidden></div>

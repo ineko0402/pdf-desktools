@@ -11,7 +11,7 @@ export async function readerPage(page, view, target, overlay, angle) {
   const content = document.createElement('div');
   content.className = 'deskew-reader-content';
   content.append(canvas, overlay, text);
-  transformDeskew(content, view.width, view.height, angle);
+  transformDeskew(content, angle);
   target.replaceChildren(content);
   return addTextLayer(page, view, text);
 }

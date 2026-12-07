@@ -25,6 +25,8 @@ export async function rasterPublicCopy(pdf, pages, rectangles) {
       const top = Math.max(0, Math.floor(Math.min(...corners.map(([, y]) => y))));
       const right = Math.min(canvas.width, Math.ceil(Math.max(...corners.map(([x]) => x))));
       const bottom = Math.min(canvas.height, Math.ceil(Math.max(...corners.map(([, y]) => y))));
+      // Redaction ranges on content clipped entirely off the fixed paper need no mask.
+      if (edit.deskew && (right <= 0 || bottom <= 0 || left >= canvas.width || top >= canvas.height)) continue;
       if (right <= left || bottom <= top) throw new Error(`${index + 1}ページ目の墨消し範囲が無効です。`);
       context.fillRect(left, top, right - left, bottom - top);
     }

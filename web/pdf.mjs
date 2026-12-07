@@ -1,4 +1,4 @@
-import { clip, concatTransformationMatrix, endPath, PDFContentStream, popGraphicsState, pushGraphicsState, rectangle, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, degrees, rgb } from 'pdf-lib';
+import { clip, concatTransformationMatrix, endPath, fill, PDFContentStream, popGraphicsState, pushGraphicsState, rectangle, setFillingColor, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { deskewMatrix } from './deskew.mjs';
 
@@ -143,9 +143,11 @@ export async function applyEdits(document, edits, fontData) {
       page.node.normalize();
       if (page.node.Contents()) {
         const ctx = document.context;
+        const pageRect = () => rectangle(box[0], box[1], box[2] - box[0], box[3] - box[1]);
         const start = ctx.register(PDFContentStream.of(ctx.obj({}), [
-          pushGraphicsState(), concatTransformationMatrix(...deskewMatrix(box, edit.deskew)),
-          rectangle(box[0], box[1], box[2] - box[0], box[3] - box[1]), clip(), endPath(),
+          pushGraphicsState(), pageRect(), clip(), endPath(),
+          pushGraphicsState(), setFillingColor(rgb(1, 1, 1)), pageRect(), fill(), popGraphicsState(),
+          concatTransformationMatrix(...deskewMatrix(box, edit.deskew)), pageRect(), clip(), endPath(),
         ]));
         const end = ctx.register(PDFContentStream.of(ctx.obj({}), [popGraphicsState()]));
         page.node.wrapContentStreams(start, end);
