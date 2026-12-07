@@ -248,7 +248,7 @@ function closeDeskew() {
   syncDeskew();
 }
 
-ui.deskewOpen.onclick = () => {
+function toggleDeskew() {
   if (!ui.deskewPanel.hidden) {
     closeDeskew();
     return;
@@ -267,11 +267,12 @@ ui.deskewOpen.onclick = () => {
     syncDeskew();
     ui.deskewAngle.focus();
   });
-};
-ui.deskewClose.onclick = () => { closeDeskew(); ui.deskewOpen.focus(); };
+}
+ui.deskewOpen.onclick = () => requestOperation(ui.deskewOpen, 'toggle-deskew');
+ui.deskewClose.onclick = () => requestOperation(ui.deskewClose, 'close-deskew');
 ui.deskewAngle.oninput = ui.deskewScope.onchange = ui.deskewGuideToggle.onchange = syncDeskew;
 ui.deskewZero.onclick = () => { ui.deskewAngle.value = 0; syncDeskew(); };
-ui.deskewApply.onclick = () => operation(async () => {
+async function applyDeskew() {
   const angle = Number(ui.deskewAngle.value);
   const targets = deskewTargets().filter(page => (page.deskew ?? 0) !== angle);
   if (!targets.length) return;
@@ -281,7 +282,8 @@ ui.deskewApply.onclick = () => operation(async () => {
   await commit(edits.map(page => ids.has(page.id) ? { ...page, deskew: angle } : page),
     sources, current().id, selected?.id, true);
   status(`${targets.length}ページに傾き補正を適用しました。`);
-});
+}
+ui.deskewApply.onclick = () => requestOperation(ui.deskewApply, 'apply-deskew');
 
 function showError(message) {
   ui.errorPanel.hidden = false;
@@ -309,6 +311,14 @@ const root = document.body;
 const mediator = createMediator({
   readState: () => ({
     documentId: owner(current()),
+    pageId: current()?.id,
+    isPdf: Boolean(sources.get(owner(current()))?.isPdf),
+    continuousReading: ui.reading.checked,
+    placingStamp: placing,
+    selectedStampId: selected?.id,
+    stampCount: current()?.stamps.length ?? 0,
+    get stampIds() { return current()?.stamps.map(stamp => stamp.id) ?? []; },
+    deskewOpen: !ui.deskewPanel.hidden,
     canUseHost: Boolean(host),
     editingPages: Boolean(organizerOwner),
     selectingPages: Boolean(selectionMode),
@@ -322,6 +332,17 @@ const mediator = createMediator({
     if (!ui.fileMenu.hidden) setFileMenu(false);
     return outputDocument('print', id);
   }),
+  saveDocument: id => operation(() => outputDocument('save', id)),
+  writeStamp,
+  scanDocument(type, id) {
+    if (type === 'toggle-deskew') return toggleDeskew();
+    if (type === 'close-deskew') {
+      closeDeskew();
+      ui.deskewOpen.focus();
+      return;
+    }
+    return operation(type === 'apply-deskew' ? applyDeskew : () => repairDocument(id));
+  },
   openOrganizer: () => operation(openOrganizer),
   returnFromOrganizer: () => operation(async () => {
     await returnFromOrganizer();
@@ -344,7 +365,7 @@ const mediator = createMediator({
 mountRoot(root, mediator);
 
 function refreshControls() {
-  for (const name of ['save', 'zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps',
+  for (const name of ['zoom', 'zoomIn', 'zoomOut', 'kind', 'size', 'add', 'stamps',
     'rotation', 'startInsert', 'startReplace', 'filename', 'color', 'export', 'extract', 'split',
     'reading', 'query', 'find', 'searchScope', 'imageFormat', 'imageScope']) {
     ui[name].disabled = busy || !current() || redactionMode;
@@ -353,6 +374,8 @@ function refreshControls() {
   ui.railRecent.disabled = ui.emptyRecent.disabled = ui.recentOpen.disabled = !host || busy || redactionMode;
   const inWorkspace = Boolean(organizerOwner) || merging;
   ui.print.disabled = mediator.printPresentation().disabled;
+  const documentView = mediator.documentPresentation();
+  ui.save.disabled = documentView.saveDisabled;
   ui.pageForm.hidden = !current() || inWorkspace;
   const workspaceView = mediator.workspacePresentation();
   ui.startOrganizer.disabled = ui.toolbarEdit.disabled = workspaceView.editDisabled;
@@ -411,8 +434,8 @@ function refreshControls() {
   ui.down.disabled = busy || !list.some((page, index) => index + 1 < list.length && editSelection.has(page.id) && !editSelection.has(list[index + 1].id));
   ui.previousMatch.disabled = ui.nextMatch.disabled = busy || !searchHits.length;
   ui.matchCount.textContent = searchHits.length ? `${matchIndex + 1} / ${searchHits.length}` : '一致なし';
-  ui.add.disabled = busy || !current() || ui.reading.checked;
-  ui.applyPreset.disabled = busy || !current() || ui.reading.checked || !ui.presets.value;
+  ui.add.disabled = documentView.writeDisabled;
+  ui.applyPreset.disabled = documentView.writeDisabled || !ui.presets.value;
   ui.stampOpacityValue.value = ui.stampOpacity.value + '%';
   const shape = isShape(ui.kind.value);
   ui.font.disabled = busy || !current() || ui.kind.value === 'check' || shape;
@@ -420,7 +443,7 @@ function refreshControls() {
   ui.fontSizeRow.hidden = shape;
   ui.shapeHeightRow.hidden = !['rectangle', 'highlight'].includes(ui.kind.value);
   ui.stampOpacity.disabled = ui.shapeWidth.disabled = ui.shapeHeight.disabled = busy || !current();
-  ui.bringFront.disabled = ui.sendBack.disabled = busy || !selected || current()?.stamps.length < 2;
+  ui.bringFront.disabled = ui.sendBack.disabled = documentView.stackDisabled;
   ui.privacyOpen.disabled = busy || !current() || redactionMode;
   if (redactionMode) {
     ui.pages.inert = ui.files.inert = ui.documentTabs.inert = ui.pageForm.inert = ui.tools.inert = true;
@@ -433,13 +456,13 @@ function refreshControls() {
   ui.deletePreset.disabled = busy || !ui.presets.value;
   ui.pages.inert = busy;
   ui.copy.disabled = busy || !current() || ui.kind.value === 'check' || shape;
-  ui.edit.disabled = ui.delete.disabled = busy || !selected;
+  ui.edit.disabled = ui.delete.disabled = documentView.changeStampDisabled;
   refreshScopeSummary();
   refreshPageEditControls();
   if (!ui.deskewPanel.hidden && (inWorkspace || redactionMode || ui.reading.checked || !current())) closeDeskew();
-  ui.deskewOpen.disabled = busy || !current() || inWorkspace || redactionMode;
+  ui.deskewOpen.disabled = documentView.deskewDisabled;
   syncDeskew();
-  ui.repairPdf.disabled = !host || busy || !sources.get(owner(current()))?.isPdf || redactionMode;
+  ui.repairPdf.disabled = documentView.repairDisabled;
   ui.fileMenuToggle.disabled = busy || merging || redactionMode;
   for (const item of ui.fileMenu.querySelectorAll('[data-command]')) {
     const target = document.getElementById(item.dataset.command);
@@ -491,7 +514,7 @@ function drawMarkers() {
       if (busy || event.button !== 0) return;
       event.stopPropagation();
       const shape = [...ui.stampPreview.querySelectorAll('[data-stamp]')].find(node => node.dataset.stamp === stamp.id);
-      drag = { stamp, marker, shape, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+      drag = { stamp, pageId:current().id, marker, shape, pointer: event.pointerId, x: event.clientX, y: event.clientY };
       marker.setPointerCapture(event.pointerId);
     };
     ui.markers.append(marker);
@@ -1656,21 +1679,13 @@ for (const button of writingButtons) {
   };
 }
 ui.stamps.onchange = () => chooseStamp(current().stamps.find(stamp => stamp.id === ui.stamps.value));
-ui.add.onclick = () => {
-  closeDeskew();
-  placing = true;
-  refreshControls();
-  status('プレビュー上でスタンプの位置をクリックしてください。');
-};
+ui.add.onclick = () => requestOperation(ui.add, 'start-stamp');
 ui.sheet.onclick = event => {
-  if (redactionMode || !ui.deskewPanel.hidden || !placing || event.target !== ui.canvas) return;
-  operation(() => {
-    const stamp = { id: crypto.randomUUID(), ...stampFields(), ...position(event), angle: viewport.rotation };
-    return update(edit => edit.stamps.push(stamp), stamp.id);
-  });
+  if (!placing || redactionMode || !ui.deskewPanel.hidden || event.target !== ui.canvas) return;
+  requestOperation(ui.sheet, 'place-stamp', { pageId:current().id, point:position(event), angle:viewport.rotation });
 };
 ui.sheet.onpointermove = event => {
-  if (drag?.pointer !== event.pointerId) return;
+  if (drag?.pointer !== event.pointerId || drag.pageId !== current()?.id) return;
   const point = position(event);
   const [x, y] = viewport.convertToViewportPoint(point.x, point.y);
   drag.marker.style.left = `${x}px`;
@@ -1684,38 +1699,60 @@ ui.sheet.onpointercancel = () => {
 };
 ui.sheet.onpointerup = event => {
   if (drag?.pointer !== event.pointerId) return;
-  const { stamp, x, y } = drag;
+  const { stamp, pageId, shape, marker, x, y } = drag;
   drag = undefined;
+  shape?.setAttribute('transform', `translate(${stamp.x} ${stamp.y}) rotate(${stamp.angle})`);
+  if (current()?.id !== pageId) return;
+  const [left, top] = viewport.convertToViewportPoint(stamp.x, stamp.y);
+  marker.style.left = `${left}px`;
+  marker.style.top = `${top}px`;
   if (Math.hypot(event.clientX - x, event.clientY - y) < 3) {
     return;
   }
-  const nextPosition = position(event);
-  operation(async () => {
-    try {
-      await update(edit => Object.assign(edit.stamps.find(item => item.id === stamp.id), nextPosition), stamp.id);
-    } finally {
-      drawMarkers();
-    }
-  });
+  requestOperation(ui.sheet, 'move-stamp', { pageId, stampId:stamp.id, point:position(event) });
 };
-ui.edit.onclick = () => operation(() => {
-  const fields = stampFields();
-  return update(edit => Object.assign(edit.stamps.find(stamp => stamp.id === selected.id), fields), selected.id);
-});
-ui.delete.onclick = () => operation(() =>
-  update(edit => { edit.stamps = edit.stamps.filter(stamp => stamp.id !== selected.id); }));
 
-function changeStack(front) {
-  operation(() => update(page => {
-    const index = page.stamps.findIndex(stamp => stamp.id === selected.id);
-    const [stamp] = page.stamps.splice(index, 1);
-    if (front) page.stamps.push(stamp);
-    else page.stamps.unshift(stamp);
-  }, selected.id));
+function requestSelectedStamp(button, type, payload) {
+  requestOperation(button, type, { pageId:current()?.id, stampId:selected?.id, ...payload });
 }
 
-ui.bringFront.onclick = () => changeStack(true);
-ui.sendBack.onclick = () => changeStack(false);
+ui.edit.onclick = () => requestSelectedStamp(ui.edit, 'edit-stamp');
+ui.delete.onclick = () => requestSelectedStamp(ui.delete, 'remove-stamp');
+ui.bringFront.onclick = () => requestSelectedStamp(ui.bringFront, 'stack-stamp', { front:true });
+ui.sendBack.onclick = () => requestSelectedStamp(ui.sendBack, 'stack-stamp', { front:false });
+
+function writeStamp(type, { stampId, point, angle, front }) {
+  if (type === 'start-stamp') {
+    closeDeskew();
+    placing = true;
+    refreshControls();
+    status('プレビュー上でスタンプの位置をクリックしてください。');
+    return;
+  }
+  if (type === 'apply-stamp-preset') return operation(applyStampPreset);
+  return operation(async () => {
+    if (type === 'place-stamp') {
+      const stamp = { id:crypto.randomUUID(), ...stampFields(), ...point, angle };
+      await update(page => page.stamps.push(stamp), stamp.id);
+    } else if (type === 'remove-stamp') {
+      await update(page => { page.stamps = page.stamps.filter(stamp => stamp.id !== stampId); });
+    } else if (type === 'stack-stamp') {
+      await update(page => {
+        const index = page.stamps.findIndex(stamp => stamp.id === stampId);
+        const [stamp] = page.stamps.splice(index, 1);
+        if (front) page.stamps.push(stamp);
+        else page.stamps.unshift(stamp);
+      }, stampId);
+    } else {
+      try {
+        const fields = type === 'edit-stamp' ? stampFields() : point;
+        await update(page => Object.assign(page.stamps.find(stamp => stamp.id === stampId), fields), stampId);
+      } finally {
+        if (type === 'move-stamp') drawMarkers();
+      }
+    }
+  });
+}
 
 const publicPages = () => edits.filter(page => owner(page) === owner(current()));
 const publicRedactionCount = () => publicPages().filter(page => redactions.get(page.id)?.length).length;
@@ -1927,7 +1964,7 @@ function refreshSaveLocation() {
 }
 ui.saveLocation.onclick = () => ui.saveLocation.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
 
-ui.save.onclick = () => operation(() => outputDocument('save', owner(current())));
+ui.save.onclick = () => requestOperation(ui.save, 'save-document');
 let mergeEntries = [];
 let mergeIndex = 0;
 let mergePreviewRequest = 0;
@@ -2071,9 +2108,7 @@ host?.addEventListener('message', event => {
     return;
   }
   if (event.data.command === 'save-as') {
-    if (!busy && !merging && current() && !redactionMode && ui.contextActions.hidden && !document.querySelector('dialog[open]')) {
-      ui.save.click();
-    }
+    requestOperation(root, 'save-document');
     return;
   }
   const { requestId, result, error } = event.data;
@@ -2106,11 +2141,13 @@ ui.savePreset.onclick = () => operation(async () => {
   await storePresets([...presets, { name, stamps: presetStamps(current().stamps, viewport) }], name);
   status(`プリセットを保存しました。 ${name}`);
 }, 'presetName');
-ui.applyPreset.onclick = () => operation(() => {
+function applyStampPreset() {
   const preset = presets.find(item => item.name === ui.presets.value);
+  if (!preset) return;
   const stamps = placePreset(preset.stamps, viewport);
   return update(page => page.stamps.push(...stamps), stamps[0]?.id);
-});
+}
+ui.applyPreset.onclick = () => requestOperation(ui.applyPreset, 'apply-stamp-preset');
 ui.deletePreset.onclick = () => operation(async () => {
   await storePresets(presets.filter(item => item.name !== ui.presets.value), '');
   status('プリセットを削除しました。');
@@ -2387,30 +2424,30 @@ function setFileMenu(open, focus = true) {
   } else if (focus) ui.fileMenuToggle.focus();
 }
 
-ui.repairPdf.onclick = () => {
-  const source = sources.get(owner(current()));
-  if (!source?.isPdf || busy) return;
+async function repairDocument(id) {
+  const source = sources.get(id);
+  const dialog = ui.repairDialog;
   ui.repairDescription.textContent = `${source.name} の修復版を別の文書として開きます。現在の編集は元のタブに残ります。`;
-  ui.repairDialog.returnValue = '';
-  ui.repairDialog.showModal();
-  ui.repairDialog.addEventListener('close', () => {
-    if (ui.repairDialog.returnValue !== 'repair') return;
-    operation(async () => {
-      try {
-        const result = await repairBytes(source.data);
-        const file = new File([result.data], repairFilename(source.name), { type: 'application/pdf' });
-        const opened = await addFiles([file], [crypto.randomUUID()], { repaired: true, noHistory: true, noRestore: true });
-        if (!opened) throw new Error('修復したPDFを開けませんでした。');
-        repairNotice(result.warnings
-          ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
-          : 'PDFを修復しました。別名で保存できます。');
-      } catch (error) {
-        repairNotice('PDFを修復できませんでした。');
-        throw error;
-      }
-    });
-  }, { once: true });
-};
+  dialog.returnValue = '';
+  const confirmed = await new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'repair'), { once:true });
+    dialog.showModal();
+  });
+  if (!confirmed) return;
+  try {
+    const result = await repairBytes(source.data);
+    const file = new File([result.data], repairFilename(source.name), { type:'application/pdf' });
+    const opened = await addFiles([file], [crypto.randomUUID()], { repaired:true, noHistory:true, noRestore:true });
+    if (!opened) throw new Error('修復したPDFを開けませんでした。');
+    repairNotice(result.warnings
+      ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
+      : 'PDFを修復しました。別名で保存できます。');
+  } catch (error) {
+    repairNotice('PDFを修復できませんでした。');
+    throw error;
+  }
+}
+ui.repairPdf.onclick = () => requestOperation(ui.repairPdf, 'repair-document');
 ui.fileMenuToggle.onclick = () => setFileMenu(ui.fileMenu.hidden);
 ui.toolbarOpen.onclick = () => ui.openFiles.click();
 ui.fileMenu.onclick = event => {
@@ -2521,13 +2558,12 @@ document.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open]') || organizerOwner) return;
   if (event.key === 'Escape' && !ui.deskewPanel.hidden) {
     event.preventDefault();
-    closeDeskew();
-    ui.deskewOpen.focus();
+    requestOperation(root, 'close-deskew');
     return;
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    ui.save.click();
+    requestOperation(root, 'save-document');
   } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
     event.preventDefault();
     if (ui.searchBar.hidden) setSearch(true);

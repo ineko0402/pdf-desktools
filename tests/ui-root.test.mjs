@@ -90,3 +90,35 @@ test('thumbnail requests require a visible page and protect the last page from d
   mediator.dispatch({ type: 'delete-thumbnail', pageId: 'page-1' });
   assert.deepEqual(calls, [['select', 'page-2'], ['rotate', 'page-2', -90], ['delete', 'page-2']]);
 });
+
+test('document tools use the active targets and refuse stale or incompatible requests', () => {
+  const state = {
+    documentId: 'doc', pageId: 'page', stampIds: ['stamp'], stampCount: 1,
+    selectedStampId: 'stamp', placingStamp: true, isPdf: true, canUseHost: true,
+  };
+  const calls = [];
+  const mediator = createMediator({
+    readState: () => state,
+    saveDocument: id => calls.push(['save', id]),
+    writeStamp: (type, request) => calls.push([type, request.pageId]),
+    scanDocument: (type, id) => calls.push([type, id]),
+  });
+  mediator.dispatch({ type:'save-document' });
+  mediator.dispatch({ type:'place-stamp', pageId:'page' });
+  mediator.dispatch({ type:'move-stamp', pageId:'older-page', stampId:'stamp' });
+  mediator.dispatch({ type:'remove-stamp', pageId:'page', stampId:'older-stamp' });
+  mediator.dispatch({ type:'stack-stamp', pageId:'page', stampId:'stamp' });
+  mediator.dispatch({ type:'apply-deskew' });
+  state.deskewOpen = true;
+  mediator.dispatch({ type:'apply-deskew' });
+  mediator.dispatch({ type:'place-stamp', pageId:'page' });
+  mediator.dispatch({ type:'repair-document' });
+  state.isPdf = false;
+  mediator.dispatch({ type:'repair-document' });
+  state.continuousReading = true;
+  assert.equal(mediator.documentPresentation().writeDisabled, true);
+  mediator.dispatch({ type:'remove-stamp', pageId:'page', stampId:'stamp' });
+  state.busy = true;
+  mediator.dispatch({ type:'save-document' });
+  assert.deepEqual(calls, [['save','doc'], ['place-stamp','page'], ['apply-deskew','doc'], ['repair-document','doc']]);
+});
