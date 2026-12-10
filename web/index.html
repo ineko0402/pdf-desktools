@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./main.mjs"></script>
 </head>
-<body>
+<body class="startup-pending">
 <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
 <symbol id="icon-folder_open" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/></symbol>
 <symbol id="icon-history" viewBox="0 -960 960 960"><path d="M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z"/></symbol>
@@ -85,7 +85,10 @@
       <div id="search-results" hidden><span id="match-count" aria-live="polite"></span><button id="previous-match">前の一致</button><button id="next-match">次の一致</button></div>
     </div>
 </header>
-<div id="repair-notice" role="status" hidden></div>
+<div id="repair-notice" hidden>
+  <span id="notice-message" role="status"></span>
+  <button id="notice-save-folder" type="button" hidden>保存先を開く</button>
+</div>
 <dialog id="repair-dialog" aria-labelledby="repair-title" aria-describedby="repair-description">
   <form method="dialog">
     <h2 id="repair-title">PDFを修復</h2>
@@ -356,7 +359,8 @@
   </form>
 </dialog>
 <footer>
-  <button id="save-location" hidden></button>
+  <button id="save-location" type="button" hidden></button>
+  <button id="open-save-folder" type="button" hidden>保存先を開く</button>
   <span id="status" role="status">開いているPDFはありません。</span>
   <form id="page-form" aria-label="ページ移動">
     <button type="button" data-jump="first" aria-label="先頭ページ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-first_page"></use></svg></button>
