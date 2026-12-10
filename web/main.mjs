@@ -149,10 +149,12 @@ const pagesFor = id => edits.filter(page => owner(page) === id);
 const visiblePages = () => pagesFor(owner(current()));
 const status = message => { ui.status.textContent = message; };
 let noticeTimer;
-function showNotice(message) {
+function showNotice(message, path) {
   status(message);
   clearTimeout(noticeTimer);
-  ui.repairNotice.textContent = message;
+  ui.noticeMessage.textContent = message;
+  ui.noticeSaveFolder.hidden = !path;
+  ui.noticeSaveFolder.onclick = path ? () => openSavedFolder(path) : null;
   ui.repairNotice.hidden = false;
   noticeTimer = setTimeout(() => { ui.repairNotice.hidden = true; }, 6500);
 }
@@ -872,7 +874,7 @@ async function addFiles(files, nativeIds, options = {}) {
       }
       const sourceId = ids[index];
       nextSources.set(sourceId, { data, name: file.name, isPdf, repaired, pageCount: count,
-        renameable: !repaired && registered.includes(sourceId), noRestore: options.noRestore === true });
+        renameable: !repaired && registered.includes(sourceId), saveSourceId: options.saveSourceId ?? sourceId, noRestore: options.noRestore === true });
       opened.push(sourceId);
       for (let sourceIndex = 0; sourceIndex < count; sourceIndex++) {
         next.push({ id: crypto.randomUUID(), sourceId, sourceIndex, rotation: 0, stamps: [] });
@@ -1942,14 +1944,14 @@ async function outputDocument(action, id) {
   const data = canCopyRepaired ? source.data : documentPages.length === edits.length
     ? await editedOutput() : await composePdf(sources, documentPages, fontData);
   const result = await askHost(action, { filename, data: data.toBase64(),
-    ...(action === 'save' ? { returnPath: true, ...(source.repaired ? { suggestedFilename: repairFilename(filename) } : {}) } : {}) });
+    ...(action === 'save' ? { returnPath: true, sourceId: source.saveSourceId ?? id, ...(source.repaired ? { suggestedFilename: repairFilename(filename) } : {}) } : {}) });
   if (!result) return false;
   if (action === 'save') {
     savedDocuments.set(id, documentPages);
     if (result.path) savedLocations.set(id, result.path);
     refreshSaveLocation();
   }
-  if (action === 'save') showNotice(result.message ?? result);
+  if (action === 'save') showNotice(result.message ?? result, result.path);
   else status(result.message ?? result);
   return true;
 }
@@ -1957,6 +1959,8 @@ async function outputDocument(action, id) {
 function refreshSaveLocation() {
   const id = owner(current());
   const path = savedLocations.get(id);
+  ui.openSaveFolder.hidden = !path;
+  ui.openSaveFolder.title = path ?? '';
   ui.saveLocation.hidden = !id || (!path && !documentNeedsSave(id, edits.filter(page => owner(page) === id)));
   if (ui.saveLocation.hidden) return;
   const fields = path?.split(/[\\/]/);
@@ -1964,10 +1968,19 @@ function refreshSaveLocation() {
   ui.saveLocation.title = path ?? '保存先未指定';
   bindContext(ui.saveLocation, () => path ? [
     ['パスをコピー', () => operation(() => askHost('copy-text', { text: path }))],
-    ['保存先フォルダーを開く', () => operation(() => askHost('saved-folder', { path }))],
+    ['保存先フォルダーを開く', () => openSavedFolder(path)],
   ] : [['別名保存', () => ui.save.click()]]);
 }
 ui.saveLocation.onclick = () => ui.saveLocation.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+
+function openSavedFolder(path) {
+  return operation(() => askHost('saved-folder', { path }));
+}
+ui.openSaveFolder.onclick = () => {
+  const path = savedLocations.get(owner(current()));
+  if (path) openSavedFolder(path);
+};
+
 
 ui.save.onclick = () => requestOperation(ui.save, 'save-document');
 let mergeEntries = [];
@@ -2442,7 +2455,7 @@ async function repairDocument(id) {
   try {
     const result = await repairBytes(source.data);
     const file = new File([result.data], repairFilename(source.name), { type:'application/pdf' });
-    const opened = await addFiles([file], [crypto.randomUUID()], { repaired:true, noHistory:true, noRestore:true });
+    const opened = await addFiles([file], [crypto.randomUUID()], { repaired:true, noHistory:true, noRestore:true, saveSourceId:source.saveSourceId ?? id });
     if (!opened) throw new Error('修復したPDFを開けませんでした。');
     showNotice(result.warnings
       ? '警告のあるPDFを修復して開きました。内容を確認し、別名で保存してください。'
@@ -3001,17 +3014,18 @@ function startupFile(entry) {
 setSidebar('pages');
 refreshPresets();
 if (host) operation(async () => {
-  const errors = [];
-  ui.buildVersion.textContent = await askHost('build-version').catch(() => '') ?? '';
+  let options;
+  let externalView = false;
   try {
-    presets = JSON.parse(await askHost('load-presets'));
-    refreshPresets();
-  } catch (error) {
-    errors.push(error.message);
+    options = await askHost('startup-options') ?? {};
+    externalView = viewSettings.externalOpenView && options.hasInput;
+    if (options.view || externalView) toggleViewMode();
+    if (options.zoom != null) ui.zoom.value = options.zoom;
+  } finally {
+    document.body.classList.remove('startup-pending');
   }
-  const options = await askHost('startup-options') ?? {};
-  if (options.view) toggleViewMode();
-  if (options.zoom != null) ui.zoom.value = options.zoom;
+
+  const errors = [];
   const files = [];
   const ids = [];
   for (let entry = await askHost('startup-next'); entry; entry = await askHost('startup-next')) {
@@ -3022,7 +3036,18 @@ if (host) operation(async () => {
       ids.push(entry.id);
     }
   }
-  await addFiles(files, ids, options);
-  if (viewSettings.externalOpenView && current() && !panelStateBeforeReading) toggleViewMode();
+  try {
+    await addFiles(files, ids, options);
+  } finally {
+    if (externalView && !options.view && !current() && panelStateBeforeReading) toggleViewMode();
+  }
   if (errors.length) showError([ui.errorMessage.textContent, ...errors].filter(Boolean).join('\n'));
+  ui.buildVersion.textContent = await askHost('build-version').catch(() => '') ?? '';
+  try {
+    presets = JSON.parse(await askHost('load-presets'));
+    refreshPresets();
+  } catch (error) {
+    showError([ui.errorMessage.textContent, error.message].filter(Boolean).join('\n'));
+  }
 });
+else document.body.classList.remove('startup-pending');

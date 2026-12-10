@@ -573,3 +573,11 @@ footer #page-form button:enabled:hover { background: var(--reader-tint); color: 
 #merge-workspace #merge-preview { margin-inline: auto; }
 #sidebar-content .merge-entry { grid-template-columns: minmax(0,1fr); }
 #sidebar-content .merge-entry label { overflow-wrap: anywhere; }
+
+/* Keep editing chrome out of the first paint until the launch mode is known. */
+.startup-pending #workspace { --category-width: 0px; --sidebar-width: 0px; --sidebar-divider: 0px; }
+.startup-pending #workspace :is(#sidebar-switch, #sidebar-content, #files-divider),
+.startup-pending #toolbar-save,
+body:has(#workspace.reading-mode) #toolbar-save { display: none; }
+#repair-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+#notice-save-folder, #open-save-folder { flex: none; white-space: nowrap; }

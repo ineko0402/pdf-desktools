@@ -177,7 +177,8 @@ internal sealed class DeskForm : Form
             case "save":
                 return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
                     request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null,
-                    request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean());
+                    request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean(),
+                    request.TryGetProperty("sourceId", out var sourceId) ? sourceId.GetString() : null);
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
@@ -192,7 +193,7 @@ internal sealed class DeskForm : Form
                 return Rename(request.GetProperty("id").GetString()!, request.GetProperty("name").GetString()!);
             case "startup-options":
                 return new { view = startup.View, zoom = startup.Zoom, page = startup.Page,
-                    noHistory = startup.NoHistory, noRestore = startup.NoRestore };
+                    noHistory = startup.NoHistory, noRestore = startup.NoRestore, hasInput = startup.Paths.Length > 0 };
             case "build-version":
                 return ((System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(
                     typeof(Program).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion;
@@ -370,7 +371,7 @@ internal sealed class DeskForm : Form
     private void Respond(string requestId, object? result, string? error) =>
         editor.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { requestId, result, error }));
 
-    private object? Save(byte[] data, string originalName, string? suggestedFilename, bool returnPath)
+    private object? Save(byte[] data, string originalName, string? suggestedFilename, bool returnPath, string? sourceId)
     {
         using var dialog = new SaveFileDialog
         {
@@ -379,6 +380,12 @@ internal sealed class DeskForm : Form
             FileName = suggestedFilename is null ? $"{Path.GetFileNameWithoutExtension(originalName)}_編集.pdf" : Path.GetFileName(suggestedFilename),
             OverwritePrompt = false
         };
+        if (sourceId is not null && sources.TryGetValue(sourceId, out var sourcePath))
+        {
+            var folder = Path.GetDirectoryName(sourcePath);
+            if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+                dialog.InitialDirectory = folder;
+        }
         while (dialog.ShowDialog(this) == DialogResult.OK)
         {
             try
