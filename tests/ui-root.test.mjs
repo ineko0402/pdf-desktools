@@ -122,3 +122,19 @@ test('document tools use the active targets and refuse stale or incompatible req
   mediator.dispatch({ type:'save-document' });
   assert.deepEqual(calls, [['save','doc'], ['place-stamp','page'], ['apply-deskew','doc'], ['repair-document','doc']]);
 });
+
+test('save requests distinguish overwrite from save-as', () => {
+  const state = { documentId: 'doc' };
+  const calls = [];
+  const mediator = createMediator({
+    readState: () => state,
+    saveDocument: id => calls.push(['save', id]),
+    saveAsDocument: id => calls.push(['save-as', id]),
+  });
+  mediator.dispatch({ type: 'save-document' });
+  mediator.dispatch({ type: 'save-as-document' });
+  state.merging = true;
+  mediator.dispatch({ type: 'save-document' });
+  mediator.dispatch({ type: 'save-as-document' });
+  assert.deepEqual(calls, [['save', 'doc'], ['save-as', 'doc']]);
+});

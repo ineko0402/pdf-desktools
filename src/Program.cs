@@ -74,7 +74,7 @@ internal sealed class DeskForm : Form
     {
         var command = args.KeyData switch
         {
-            Keys.F12 => "save-as",
+            Keys.F12 => "save",
             Keys.Control | Keys.P => "print",
             _ => null
         };
@@ -178,6 +178,9 @@ internal sealed class DeskForm : Form
                 return Save(request.GetProperty("data").GetBytesFromBase64(), request.GetProperty("filename").GetString()!,
                     request.TryGetProperty("suggestedFilename", out var suggestion) ? suggestion.GetString() : null,
                     request.TryGetProperty("returnPath", out var returnPath) && returnPath.GetBoolean());
+            case "overwrite":
+                return Overwrite(request.GetProperty("data").GetBytesFromBase64(),
+                    request.GetProperty("path").GetString()!);
             case "print":
                 using (var preview = new PrintForm(environment!, request.GetProperty("data").GetBytesFromBase64()) { Icon = Icon })
                     preview.ShowDialog(this);
@@ -414,6 +417,32 @@ internal sealed class DeskForm : Form
         {
             File.Delete(path);
             throw;
+        }
+    }
+
+    private object Overwrite(byte[] data, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("上書き保存先が無効です。別名で保存してください。");
+        WriteFile(path, data);
+        savedFolders.Add(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        return new { message = $"保存しました。{path}", path };
+    }
+
+    private static void WriteFile(string path, byte[] data)
+    {
+        // Write to a temporary file in the same folder first, then move it over
+        // the destination, so a failure never deletes the previously saved file.
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var temporary = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllBytes(temporary, data);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 

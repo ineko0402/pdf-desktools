@@ -335,7 +335,8 @@ const mediator = createMediator({
     if (!ui.fileMenu.hidden) setFileMenu(false);
     return outputDocument('print', id);
   }),
-  saveDocument: id => operation(() => outputDocument('save', id)),
+  saveDocument: id => operation(() => outputDocument(savedLocations.has(id) ? 'overwrite' : 'save', id)),
+  saveAsDocument: id => operation(() => outputDocument('save', id)),
   writeStamp,
   scanDocument(type, id) {
     if (type === 'toggle-deskew') return toggleDeskew();
@@ -378,7 +379,7 @@ function refreshControls() {
   const inWorkspace = Boolean(organizerOwner) || merging;
   ui.print.disabled = mediator.printPresentation().disabled;
   const documentView = mediator.documentPresentation();
-  ui.toolbarSave.disabled = ui.save.disabled = documentView.saveDisabled;
+  ui.toolbarSave.disabled = ui.save.disabled = ui.organizerSave.disabled = documentView.saveDisabled;
   ui.pageForm.hidden = !current() || inWorkspace;
   const workspaceView = mediator.workspacePresentation();
   ui.toolbarEdit.disabled = workspaceView.editDisabled;
@@ -1325,7 +1326,7 @@ async function closeDocument(id) {
       dialog.showModal();
     });
     if (choice === 'save') {
-      if (!await outputDocument('save', id)) return false;
+      if (!await outputDocument(savedLocations.has(id) ? 'overwrite' : 'save', id)) return false;
     } else if (choice !== 'discard') return false;
   }
   await leaveOrganizer();
@@ -1500,6 +1501,7 @@ async function returnFromOrganizer() {
   if (target?.id === before.id) ui.preview.scrollTop = before.scroll;
 }
 ui.toolbarEdit.onclick = () => requestOperation(ui.toolbarEdit, 'toggle-organizer');
+ui.organizerSave.onclick = () => requestOperation(ui.organizerSave, 'save-document');
 ui.organizerBack.onclick = () => requestOperation(ui.organizerBack, 'return-organizer');
 ui.startInsert.onclick = () => operation(() => activatePageEdit('insert'));
 ui.startReplace.onclick = () => operation(() => activatePageEdit('replace'));
@@ -1937,14 +1939,19 @@ async function outputDocument(action, id) {
   requireNormalOutput(documentPages);
   const source = sources.get(id);
   const filename = source.name;
+  if (action === 'save' || action === 'overwrite') status('保存用PDFを作成しています…');
   const canCopyRepaired = source.repaired && documentPages.length === source.pageCount
     && documentPages.every((page, index) => page.sourceId === id && page.sourceIndex === index && !page.rotation && !page.deskew && !page.stamps.length);
   const data = canCopyRepaired ? source.data : documentPages.length === edits.length
     ? await editedOutput() : await composePdf(sources, documentPages, fontData);
   const result = await askHost(action, { filename, data: data.toBase64(),
-    ...(action === 'save' ? { returnPath: true, ...(source.repaired ? { suggestedFilename: repairFilename(filename) } : {}) } : {}) });
-  if (!result) return false;
-  if (action === 'save') {
+    ...(action === 'save' ? { returnPath: true, ...(source.repaired ? { suggestedFilename: repairFilename(filename) } : {}) } : {}),
+    ...(action === 'overwrite' ? { returnPath: true, path: savedLocations.get(id) } : {}) });
+  if (!result) {
+    if (action === 'save' || action === 'overwrite') status('保存をキャンセルしました。');
+    return false;
+  }
+  if (action === 'save' || action === 'overwrite') {
     savedDocuments.set(id, documentPages);
     if (result.path) savedLocations.set(id, result.path);
     refreshSaveLocation();
@@ -1957,6 +1964,9 @@ async function outputDocument(action, id) {
 function refreshSaveLocation() {
   const id = owner(current());
   const path = savedLocations.get(id);
+  const overwritable = Boolean(path);
+  ui.toolbarSave.setAttribute('aria-label', overwritable ? '上書き保存' : '名前を付けて保存');
+  ui.toolbarSave.title = overwritable ? '上書き保存（F12）' : '名前を付けて保存（F12）';
   ui.saveLocation.hidden = !id || (!path && !documentNeedsSave(id, edits.filter(page => owner(page) === id)));
   if (ui.saveLocation.hidden) return;
   const fields = path?.split(/[\\/]/);
@@ -1969,7 +1979,7 @@ function refreshSaveLocation() {
 }
 ui.saveLocation.onclick = () => ui.saveLocation.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
 
-ui.save.onclick = () => requestOperation(ui.save, 'save-document');
+ui.save.onclick = () => requestOperation(ui.save, 'save-as-document');
 let mergeEntries = [];
 let mergeIndex = 0;
 let mergePreviewRequest = 0;
@@ -2112,7 +2122,7 @@ host?.addEventListener('message', event => {
     requestOperation(root, 'print');
     return;
   }
-  if (event.data.command === 'save-as') {
+  if (event.data.command === 'save') {
     requestOperation(root, 'save-document');
     return;
   }

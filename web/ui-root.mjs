@@ -11,7 +11,7 @@ export function mountRoot(root, mediator) {
 }
 
 export function createMediator({ readState, runPrint, openOrganizer, returnFromOrganizer, openMerge,
-  returnFromMerge, selectPage, editThumbnail, rotatePage, deletePage, saveDocument, writeStamp, scanDocument }) {
+  returnFromMerge, selectPage, editThumbnail, rotatePage, deletePage, saveDocument, saveAsDocument, writeStamp, scanDocument }) {
   function available(state) {
     return Boolean(state.documentId) && !state.markingRedaction && !state.busy && !state.modalOpen;
   }
@@ -75,6 +75,9 @@ export function createMediator({ readState, runPrint, openOrganizer, returnFromO
           break;
         case 'save-document':
           if (!state.merging) return saveDocument(state.documentId);
+          break;
+        case 'save-as-document':
+          if (!state.merging) return saveAsDocument(state.documentId);
           break;
         case 'start-stamp':
         case 'apply-stamp-preset':
