@@ -60,7 +60,7 @@
   <div class="reader-commands" aria-label="PDFの操作">
     <button id="file-menu-toggle" type="button" aria-controls="file-menu" aria-expanded="false">ファイル</button>
     <button id="toolbar-open" type="button" aria-label="PDFを開く" title="PDFを開く（Ctrl+O）"><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder_open"></use></svg></button>
-    <button id="toolbar-save" type="button" aria-label="名前を付けて保存" title="名前を付けて保存（F12）" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-save_as"></use></svg></button>
+    <button id="toolbar-save" type="button" aria-label="名前を付けて保存" title="名前を付けて保存（F12）" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-save_as"></use></svg> <span>保存</span></button>
     <button id="open-search" type="button" aria-label="検索" title="PDF内を検索（Ctrl+F）" aria-controls="search-bar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button>
   </div>
   <nav id="document-tabs" aria-label="開いているファイル"></nav>
@@ -310,7 +310,7 @@
     <div id="redaction-banner" hidden>墨消しする範囲をドラッグしてください。 <button id="cancel-redaction">キャンセル</button></div>
     <section id="organizer" aria-labelledby="organizer-heading" hidden>
       <div class="organizer-header">
-        <div class="row"><h2 id="organizer-heading" tabindex="-1">ページを編集</h2><button id="organizer-back" type="button">閲覧に戻る</button></div>
+        <div class="row"><h2 id="organizer-heading" tabindex="-1">ページを編集</h2><button id="organizer-save" type="button">保存</button><button id="organizer-back" type="button">閲覧に戻る</button></div>
         <p id="organizer-document"></p>
       </div>
       <div class="organizer-layout">
